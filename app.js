@@ -261,16 +261,17 @@ async function loadLive(isRetry = false) {
   }
 
   /* 이전 성공값이 있으면 표시를 유지합니다 */
+  const gotWx = !!weather, gotPark = parking != null;
   if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
   if (parking == null && state.live.parking != null) parking = state.live.parking;
 
-  state.live = { weather, parking, at: new Date(), mode };
+  state.live = { weather, parking, at: (gotWx || gotPark) ? new Date() : (state.live.at || new Date()), mode };
   state.wx = normalizeWeather(weather);
   chip.classList.remove('spin');
   renderAll();
 
   /* 첫 호출이 일시 실패하면 4초 뒤 한 번만 다시 시도합니다 */
-  const failed = !weather || parking == null;
+  const failed = !gotWx || !gotPark;
   if (failed && !isRetry) {
     clearTimeout(retryTimer);
     retryTimer = setTimeout(() => loadLive(true), 4000);
