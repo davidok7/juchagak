@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head><script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message)+" @ "+(e.filename||"")+":"+(e.lineno||""))});window.addEventListener("unhandledrejection",function(e){window.__errs.push("promise: "+String(e.reason))});</script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>주차각</title>
+<meta name="theme-color" content="#F6F8FA" />
+<meta name="color-scheme" content="light" />
+<meta name="description" content="서울 5개 거점의 실시간 날씨와 행사 일정으로 오늘의 주차 혼잡을 신호등 하나로 알려주고, 만차일 때 우회 주차장과 길안내를 한 번에 연결합니다." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230FB5A6'/%3E%3Cpath d='M25 47V17h11.5a9.5 9.5 0 0 1 0 19H30' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>/* =========================================================================
+   주차각 v2 — 모바일 앱 화면
+   밝은 화이트 톤 + 신호등 컬러(초록·노랑·빨강) + 민트 포인트
+   ========================================================================= */
+
+:root{
+  --bg:#F6F8FA;
+  --card:#FFFFFF;
+  --ink:#0D1B2A;
+  --ink2:#5A6B7B;
+  --ink3:#8B9AA8;
+  --line:#E8EEF3;
+  --soft:#F2F6F9;
+  --brand:#0FB5A6;
+  --brand2:#2F6BFF;
+  --green:#16C47F;
+  --amber:#FFB020;
+  --red:#FF4D4F;
+  --shadow:0 1px 2px rgba(13,27,42,.04), 0 10px 26px rgba(13,27,42,.06);
+  --font:'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+         'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  background:#E9EEF2;
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.4;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+h1,h2,h3,p{margin:0}
+img{display:block;max-width:100%}
+a{color:inherit}
+
+.app{
+  position:relative;
+  max-width:440px;
+  margin:0 auto;
+  min-height:100dvh;
+  background:var(--bg);
+  box-shadow:0 0 0 1px rgba(13,27,42,.06), 0 30px 90px rgba(13,27,42,.14);
+  padding-bottom:0;
+}
+
+/* ---------------------------------------------------------------- 상단 바 */
+.bar{
+  position:sticky; top:0; z-index:20;
+  display:flex; align-items:center; gap:8px;
+  padding:12px 16px 10px;
+  background:rgba(246,248,250,.88);
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+}
+.brand{display:flex; align-items:center; gap:7px}
+.brand .mark{width:26px; height:26px; display:block}
+.brandName{font-size:17px; font-weight:800; letter-spacing:-.04em}
+.hstat{margin-left:auto; display:flex; align-items:center; gap:6px}
+.chip{
+  display:inline-flex; align-items:center; gap:5px;
+  height:28px; padding:0 10px; border-radius:999px;
+  border:1px solid var(--line); background:#fff;
+  font-family:var(--font); font-size:11.5px; font-weight:700; color:var(--ink2);
+  white-space:nowrap; cursor:pointer;
+}
+.chip .dot{width:6px; height:6px; border-radius:50%; background:var(--ink3); transition:.2s}
+.chip.on .dot{background:var(--green); box-shadow:0 0 0 3px rgba(22,196,127,.18)}
+.chip.fail .dot{background:var(--amber); box-shadow:0 0 0 3px rgba(255,176,32,.18)}
+.chip.spin .dot{animation:pulse .9s infinite}
+.chip.wx{cursor:default; color:var(--ink); font-weight:800}
+.iconbtn{
+  width:30px; height:30px; flex:0 0 auto;
+  display:grid; place-items:center;
+  border-radius:50%; border:1px solid var(--line); background:#fff; color:var(--ink2);
+  cursor:pointer; padding:0;
+}
+.iconbtn svg{width:16px; height:16px}
+
+/* --------------------------------------------------------------- 본문 흐름 */
+.scroll{padding:4px 16px calc(104px + env(safe-area-inset-bottom))}
+.secH{
+  font-size:14px; font-weight:800; letter-spacing:-.03em; color:var(--ink);
+  margin:12px 0 8px;
+}
+.pick .secH{margin-top:6px}
+
+/* 거점 선택 */
+.rail{
+  display:flex; gap:10px; overflow-x:auto;
+  margin:0 -16px; padding:2px 16px 6px;
+  scrollbar-width:none; -ms-overflow-style:none;
+  scroll-snap-type:x proximity;
+}
+.rail::-webkit-scrollbar{display:none}
+.venue{
+  flex:0 0 auto; width:74px; padding:0; border:0; background:none;
+  display:flex; flex-direction:column; align-items:center; gap:0;
+  cursor:pointer; scroll-snap-align:start;
+}
+.venue .th{
+  width:74px; height:74px; border-radius:20px; overflow:hidden;
+  background:linear-gradient(140deg,#9fb4c6,#dbe6ee);
+  box-shadow:0 2px 10px rgba(13,27,42,.10);
+  outline:2.5px solid transparent; outline-offset:-2.5px;
+  transition:outline-color .18s, transform .18s, box-shadow .18s;
+}
+.venue .th img{width:100%; height:100%; object-fit:cover}
+.venue b{
+  margin-top:7px; font-size:11px; font-weight:700; color:var(--ink2);
+  letter-spacing:-.02em; text-align:center; line-height:1.2;
+  max-width:74px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.venue.on .th{outline-color:var(--brand); box-shadow:0 8px 20px rgba(15,181,166,.30); transform:translateY(-1px)}
+.venue.on b{color:var(--ink); font-weight:800}
+
+/* 날짜 칩 */
+.dates{gap:8px; padding-bottom:2px}
+.date{
+  flex:0 0 auto; display:flex; align-items:baseline; gap:5px;
+  height:34px; padding:0 13px; border-radius:12px;
+  border:1px solid var(--line); background:#fff;
+  font-family:var(--font); color:var(--ink2); cursor:pointer;
+  transition:.16s;
+}
+.date b{font-size:12.5px; font-weight:800; letter-spacing:-.02em}
+.date span{font-size:11px; font-weight:600; color:var(--ink3); font-variant-numeric:tabular-nums}
+.date.on{background:var(--ink); border-color:var(--ink)}
+.date.on b{color:#fff}
+.date.on span{color:rgba(255,255,255,.72)}
+.date.ev:not(.on){border-color:rgba(47,107,255,.28); background:#F3F7FF}
+.date.ev:not(.on) b{color:var(--brand2)}
+
+/* ------------------------------------------------------------- 결과 카드 */
+.result{
+  margin-top:14px; background:var(--card); scroll-margin-top:58px;
+  border-radius:26px; overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.photo{position:relative; height:188px; background:linear-gradient(140deg,#9fb4c6,#dbe6ee)}
+.photo img{width:100%; height:100%; object-fit:cover}
+.photo .shade{
+  position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(8,20,32,.06) 0%, rgba(8,20,32,0) 38%, rgba(8,20,32,.66) 100%);
+}
+.lvlBadge{
+  position:absolute; top:12px; left:12px;
+  display:inline-flex; align-items:center; gap:6px;
+  height:30px; padding:0 12px; border-radius:999px;
+  background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  font-size:12.5px; font-weight:800; letter-spacing:-.02em;
+  box-shadow:0 2px 10px rgba(8,20,32,.14);
+}
+.lvlBadge i{width:8px; height:8px; border-radius:50%; background:var(--green)}
+.photoTxt{position:absolute; left:16px; right:16px; bottom:13px; color:#fff}
+.photoTxt h1{font-size:22px; font-weight:800; letter-spacing:-.04em; line-height:1.1; text-shadow:0 2px 14px rgba(0,0,0,.32)}
+.photoTxt p{margin-top:3px; font-size:11.5px; font-weight:600; opacity:.88; text-shadow:0 1px 10px rgba(0,0,0,.3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+/* 신호등 + 결론 */
+.verdict{display:flex; align-items:center; gap:14px; padding:16px 16px 12px}
+.light{
+  flex:0 0 auto; width:56px; padding:8px 0;
+  display:flex; flex-direction:column; align-items:center; gap:7px;
+  border-radius:19px; background:#101B28;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07), 0 6px 16px rgba(13,27,42,.16);
+}
+.lamp{width:38px; height:38px; border-radius:50%; transition:background .3s, box-shadow .3s}
+.lamp.l1{background:rgba(255,77,79,.20)}
+.lamp.l2{background:rgba(255,176,32,.20)}
+.lamp.l3{background:rgba(22,196,127,.20)}
+.result[data-tone="bad"] .lamp.l1,
+.result[data-tone="blocked"] .lamp.l1{background:var(--red); box-shadow:0 0 20px rgba(255,77,79,.8)}
+.result[data-tone="warn"] .lamp.l2{background:var(--amber); box-shadow:0 0 20px rgba(255,176,32,.85)}
+.result[data-tone="ok"] .lamp.l3{background:var(--green); box-shadow:0 0 20px rgba(22,196,127,.8)}
+.vTxt{min-width:0; flex:1}
+.vWord{font-size:27px; font-weight:900; letter-spacing:-.05em; line-height:1.05; color:var(--ink)}
+.result[data-tone="ok"] .vWord{color:#0E9C68}
+.result[data-tone="warn"] .vWord{color:#D88800}
+.result[data-tone="bad"] .vWord,
+.result[data-tone="blocked"] .vWord{color:#E63A3D}
+.vLine{margin-top:5px; font-size:14px; font-weight:700; letter-spacing:-.02em; color:var(--ink); line-height:1.35}
+.vMeta{margin-top:5px; font-size:11px; font-weight:600; color:var(--ink3); font-variant-numeric:tabular-nums}
+
+/* 길안내 3버튼 */
+.nav3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:2px 16px 16px}
+.navBtn{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:10px 4px; border-radius:16px;
+  background:var(--soft); border:1px solid #EEF3F7;
+  text-decoration:none; color:var(--ink);
+  font-size:11.5px; font-weight:800; letter-spacing:-.02em;
+  transition:transform .12s;
+}
+.navBtn:active{transform:scale(.97)}
+.navBtn .ico{width:30px; height:30px; border-radius:50%; display:grid; place-items:center}
+.navBtn .ico svg{width:16px; height:16px}
+.ico.tmap{background:#E5182F; color:#fff}
+.ico.kakao{background:#FEE500; color:#231F20}
+.ico.map{background:var(--brand); color:#fff}
+
+/* ------------------------------------------------------------------ 카드 */
+.card{
+  background:var(--card); border-radius:22px;
+  padding:14px 16px; margin-top:12px;
+  box-shadow:var(--shadow);
+}
+.panel{scroll-margin-top:58px}
+.cardTop{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px}
+.cardT{font-size:13px; font-weight:800; letter-spacing:-.03em}
+.cardV{font-size:11px; font-weight:700; color:var(--ink3); white-space:nowrap}
+
+/* 24시간 막대 */
+.bars{display:flex; align-items:flex-end; gap:3px; height:62px}
+.bars .b{
+  flex:1 1 0; min-width:0; border-radius:3px 3px 2px 2px;
+  background:var(--c,var(--green)); min-height:3px;
+  transition:opacity .2s, transform .12s;
+}
+.bars .b.past{opacity:.28}
+.bars .b.on{transform:scaleX(1.16)}
+.axis{display:flex; justify-content:space-between; margin-top:7px; font-size:10px; font-weight:600; color:var(--ink3); font-variant-numeric:tabular-nums}
+
+/* 행사 */
+.evList .ev{display:flex; align-items:center; gap:9px; padding:6px 0; min-width:0}
+.evList .ev .t{
+  flex:0 0 auto; font-size:11.5px; font-weight:800; color:var(--brand2);
+  font-variant-numeric:tabular-nums;
+}
+.evList .ev .n{
+  font-size:12.5px; font-weight:600; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+}
+.evList .ev .h{flex:0 0 auto; font-size:10.5px; font-weight:700; color:var(--ink3)}
+.evNone{font-size:12.5px; font-weight:600; color:var(--ink3); padding:4px 0}
+
+/* 우회 주차 */
+.altRow{display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line)}
+.altRow:first-child{border-top:0; padding-top:2px}
+.rank{
+  flex:0 0 auto; width:26px; height:26px; border-radius:9px;
+  display:grid; place-items:center; background:var(--soft);
+  font-size:12px; font-weight:800; color:var(--ink2);
+}
+.altMain{flex:1; min-width:0}
+.altName{
+  font-size:13.5px; font-weight:800; letter-spacing:-.03em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.altMeta{
+  margin-top:2px; font-size:11px; font-weight:600; color:var(--ink2);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.altAvail{display:flex; align-items:center; gap:6px; margin-top:7px}
+.altBar{flex:1; height:6px; border-radius:99px; background:#EEF3F7; overflow:hidden}
+.altBar i{display:block; height:100%; border-radius:99px; background:var(--c,var(--green))}
+.altPct{font-size:10.5px; font-weight:800; color:var(--ink2); font-variant-numeric:tabular-nums}
+.go{
+  flex:0 0 auto; width:38px; height:38px; border-radius:50%;
+  display:grid; place-items:center; background:var(--soft); color:var(--ink);
+  text-decoration:none;
+}
+.go svg{width:17px; height:17px}
+.micro{font-size:10.5px; font-weight:600; color:var(--ink3); text-align:center; margin-top:10px; line-height:1.5}
+
+/* 카페 */
+.cafeRow{display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line)}
+.cafeRow:first-child{border-top:0; padding-top:2px}
+.cafeMain{flex:1; min-width:0}
+.cafeName{font-size:13.5px; font-weight:800; letter-spacing:-.03em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cafeMeta{margin-top:2px; font-size:11px; font-weight:700; color:var(--brand)}
+.cafeNote{
+  margin-top:3px; font-size:11px; font-weight:500; color:var(--ink3); line-height:1.45;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+
+/* --------------------------------------------------------------- 탭 바 */
+.tabbar{
+  position:fixed; left:50%; bottom:0; transform:translateX(-50%);
+  width:100%; max-width:440px; z-index:30;
+  display:grid; grid-template-columns:repeat(3,1fr);
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+  border-top:1px solid var(--line);
+}
+.tab{
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:5px 0; border:0; background:none; cursor:pointer;
+  font-family:var(--font); font-size:10.5px; font-weight:700; letter-spacing:-.02em;
+  color:var(--ink3);
+}
+.tab svg{width:22px; height:22px}
+.tab.on{color:var(--brand); font-weight:800}
+.tab.on svg{filter:drop-shadow(0 3px 8px rgba(15,181,166,.40))}
+
+/* ------------------------------------------------------------- 정보 시트 */
+.sheetWrap{position:fixed; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center}
+.sheetWrap[hidden]{display:none}
+.sheetBack{position:absolute; inset:0; background:rgba(9,20,32,.44); animation:fade .2s ease-out}
+.sheet{
+  position:relative; width:100%; max-width:440px; max-height:86dvh;
+  display:flex; flex-direction:column;
+  background:#fff; border-radius:26px 26px 0 0;
+  box-shadow:0 -20px 60px rgba(9,20,32,.28);
+  animation:up .28s cubic-bezier(.2,.85,.2,1);
+}
+.grab{width:38px; height:4px; border-radius:99px; background:#DFE7ED; margin:10px auto 0}
+.sheetHead{display:flex; align-items:center; justify-content:space-between; padding:12px 18px 8px}
+.sheetHead h2{font-size:15px; font-weight:800; letter-spacing:-.03em}
+.sheetHead .x{
+  height:28px; padding:0 12px; border:0; border-radius:999px;
+  background:var(--soft); color:var(--ink2);
+  font-family:var(--font); font-size:12px; font-weight:800; cursor:pointer;
+}
+.sheetBody{padding:0 18px calc(26px + env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch}
+.sheetBody h3{font-size:11.5px; font-weight:800; color:var(--ink3); letter-spacing:.02em; margin:18px 0 6px}
+.sheetBody p, .sheetBody li{font-size:12.5px; line-height:1.65; color:var(--ink2); font-weight:500}
+.sheetBody p{margin:0 0 5px}
+.sheetBody b{color:var(--ink); font-weight:800}
+.sheetBody ul{margin:0; padding-left:15px}
+.sheetBody .kv{display:flex; gap:8px; font-size:12.5px; line-height:1.6; margin:0 0 4px}
+.sheetBody .kv span:first-child{flex:0 0 62px; color:var(--ink3); font-weight:700}
+.sheetBody .kv span:last-child{color:var(--ink2); font-weight:500}
+.sheetBody .tag{
+  display:inline-block; height:20px; line-height:20px; padding:0 8px; border-radius:6px;
+  font-size:10.5px; font-weight:800; margin-right:4px;
+}
+.tag.live{background:rgba(22,196,127,.14); color:#0E9C68}
+.tag.est{background:rgba(255,176,32,.18); color:#B87700}
+.tag.guess{background:rgba(139,154,168,.18); color:#5A6B7B}
+
+@keyframes fade{from{opacity:0} to{opacity:1}}
+@keyframes up{from{transform:translateY(24px); opacity:.6} to{transform:translateY(0); opacity:1}}
+@keyframes pulse{0%,100%{opacity:1} 50%{opacity:.35}}
+
+@media (min-width:560px){
+  body{background:#E9EEF2; padding:0}
+  .app{border-radius:0}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important; transition:none !important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="bar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="1" y="1" width="24" height="24" rx="8" fill="var(--brand)"/>
+        <circle cx="13" cy="8" r="2.5" fill="#fff" opacity=".55"/>
+        <circle cx="13" cy="13" r="2.5" fill="#fff" opacity=".8"/>
+        <circle cx="13" cy="18" r="2.5" fill="#fff"/>
+      </svg>
+      <span class="brandName">주차각</span>
+    </div>
+    <div class="hstat">
+      <button class="chip" type="button" id="liveChip" aria-label="실시간 정보 새로고침">
+        <i class="dot"></i><span id="liveTxt">확인 중</span>
+      </button>
+      <span class="chip wx" id="wxChip" aria-label="현재 날씨">–</span>
+    </div>
+    <button class="iconbtn" type="button" id="infoBtn" aria-label="주차각 정보와 데이터 출처 보기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="8" r="1.25" fill="currentColor"/><path d="M12 11.2v5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <main class="scroll" id="scroll">
+
+    <!-- ① 어디 가나요 -->
+    <section class="pick" aria-labelledby="pickH">
+      <h2 class="secH" id="pickH">어디 가나요?</h2>
+      <div class="rail" id="venueRail" role="group" aria-label="거점 선택"></div>
+    </section>
+
+    <!-- ② 언제 가나요 -->
+    <section class="when" aria-labelledby="whenH">
+      <h2 class="secH" id="whenH">언제 가나요?</h2>
+      <div class="rail dates" id="dateRail" role="group" aria-label="날짜 선택"></div>
+    </section>
+
+    <!-- ③ 결과 카드 -->
+    <section class="result" id="result" aria-live="polite">
+      <div class="photo" id="photo">
+        <img id="heroImg" src="assets/olpark.jpg" alt="올림픽공원 KSPO DOME" />
+        <div class="shade"></div>
+        <span class="lvlBadge" id="lvlBadge"><i></i><b>–</b></span>
+        <div class="photoTxt">
+          <h1 id="heroName">올림픽공원</h1>
+          <p id="heroSub">–</p>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div class="light" id="light" aria-hidden="true">
+          <span class="lamp l1"></span>
+          <span class="lamp l2"></span>
+          <span class="lamp l3"></span>
+        </div>
+        <div class="vTxt">
+          <p class="vWord" id="vWord">–</p>
+          <p class="vLine" id="vLine">–</p>
+          <p class="vMeta" id="vMeta">–</p>
+        </div>
+      </div>
+
+      <div class="nav3">
+        <a class="navBtn" id="navTmap" href="#" rel="noopener" aria-label="티맵 길안내">
+          <span class="ico tmap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c6 0 5-14 11-14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="5" cy="19" r="2.6" fill="currentColor"/></svg></span>
+          <span>티맵</span>
+        </a>
+        <a class="navBtn" id="navKakao" href="#" rel="noopener" aria-label="카카오내비 길안내">
+          <span class="ico kakao"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 21 12 16.5 4 21Z" fill="currentColor"/></svg></span>
+          <span>카카오내비</span>
+        </a>
+        <a class="navBtn" id="navMap" href="#" rel="noopener" target="_blank" aria-label="카카오맵에서 보기">
+          <span class="ico map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" fill="currentColor"/><circle cx="12" cy="11" r="2.6" fill="#fff"/></svg></span>
+          <span>카카오맵</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ④ 탭 패널 -->
+    <div class="panel" id="panel-juchagak">
+      <section class="card strip">
+        <div class="cardTop">
+          <span class="cardT">24시간</span>
+          <span class="cardV" id="peakTxt">–</span>
+        </div>
+        <div class="bars" id="bars" role="img" aria-label="시간대별 혼잡 예측"></div>
+        <div class="axis" id="axis"></div>
+      </section>
+
+      <section class="card">
+        <div class="cardTop">
+          <span class="cardT">행사</span>
+          <span class="cardV" id="evCount">–</span>
+        </div>
+        <div class="evList" id="evList"></div>
+      </section>
+    </div>
+
+    <div class="panel" id="panel-alt" hidden>
+      <section class="card list">
+        <div class="cardTop">
+          <span class="cardT">만차면 여기</span>
+          <span class="cardV">걸어서 갈 수 있는 곳</span>
+        </div>
+        <div id="altList"></div>
+      </section>
+      <p class="micro" id="altMicro"></p>
+    </div>
+
+    <div class="panel" id="panel-cafe" hidden>
+      <section class="card list">
+        <div class="cardTop">
+          <span class="cardT">일찍 왔다면</span>
+          <span class="cardV">도보 10분 안쪽</span>
+        </div>
+        <div id="cafeList"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="화면 전환">
+    <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="juchagak">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7.5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor" opacity=".55"/><circle cx="12" cy="16.5" r="1.6" fill="currentColor" opacity=".35"/></svg>
+      <span>주차각</span>
+    </button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-tab="alt">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4h6a4.5 4.5 0 0 1 0 9H8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>우회주차</span>
+    </button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-tab="cafe">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9h2.5a2.5 2.5 0 0 1 0 5H16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 4.2c.8-.6.8-1.4 0-2M10 4.2c.8-.6.8-1.4 0-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>주변카페</span>
+    </button>
+  </nav>
+</div>
+
+<div class="sheetWrap" id="sheetWrap" hidden>
+  <div class="sheetBack" data-close="1"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div class="sheetHead">
+      <h2 id="sheetTitle">주차각 정보</h2>
+      <button type="button" class="x" data-close="1" aria-label="닫기">닫기</button>
+    </div>
+    <div class="sheetBody" id="sheetBody"></div>
+  </section>
+</div>
+
+<script>/* =========================================================================
+   주차각 · data.js
+   - 거점 5곳: 올림픽공원 / 잠실종합운동장 / 고척스카이돔 / 코엑스 / 여의도(더현대 서울)
+   - 좌표: Kakao Map / Google Maps 조회값(WGS84)
+   - 요금·운영시간: 운영기관 공개 안내(2026-12 확인). 현장에서 달라질 수 있음.
+   - 행사: 2026년 12월 공개 일정. 각 항목에 확인일 표기.
+   - 시간대별 수요 곡선(share)과 행사 유입 차량(cars)은 "예측" 입력값이며 실측이 아님.
+   ========================================================================= */
+
+const LIVE_ENDPOINTS = {
+  /* 올림픽공원 실시간 주차대수 — 한국체육산업개발 공개 API(CORS 허용, 60초 갱신) */
+  ksponco: 'https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504',
+  /* 서울 실시간 날씨 — Open-Meteo (키 불필요) */
+  weather: 'https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286' +
+    '&current=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m' +
+    '&hourly=precipitation_probability,precipitation,snowfall' +
+    '&timezone=Asia%2FSeoul&forecast_days=2'
+};
+
+const WMO = {
+  0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림',
+  45: '안개', 48: '안개', 51: '약한 이슬비', 53: '이슬비', 55: '이슬비',
+  56: '어는 이슬비', 57: '어는 이슬비', 61: '약한 비', 63: '비', 65: '강한 비',
+  66: '어는 비', 67: '어는 비', 71: '약한 눈', 73: '눈', 75: '많은 눈',
+  77: '싸락눈', 80: '소나기', 81: '소나기', 82: '강한 소나기',
+  85: '소나기 눈', 86: '강한 소나기 눈', 95: '천둥번개', 96: '천둥번개', 99: '천둥번개'
+};
+
+/* 행사 유입 차량 추정식에 쓰는 계수 (올팍 Go! 모델 v0.9와 동일) */
+const CAR_MODEL = { carShare: 0.22, perCar: 2.8, gocheokShare: 0.30, gocheokPerCar: 2.6 };
+
+const VENUES = [
+  /* =====================================================================
+     ① 올림픽공원
+     ===================================================================== */
+  {
+    id: 'olpark',
+    name: '올림픽공원',
+    sub: 'KSPO DOME · 올림픽홀 · 88잔디마당',
+    anchor: { lat: 37.5163, lng: 127.1264, label: 'KSPO DOME 정문' },
+    capacity: 2200,
+    capNote: '공원 전체 약 2,800면 중 동2문·남2문·북2문 실시간 집계 2,200면',
+    fee: '10분당 600원 (최초 10분 무료) · 1일 최대 20,000원',
+    hours: '매표소 07:00~22:00 · 무인정산기 24시간',
+    openFrom: '09:00',
+    live: 'ksponco',
+    liveNote: '한국체육산업개발 공개 API에서 3개 문 합계 실시간 대수를 받습니다.',
+    curve: {
+      weekday:  [8,7,7,6,6,7,10,15,22,28,32,35,37,39,39,38,40,44,47,45,37,27,18,12],
+      friday:   [9,8,7,7,7,8,11,16,24,30,34,38,41,43,43,42,45,49,53,51,42,31,21,14],
+      saturday: [11,10,9,8,8,9,12,18,26,36,46,55,62,66,66,64,62,58,54,46,37,28,21,15],
+      sunday:   [10,9,8,8,8,9,12,17,25,34,44,52,58,62,62,60,58,55,51,44,35,26,19,13]
+    },
+    events: [
+      { date: '2026-12-18', hall: 'KSPO DOME', title: "DAY6 Special Concert 'The Present'", start: '19:00', end: '21:30', cars: 1061 },
+      { date: '2026-12-19', hall: 'KSPO DOME', title: "DAY6 Special Concert 'The Present'", start: '18:00', end: '20:30', cars: 1061 },
+      { date: '2026-12-20', hall: 'KSPO DOME', title: "DAY6 Special Concert 'The Present'", start: '17:00', end: '19:30', cars: 1061 },
+      { date: '2026-12-18', hall: '올림픽홀', title: '자우림 단독 콘서트 [MIDNIGHT EXPRESS]', start: '20:00', end: '22:00', cars: 181 },
+      { date: '2026-12-19', hall: '올림픽홀', title: '자우림 단독 콘서트 [MIDNIGHT EXPRESS]', start: '18:00', end: '20:00', cars: 181 },
+      { date: '2026-12-20', hall: '올림픽홀', title: '자우림 단독 콘서트 [MIDNIGHT EXPRESS]', start: '17:00', end: '19:00', cars: 181 },
+      { date: '2026-12-24', hall: 'KSPO DOME', title: 'THE BOYZ 2026 콘서트 〈ZENERATION Ⅲ〉', start: '19:00', end: '21:30', cars: 1021 },
+      { date: '2026-12-25', hall: 'KSPO DOME', title: 'THE BOYZ 2026 콘서트 〈ZENERATION Ⅲ〉', start: '18:00', end: '20:30', cars: 1021 },
+      { date: '2026-12-26', hall: 'KSPO DOME', title: 'THE BOYZ 2026 콘서트 〈ZENERATION Ⅲ〉', start: '18:00', end: '20:30', cars: 1021 },
+      { date: '2026-12-27', hall: 'KSPO DOME', title: 'THE BOYZ 2026 콘서트 〈ZENERATION Ⅲ〉', start: '17:00', end: '19:30', cars: 982 },
+      { date: '2026-12-31', hall: 'KSPO DOME', title: '2026 성시경 연말 콘서트', start: '21:00', end: '23:30', cars: 1021 }
+    ],
+    evSrc: '올림픽공원 일정안내 (2026-11-21 확인)',
+    evNote: '관람객 수는 좌석수·공연 형태 기반 추정. 공식 예상 이용률 안내는 주말에만 열립니다(12/19 17~21시 165% 표기).',
+    alts: [
+      {
+        name: '올림픽공원 남3문 주차장 (소마미술관 지하)',
+        kind: '같은 공원 · 다른 문', inPark: true,
+        lat: 37.5161, lng: 127.1184, addr: '서울 송파구 위례성대로 지하 29',
+        cap: 320, capEst: true,
+        fee: '10분당 600원 · 1일 최대 20,000원', hours: '공원 요금 기준 · 매표소 07:00~22:00',
+        freeBase: 32,
+        why: 'KSPO DOME에서 가장 먼 쪽 문이라 콘서트 날에도 상대적으로 덜 찹니다. 미술관 관람객과 섞이지 않게 조기 만차가 늦습니다.'
+      },
+      {
+        name: '위례성길 공영주차장',
+        kind: '공원 밖 · 공영', inPark: false,
+        lat: 37.5149, lng: 127.1195, addr: '서울 송파구 방이동 18',
+        cap: 83, capEst: false,
+        fee: '5분당 250원 · 카드 전용', hours: '09:00~21:00 유료 (그 외 시간 무료)',
+        freeBase: 16,
+        why: '몽촌토성역에서 한성백제역까지 이어지는 노상 주차장입니다. 공원 주차비(10분 600원)보다 싸고 21시 이후는 무료입니다.'
+      },
+      {
+        name: '올림픽공원 P4 주차장 (북2문)',
+        kind: '같은 공원 · 다른 문', inPark: true,
+        lat: 37.5224, lng: 127.1266, addr: '서울 송파구 방이동 (북2문)',
+        cap: 117, capEst: false,
+        fee: '10분당 600원 · 1일 최대 20,000원', hours: '매표소 07:00~22:00',
+        freeBase: 28,
+        why: '수영장·체육시설 쪽 출입구입니다. 남2문 대형주차장이 밀릴 때 북쪽에서 바로 들어갈 수 있습니다.'
+      }
+    ],
+    cafes: [
+      { name: '스톤앤워터', lat: 37.5131, lng: 127.1198, addr: '서울 송파구 가락로 283',
+        note: '남4문·평화의 광장 쪽 로스터리. 공연 2시간 전 도착하면 여기서 커피 한 잔 하고 걸어 들어가기 좋습니다.' },
+      { name: 'dif coffee on the bar (디프커피온더바)', lat: 37.5116, lng: 127.1245, addr: '서울 송파구 방이동 191-4 지하 1층',
+        note: '동2문 방향 조용한 카페. 대기 시간이 길 때 노트북 작업하기 무난합니다.' }
+    ],
+    sources: '한국체육산업개발 올림픽공원 주차 안내 · 송파구 공영주차장(위례성길) · KSPO 공연 일정'
+  },
+
+  /* =====================================================================
+     ② 잠실종합운동장
+     ===================================================================== */
+  {
+    id: 'jamsil',
+    name: '잠실종합운동장',
+    sub: '주경기장 리모델링 · 야구장 비시즌',
+    anchor: { lat: 37.5124, lng: 127.0742, label: '종합운동장 부설주차장' },
+    capacity: 876,
+    capNote: '리모델링 공사로 1,556면 → 876면 (약 680면 감소)',
+    fee: '5분당 200원 (15분 이내 출차 무료) · 행사일 소형 6,000원 선불',
+    hours: '24시간 연중무휴 · 차량번호 인식 후불',
+    openFrom: '06:00',
+    live: null,
+    liveNote: '실시간 잔여면수 공개 API가 없어 예측으로 표시합니다.',
+    curve: {
+      weekday:  [6,5,5,5,5,6,8,12,17,21,24,26,27,28,27,26,28,32,35,31,24,17,12,9],
+      friday:   [7,6,6,5,5,6,9,13,19,23,26,28,30,31,30,29,31,35,40,36,28,20,14,10],
+      saturday: [8,7,6,6,6,7,10,14,21,28,36,43,47,49,48,46,44,42,40,34,27,20,15,11],
+      sunday:   [8,7,6,6,6,7,10,14,20,27,35,42,46,48,47,45,43,41,39,33,26,19,14,10]
+    },
+    events: [],
+    evSrc: '서울시 체육시설관리사업소 (2026-12 확인)',
+    evNote: '12월은 정규 행사가 없습니다. 실내체육관은 2026-09-21부터 대관 중단, 주경기장은 2026-12 말 준공 예정 리모델링 중, 야구는 비시즌입니다.',
+    alts: [
+      {
+        name: '아시아공원 공영주차장',
+        kind: '공영', inPark: false,
+        lat: 37.5102, lng: 127.0783, addr: '서울 송파구 올림픽로 44 (잠실동 84)',
+        cap: 112, capEst: false,
+        fee: '5분당 250원 · 정기권 별도', hours: '24시간 무인',
+        freeBase: 46,
+        why: '같은 올림픽로 라인이라 접근이 쉽고 잘 알려지지 않아 행사날에도 자리가 남는 편입니다.'
+      },
+      {
+        name: '잠실한강공원 3주차장',
+        kind: '공영', inPark: false,
+        lat: 37.5178, lng: 127.0811, addr: '서울 송파구 한가람로 65',
+        cap: 387, capEst: true,
+        fee: '최초 30분 1,000원 + 10분당 200원 · 1일 최대 10,000원', hours: '06:00~24:00',
+        freeBase: 58,
+        why: '387면(4개소 합계)으로 가장 크고 하루 상한이 10,000원입니다. 호우 때 침수 구간이니 비 오는 날 야간은 피하세요.'
+      },
+      {
+        name: '잠실역 지하 공영주차장',
+        kind: '공영 (지하철 연계)', inPark: false,
+        lat: 37.5145, lng: 127.1042, addr: '서울 송파구 신천동 27 지하',
+        cap: 357, capEst: false,
+        fee: '5분당 440원 · 1일 최대 31,600원', hours: '05:00~익일 01:00 · 진입 높이 2.1m',
+        freeBase: 40,
+        why: '걸어오기엔 멀어(2.7km) 2호선으로 한 정거장 이동하는 조합입니다. 큰 차는 높이 2.1m 제한을 확인하세요.'
+      }
+    ],
+    cafes: [
+      { name: '크레스타운 잠실', lat: 37.5110, lng: 127.0789, addr: '서울 송파구 백제고분로 63',
+        note: '종합운동장 동쪽 골목 로스터리. 경기·행사 전 대기 시간을 보내기 좋습니다.' },
+      { name: '갤러리덴', lat: 37.5114, lng: 127.0802, addr: '서울 송파구 올림픽로 86',
+        note: '갤러리가 붙은 카페. 일찍 도착해 전시를 보고 들어가기 좋은 동선입니다.' }
+    ],
+    sources: '서울시 체육시설관리사업소 주차 안내 · 송파구시설관리공단 · 서울시 미래한강본부'
+  },
+
+  /* =====================================================================
+     ③ 고척스카이돔
+     ===================================================================== */
+  {
+    id: 'gocheok',
+    name: '고척스카이돔',
+    sub: '야구 비시즌 · 연말 공연',
+    anchor: { lat: 37.4981, lng: 126.8671, label: '고척스카이돔 중앙출입문' },
+    capacity: 484,
+    capNote: '부설 484면. 야구·행사일에는 주최 측 전면 통대관으로 일반 차량 이용 불가',
+    fee: '5분당 150원 (카드 전용) · 1일 최대 23,400원 · 평시 기준',
+    hours: '평시 08:00~22:00',
+    openFrom: '10:00',
+    live: null,
+    liveNote: '경기·행사일에는 일반 차량이 들어갈 수 없어, 이 화면은 대안 주차장 중심으로 안내합니다.',
+    curve: {
+      weekday:  [5,4,4,4,4,5,7,10,14,17,19,20,21,21,20,19,21,24,26,22,16,11,8,6],
+      friday:   [6,5,4,4,4,5,7,11,15,18,20,22,23,23,22,21,23,27,30,26,19,13,9,7],
+      saturday: [7,6,5,5,5,6,8,12,17,22,28,34,38,40,39,37,35,33,31,26,19,14,10,8],
+      sunday:   [7,6,5,5,5,6,8,11,16,21,27,33,37,39,38,36,34,32,30,25,18,13,10,8]
+    },
+    events: [
+      { date: '2026-12-25', hall: '고척스카이돔', title: '2026 이상준쇼 45 WORLD TOUR — 서울 피날레', start: '18:00', end: '20:00', cars: 1154, blocksLot: true },
+      { date: '2026-12-26', hall: '고척스카이돔', title: '2026 이상준쇼 45 WORLD TOUR — 서울 피날레', start: '18:00', end: '20:00', cars: 1154, blocksLot: true }
+    ],
+    evSrc: '서울시설공단·주최 측 보도 (2026-12-15 확인)',
+    evNote: '12/25~26 이상준쇼는 티켓 1만석 돌파로 추가 객석을 열었습니다. 연말 12/31부터는 Stray Kids 월드투어 서울 스페셜이 이어집니다(회차 1/1·1/2, 예매처 기준).',
+    alts: [
+      {
+        name: '고척1동마을공동 공영주차장',
+        kind: '공영', inPark: false,
+        lat: 37.5022, lng: 126.8639, addr: '서울 구로구 고척동 52-54',
+        cap: 125, capEst: false,
+        fee: '5분당 100원 (1시간 1,200원)', hours: '24시간 무인',
+        freeBase: 26,
+        why: '돔 북쪽 주택가. 중앙출입문까지 547m·도보 9분으로 대안 중 가장 가깝고 가장 쌉니다. 다만 125면이라 행사날엔 일찍 찹니다.'
+      },
+      {
+        name: '생각공장 구로 주차장',
+        kind: '민간 (대형)', inPark: false,
+        lat: 37.4982, lng: 126.8727, addr: '서울 구로구 경인로 482',
+        cap: 950, capEst: false,
+        fee: '10분당 1,000원', hours: '24시간',
+        freeBase: 44,
+        why: '돔에서 550m·도보 10분, 약 950면. 고척1동이 차면 여기로 넘어오는 것이 정석입니다.'
+      },
+      {
+        name: '중앙유통단지 주차장',
+        kind: '민간 (대형)', inPark: false,
+        lat: 37.5009, lng: 126.8746, addr: '서울 구로구 경인로53길 15',
+        cap: 3421, capEst: false,
+        fee: '30분당 1,000원 · 현금만 가능', hours: '24시간',
+        freeBase: 56,
+        why: '3,421면으로 사실상 마지막 보루입니다. 도보 13분이고 카드가 안 되니 현금을 준비하세요.'
+      }
+    ],
+    cafes: [
+      { name: 'Daily Sweets', lat: 37.4991, lng: 126.8641, addr: '서울 구로구 중앙로 9 설송빌딩 1F',
+        note: '돔에서 도보 5분. 공연 전 간단히 앉아 있기 좋은 디저트 카페입니다.' },
+      { name: '이디야커피 고척스카이돔점', lat: 37.4975, lng: 126.8639, addr: '서울 구로구 고척동 73-17',
+        note: '돔 바로 앞. 늦게까지 열어 두고 대기하기 무난한 곳입니다.' }
+    ],
+    sources: '서울시설공단 고척스카이돔 주차 안내 · 구로구시설관리공단 · 키움히어로즈 주차안내'
+  },
+
+  /* =====================================================================
+     ④ 코엑스 (무역센터)
+     ===================================================================== */
+  {
+    id: 'coex',
+    name: '코엑스',
+    sub: '무역센터 · 전시장 · 코엑스아티움',
+    anchor: { lat: 37.5117, lng: 127.0591, label: '코엑스 전시장 입구' },
+    capacity: 2600,
+    capNote: '북문 주차장 약 2,648면 (전시장·몰 통합)',
+    fee: '15분당 1,500원 · 1일 최대 60,000원 · 카카오T 주차 결제 시 1시간 4,800원',
+    hours: '24시간 · 입차 후 20분 이내 출차 무료',
+    openFrom: '10:00',
+    live: null,
+    liveNote: '코엑스는 실시간 잔여면수를 공개하지 않아 전시 일정 기반 예측으로 표시합니다.',
+    curve: {
+      weekday:  [9,8,8,7,7,8,13,20,30,40,47,51,53,54,53,51,49,47,43,37,30,22,15,11],
+      friday:   [10,9,8,7,7,8,14,22,32,42,49,53,56,57,56,54,52,50,47,41,33,24,17,12],
+      saturday: [9,8,7,6,6,7,12,19,29,40,50,58,63,65,64,62,59,55,50,42,33,24,16,11],
+      sunday:   [9,8,7,6,6,7,12,19,28,39,48,56,61,63,62,60,57,53,48,40,31,23,15,11]
+    },
+    events: [
+      { date: '2026-12-16', hall: '오디토리움', title: '크리에이터 서밋 2026', start: '10:00', end: '18:00', cars: 350, wide: true },
+      { date: '2026-12-16', hall: '컨퍼런스룸 북·아셈볼룸', title: '2026 과학기술문화 컨퍼런스', start: '10:00', end: '17:00', cars: 250, wide: true },
+      { date: '2026-12-17', hall: 'Hall A·B·C·D', title: '공예트렌드페어 · K-핸드메이드페어 · 홈테이블데코페어', start: '10:00', end: '18:00', cars: 2200, wide: true },
+      { date: '2026-12-18', hall: 'Hall A·B·C·D', title: '공예트렌드페어 · K-핸드메이드페어 · 홈테이블데코페어', start: '10:00', end: '18:00', cars: 2200, wide: true },
+      { date: '2026-12-19', hall: 'Hall A·B·C·D', title: '공예트렌드페어 · K-핸드메이드페어 · 홈테이블데코페어', start: '10:00', end: '18:00', cars: 2400, wide: true },
+      { date: '2026-12-20', hall: 'Hall A·B·C·D', title: '공예트렌드페어 · K-핸드메이드페어 · 홈테이블데코페어', start: '10:00', end: '18:00', cars: 2400, wide: true },
+      { date: '2026-12-19', hall: '코엑스아티움', title: '2026 Danny’s Day 〈뎅근마켓〉', start: '18:00', end: '20:00', cars: 300, wide: true },
+      { date: '2026-12-20', hall: '코엑스아티움', title: '2026 Danny’s Day 〈뎅근마켓〉', start: '17:00', end: '19:00', cars: 300, wide: true },
+      { date: '2026-12-22', hall: 'Hall B', title: '명절선물전', start: '11:00', end: '18:00', cars: 900, wide: true },
+      { date: '2026-12-23', hall: 'Hall B', title: '명절선물전', start: '11:00', end: '18:00', cars: 900, wide: true },
+      { date: '2026-12-24', hall: 'Hall B', title: '명절선물전', start: '11:00', end: '17:00', cars: 900, wide: true },
+      { date: '2026-12-24', hall: 'Hall C', title: '서울일러스트레이션페어', start: '11:00', end: '17:00', cars: 1400, wide: true },
+      { date: '2026-12-25', hall: 'Hall C', title: '서울일러스트레이션페어', start: '11:00', end: '18:00', cars: 1600, wide: true },
+      { date: '2026-12-26', hall: 'Hall C', title: '서울일러스트레이션페어', start: '11:00', end: '18:00', cars: 1600, wide: true },
+      { date: '2026-12-27', hall: 'Hall C', title: '서울일러스트레이션페어', start: '11:00', end: '18:00', cars: 1600, wide: true },
+      { date: '2026-12-24', hall: '코엑스아티움', title: '2026 테이 크리스마스 콘서트', start: '19:00', end: '21:00', cars: 300, wide: true },
+      { date: '2026-12-25', hall: '코엑스아티움', title: '2026 테이 크리스마스 콘서트', start: '17:00', end: '19:00', cars: 300, wide: true },
+      { date: '2026-12-27', hall: '코엑스아티움', title: '선물 : 빈예서 연말 콘서트', start: '18:00', end: '20:00', cars: 250, wide: true },
+      { date: '2026-12-31', hall: '코엑스아티움', title: '지브리＆디즈니 오케스트라 콘서트', start: '19:00', end: '21:00', cars: 300, wide: true }
+    ],
+    evSrc: '코엑스 VISITOR 행사 일정 (2026-12-16 확인)',
+    evNote: '12/16~27 야간에는 K-POP 광장 ‘강남아이즈 미디어 윈터페스타’(12:00~22:00, 무료)가 함께 열려 저녁 유동인구가 늘어납니다. 전시 유입 차량은 주최 측 공개 없이 규모로 추정한 값입니다.',
+    alts: [
+      {
+        name: '삼성1동 문화센터 공영노외주차장',
+        kind: '공영', inPark: false,
+        lat: 37.5143, lng: 127.0627, addr: '서울 강남구 봉은사로 616',
+        cap: 66, capEst: false,
+        fee: '30분당 2,400원', hours: '공영주차장 운영시간 기준 (강남구시설공단)',
+        freeBase: 30,
+        why: '코엑스 북동쪽 429m·도보 7분. 코엑스 1시간(6,000원)보다 싸고 66면이라 회전이 빠릅니다.'
+      },
+      {
+        name: '영동대로96길 공영노상주차장',
+        kind: '공영 (노상)', inPark: false,
+        lat: 37.5108, lng: 127.0637, addr: '서울 강남구 테헤란로103길 10',
+        cap: 35, capEst: false,
+        fee: '30분당 1,800원 (4시간 14,400원)', hours: '평일 09:00~19:00 · 토·일·공휴일 휴무',
+        freeBase: 22,
+        why: '4시간 기준 코엑스의 60% 수준. 주말엔 문을 닫으니 주중 전시 방문에만 쓰세요.'
+      },
+      {
+        name: '봉은사 주차장',
+        kind: '사찰 부설 (대형)', inPark: false,
+        lat: 37.5149, lng: 127.0574, addr: '서울 강남구 봉은사로 531',
+        cap: 200, capEst: false,
+        fee: '1시간 3,000원', hours: '사찰 운영시간 기준 (봉은사 안내)',
+        freeBase: 34,
+        why: '코엑스 서북쪽 386m·도보 7분, 200면. 주말 오전엔 사찰 행사로 찰 수 있습니다.'
+      }
+    ],
+    cafes: [
+      { name: '테라로사 코엑스점', lat: 37.5101, lng: 127.0602, addr: '서울 강남구 영동대로 513 (코엑스 내)',
+        note: '전시장 안이라 비 오는 날에도 젖지 않고 대기할 수 있습니다. 오픈 시간이 전시장보다 이릅니다.' },
+      { name: '텟어텟', lat: 37.5135, lng: 127.0618, addr: '서울 강남구 영동대로106길 9',
+        note: '봉은사로 쪽 조용한 로스터리. 개막 직후 붐빌 때 빠져나와 앉기 좋습니다.' }
+    ],
+    sources: '코엑스 주차 안내 · 스타필드 코엑스몰 주차 안내 · 강남구 공영주차장'
+  },
+
+  /* =====================================================================
+     ⑤ 여의도 (더현대 서울 · 여의도공원)
+     ===================================================================== */
+  {
+    id: 'yeouido',
+    name: '여의도',
+    sub: '더현대 서울 · 여의도공원 · IFC',
+    anchor: { lat: 37.5259, lng: 126.9284, label: '더현대 서울 정문' },
+    capacity: 1000,
+    capNote: '더현대 서울 지하 주차장 약 1,000면 (공식 면수 미공개 · 추정)',
+    fee: '최초 30분 무료 → 10분당 2,000원 · 5/10/15만원 구매 시 1/2/3시간 무료',
+    hours: '백화점 운영시간 기준 (월~목 10:30~20:00 · 금~일 20:30)',
+    openFrom: '10:30',
+    live: null,
+    liveNote: '백화점 주차장은 실시간 잔여면수를 공개하지 않습니다. 팝업·행사 일정 기반 예측입니다.',
+    curve: {
+      weekday:  [8,7,6,6,6,7,10,15,22,28,32,36,40,42,42,41,44,52,58,52,42,31,21,14],
+      friday:   [9,8,7,6,6,7,11,16,24,30,35,39,43,45,45,44,48,56,63,57,46,34,23,15],
+      saturday: [10,9,8,7,7,8,12,18,27,37,47,56,63,67,68,66,65,64,62,55,44,32,22,15],
+      sunday:   [10,9,8,7,7,8,12,18,26,36,46,55,62,66,67,65,64,63,61,54,43,31,22,15]
+    },
+    events: [
+      { date: '2026-12-16', hall: 'B1 아이코닉존', title: '가나디 우체국 팝업', start: '10:30', end: '20:00', cars: 250, wide: true },
+      { date: '2026-12-17', hall: 'B1 아이코닉존', title: '가나디 우체국 팝업', start: '10:30', end: '20:00', cars: 250, wide: true },
+      { date: '2026-12-18', hall: 'B1 아이코닉존', title: '가나디 우체국 팝업', start: '10:30', end: '20:00', cars: 250, wide: true },
+      { date: '2026-12-19', hall: 'B1 아이코닉존', title: '가나디 우체국 팝업', start: '10:30', end: '20:30', cars: 420, wide: true },
+      { date: '2026-12-20', hall: 'B1 아이코닉존', title: '가나디 우체국 팝업', start: '10:30', end: '20:30', cars: 420, wide: true },
+      { date: '2026-12-24', hall: '5F 사운즈포레스트', title: '크리스마스 빌리지 · 베즐리 · 하운드팟', start: '10:30', end: '19:30', cars: 520, wide: true },
+      { date: '2026-12-25', hall: '5F 사운즈포레스트', title: '크리스마스 빌리지 · 베즐리 · 하운드팟', start: '10:30', end: '19:30', cars: 620, wide: true },
+      { date: '2026-12-26', hall: '5F 사운즈포레스트', title: '크리스마스 빌리지 · 베즐리 · 하운드팟', start: '10:30', end: '19:30', cars: 620, wide: true },
+      { date: '2026-12-27', hall: '5F 사운즈포레스트', title: '크리스마스 빌리지 · 베즐리 · 하운드팟', start: '10:30', end: '19:30', cars: 600, wide: true },
+      { date: '2026-12-31', hall: '5F 사운즈포레스트', title: '크리스마스 빌리지 마지막 날 · 가나디 우체국', start: '10:30', end: '19:30', cars: 500, wide: true }
+    ],
+    evSrc: '더현대 서울 HELLO SEOUL·팝업 공지 (2026-12-15 확인)',
+    evNote: '치이카와 클리닉(5F, ~1/10)은 100% 사전예약제, 조르조 모란디 특전(6F ALT.1, ~2027-03-01)은 상시 전시입니다. 크리스마스 빌리지는 12/18 미운영.',
+    alts: [
+      {
+        name: '여의도한강공원 2주차장 (마포대교 남단)',
+        kind: '공영', inPark: false,
+        lat: 37.5289, lng: 126.9311, addr: '서울 영등포구 여의동 84-4',
+        cap: 170, capEst: false,
+        fee: '최초 30분 2,000원 + 10분당 300원 (3시간 6,500원)', hours: '06:00~24:00 · 1일 상한 없음',
+        freeBase: 24,
+        why: '더현대까지 395m·도보 6분으로 가장 가깝습니다. 170면이라 주말엔 일찍 차고, 2025-11부터 하루 상한이 없어 오래 세우면 불리합니다.'
+      },
+      {
+        name: '여의도한강공원 3주차장 (서강대교 남단)',
+        kind: '공영', inPark: false,
+        lat: 37.5324, lng: 126.9244, addr: '서울 영등포구 여의서로 62',
+        cap: 785, capEst: false,
+        fee: '최초 30분 2,000원 + 10분당 300원 · 1일 최대 15,000원', hours: '06:00~24:00 · 3시간 초과분 30% 감면',
+        freeBase: 46,
+        why: '785면으로 여의도에서 가장 큽니다. 도보 14분이지만 하루 상한 15,000원과 3시간 초과 감면이 붙어 장시간에 유리합니다.'
+      },
+      {
+        name: 'IFC몰 주차장',
+        kind: '민간 (실내)', inPark: false,
+        lat: 37.5250, lng: 126.9253, addr: '서울 영등포구 국제금융로 10',
+        cap: 800, capEst: true,
+        fee: '30분 이내 무료 → 30분 3,000원 + 10분당 1,000원', hours: '24시간 · 1일 최대 45,000원 · 높이 2.1m',
+        freeBase: 30,
+        why: '더현대 건너편이라 비·눈 오는 날 지하 보도로 바로 갈 수 있습니다. 실내라 날씨에 강하지만 단가가 셉니다.'
+      }
+    ],
+    cafes: [
+      { name: '아티제 여의도공원점', lat: 37.5285, lng: 126.9226, addr: '서울 영등포구 은행로 30',
+        note: '여의도공원 바로 옆. 한강 2주차장에 세우고 공원을 가로질러 더현대로 가는 길에 들르기 좋습니다.' },
+      { name: '카페꼼마 여의도신영증권점', lat: 37.5212, lng: 126.9288, addr: '서울 영등포구 국제금융로8길 16',
+        note: '더현대·IFC 사이 1~2층 카페. 팝업 대기표를 받고 시간을 보내기 좋은 자리입니다.' }
+    ],
+    sources: '현대백화점 더현대 서울 주차 안내 · 서울시 미래한강본부 여의도 한강공원 주차 · IFC몰 주차 안내'
+  }
+];
+</script>
+<script>/* =========================================================================
+   주차각 v2 · app.js
+   신호등 결론 → 한 줄 → 길안내. 설명은 전부 ⓘ 시트로.
+   ========================================================================= */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pad = (n) => String(n).padStart(2, '0');
+
+/* 거점 사진 · 대체 그라데이션 (사진이 없어도 카드가 무너지지 않게) */
+const ASSET = {
+  olpark:  { hero: 'assets/olpark.jpg',  thumb: 'assets/olpark-t.jpg',  c1: '#2F6BFF', c2: '#7FD4FF' },
+  jamsil:  { hero: 'assets/jamsil.jpg',  thumb: 'assets/jamsil-t.jpg',  c1: '#0FA3B1', c2: '#9AE6D4' },
+  gocheok: { hero: 'assets/gocheok.jpg', thumb: 'assets/gocheok-t.jpg', c1: '#6C5CE7', c2: '#BBAAFF' },
+  coex:    { hero: 'assets/coex.jpg',    thumb: 'assets/coex-t.jpg',    c1: '#FF8A3D', c2: '#FFCE8A' },
+  yeouido: { hero: 'assets/yeouido.jpg', thumb: 'assets/yeouido-t.jpg', c1: '#E4572E', c2: '#FFB08A' }
+};
+/* 좁은 썸네일 아래에 쓰는 짧은 이름 */
+const SHORT = { olpark: '올림픽공원', jamsil: '잠실운동장', gocheok: '고척돔', coex: '코엑스', yeouido: '여의도' };
+
+const state = {
+  venId: 'olpark',
+  date: null,
+  tab: 'juchagak',
+  live: { weather: null, parking: null, at: null, mode: 'idle' },
+  wx: null,
+  hour: new Date().getHours(),
+  pickHour: null
+};
+
+/* ------------------------------------------------------------------ 시간 */
+function isoDate(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function dayType(dateStr) {
+  const w = new Date(dateStr + 'T00:00:00').getDay();
+  if (w === 0) return 'sunday';
+  if (w === 6) return 'saturday';
+  if (w === 5) return 'friday';
+  return 'weekday';
+}
+const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+function hhmm(min) {
+  min = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+}
+const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const md = (d) => `${new Date(d + 'T00:00:00').getMonth() + 1}/${new Date(d + 'T00:00:00').getDate()}`;
+
+/* -------------------------------------------------------------- 거리/위치 */
+function haversine(a, b) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function walkMin(v, p) {
+  const m = haversine(v.anchor, p);
+  if (m > 1600) return { m: Math.round(m), min: null };
+  return { m: Math.round(m), min: Math.max(3, Math.round(m * 1.3 / 75)) };
+}
+
+/* -------------------------------------------------------------- 등급 체계 */
+const LEVELS = [
+  { k: 1, min: 0,  label: '여유', tone: 'ok',    color: 'var(--green)' },
+  { k: 2, min: 50, label: '보통', tone: 'ok',    color: 'var(--green)' },
+  { k: 3, min: 70, label: '혼잡', tone: 'warn',  color: 'var(--amber)' },
+  { k: 4, min: 90, label: '만차', tone: 'bad',   color: 'var(--red)' }
+];
+function levelOf(pct) {
+  let out = LEVELS[0];
+  for (const l of LEVELS) if (pct >= l.min) out = l;
+  return out;
+}
+
+/* --------------------------------------------------------- 예측 모델(결정) */
+const ARRIVAL = [[-180, 0], [-180, .05], [-120, .15], [-90, .30], [-60, .55], [-30, .75], [-15, .90], [0, 1], [10, 1]];
+const ARRIVAL_WIDE = [[-60, 0], [0, .08], [30, .22], [60, .38], [90, .52], [150, .70], [210, .85], [300, .96], [360, 1]];
+const DEPART = [[-1, 0], [0, .10], [15, .35], [30, .60], [45, .80], [60, .92], [90, 1]];
+
+function cdf(table, x) {
+  if (x <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    if (x < table[i][0]) {
+      const [x0, y0] = table[i - 1], [x1, y1] = table[i];
+      const t = (x - x0) / Math.max(1, x1 - x0);
+      return y0 + (y1 - y0) * t;
+    }
+  }
+  return table[table.length - 1][1];
+}
+function parkedFraction(e, minute) {
+  const table = e.wide ? ARRIVAL_WIDE : ARRIVAL;
+  const a = cdf(table, minute - toMin(e.start));
+  const d = cdf(DEPART, minute - toMin(e.end));
+  return Math.max(0, a - d);
+}
+const eventsOn = (v, date) => v.events.filter((e) => e.date === date);
+
+function weatherFactor(hour, date) {
+  const wx = state.wx;
+  const today = isoDate();
+  const tomorrow = isoDate(new Date(Date.now() + 864e5));
+  if (!wx || (date !== today && date !== tomorrow)) return { mult: 1, why: '예보 범위 밖' };
+  const key = `${date}T${pad(hour)}:00`;
+  const pp = wx.pp[key], rain = wx.rain[key], snow = wx.snow[key];
+  if (snow != null && snow > 0) return { mult: 1.26, why: `적설 ${snow}cm` };
+  if ((rain != null && rain > 0) || (pp != null && pp >= 60)) return { mult: 1.14, why: `강수확률 ${pp ?? '-'}%` };
+  if (pp != null && pp >= 30) return { mult: 1.06, why: `강수확률 ${pp}%` };
+  return { mult: 1, why: pp == null ? '예보 없음' : `강수확률 ${pp}%` };
+}
+
+function occupancy(v, date, hour) {
+  const base = v.capacity * v.curve[dayType(date)][hour] / 100;
+  const t = hour * 60 + 30;
+  let ev = 0;
+  eventsOn(v, date).forEach((e) => { ev += e.cars * parkedFraction(e, t); });
+  const mult = weatherFactor(hour, date).mult;
+  const raw = (base + ev) * mult;
+  let pct = clamp(Math.round(raw / v.capacity * 100), 0, 100);
+  /* 지금 시간대는 실시간 주차대수가 있으면 그 값을 씁니다 (예측보다 정확) */
+  const live = liveNowPct(v, date);
+  const isLive = live != null && hour === state.hour;
+  if (isLive) pct = live;
+  return {
+    pct,
+    basePct: Math.round(base / v.capacity * 100),
+    evPct: Math.round(ev * mult / v.capacity * 100),
+    live: isLive
+  };
+}
+function series(v, date) {
+  return Array.from({ length: 24 }, (_, h) => ({ h, ...occupancy(v, date, h) }));
+}
+
+function liveNowPct(v, date) {
+  if (v.live !== 'ksponco' || state.live.parking == null || date !== isoDate()) return null;
+  return clamp(Math.round(state.live.parking / v.capacity * 100), 0, 100);
+}
+
+/* ------------------------------------------------------- 결론(신호등 1개) */
+function computeVerdict(v, date) {
+  const now = new Date();
+  const today = date === isoDate();
+  const curH = now.getHours();
+  const curMin = curH * 60 + now.getMinutes();
+  const s = series(v, date);
+  const evs = eventsOn(v, date);
+  const blocked = evs.find((e) => e.blocksLot);
+  const from = today ? curH : 0;
+  const scoped = s.slice(from);
+  const peak = scoped.reduce((a, b) => (b.pct > a.pct ? b : a), scoped[0]);
+  const cur = s[curH];
+  const lv = levelOf(peak.pct);
+  const openMin = toMin(v.openFrom || '00:00');
+  const liveNote = cur.live ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : '';
+
+  if (blocked) {
+    return {
+      tone: 'blocked', word: '주차 불가',
+      line: `${blocked.start} 공연 · 주차장 전면 통대관`,
+      meta: '아래 우회주차 탭에 대안 3곳'
+    };
+  }
+
+  const arriveFor = (h, lead) => {
+    let a = h * 60 - lead;
+    if (a < openMin - 30) a = openMin - 30;
+    return a;
+  };
+  const metaNow = today
+    ? `지금 ${cur.pct}%${liveNote} · 최고 ${peak.pct}% (${pad(peak.h)}시)`
+    : `최고 ${peak.pct}% (${pad(peak.h)}시) · 예상`;
+
+  if (lv.k === 4) {
+    if (today && cur.pct >= 90) {
+      return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요', meta: `지금 ${cur.pct}%${liveNote}` };
+    }
+    const arrive = arriveFor(peak.h, 90);
+    const past = today && arrive <= curMin;
+    return {
+      tone: 'bad', word: '만차',
+      line: past ? `${pad(peak.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
+      meta: metaNow
+    };
+  }
+  if (lv.k === 3) {
+    const arrive = arriveFor(peak.h, 60);
+    const past = today && arrive <= curMin;
+    return {
+      tone: 'warn', word: '혼잡',
+      line: past ? '지금이 가장 붐벼요' : `${hhmm(arrive)}까지 도착하면 한산해요`,
+      meta: metaNow
+    };
+  }
+  if (lv.k === 2) {
+    return {
+      tone: 'ok', word: '보통',
+      line: today ? `${pad(peak.h)}시 ${peak.pct}%까지 올라요` : `${pad(peak.h)}시에 가장 붐벼요`,
+      meta: metaNow
+    };
+  }
+  return {
+    tone: 'ok', word: '여유',
+    line: today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
+    meta: metaNow
+  };
+}
+
+/* ------------------------------------------------------------------ 실시간 */
+function normalizeWeather(raw) {
+  if (!raw || !raw.current) return null;
+  const wx = {
+    temp: raw.current.temperature_2m,
+    code: raw.current.weather_code,
+    precip: raw.current.precipitation,
+    wind: raw.current.wind_speed_10m,
+    pp: {}, rain: {}, snow: {}
+  };
+  (raw.hourly?.time || []).forEach((t, i) => {
+    wx.pp[t] = raw.hourly.precipitation_probability?.[i];
+    wx.rain[t] = raw.hourly.precipitation?.[i];
+    wx.snow[t] = raw.hourly.snowfall?.[i];
+  });
+  return wx;
+}
+
+let retryTimer = null;
+
+async function loadLive(isRetry = false) {
+  const chip = $('#liveChip');
+  chip.classList.add('spin');
+  state.hour = new Date().getHours();
+  let weather = null, parking = null, mode = 'fail';
+
+  /* 1) 미니앱으로 열렸을 때는 백엔드가 대신 조회합니다. */
+  if (typeof window.initialData !== 'undefined') {
+    try {
+      const r = await fetch('api/live', { cache: 'no-store' });
+      if (r.ok) {
+        const j = await r.json();
+        weather = j.weather || null;
+        parking = (j.parking && typeof j.parking.olpark === 'number') ? j.parking.olpark : null;
+        if (weather) mode = 'backend';
+      }
+    } catch (e) { /* 백엔드 없음/실패 — 직접 호출로 */ }
+  }
+
+  /* 2) 정적 페이지에서는 공개 API를 직접 호출합니다. */
+  if (!weather) {
+    try {
+      const r = await fetch(LIVE_ENDPOINTS.weather, { cache: 'no-store' });
+      if (r.ok) { weather = await r.json(); mode = 'direct'; }
+    } catch (e) { /* CORS·네트워크 실패 */ }
+  }
+  if (parking == null) {
+    try {
+      const r = await fetch(LIVE_ENDPOINTS.ksponco, { cache: 'no-store' });
+      if (r.ok) {
+        const j = await r.json();
+        const n = Array.isArray(j) ? j[0]?.parking_sum : j?.parking_sum;
+        if (typeof n === 'number') parking = n;
+        if (mode === 'fail' && weather) mode = 'direct';
+      }
+    } catch (e) { /* 실패 → 예측치로 대체 */ }
+  }
+
+  /* 이전 성공값이 있으면 표시를 유지합니다 */
+  if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
+  if (parking == null && state.live.parking != null) parking = state.live.parking;
+
+  state.live = { weather, parking, at: new Date(), mode };
+  state.wx = normalizeWeather(weather);
+  chip.classList.remove('spin');
+  renderAll();
+
+  /* 첫 호출이 일시 실패하면 4초 뒤 한 번만 다시 시도합니다 */
+  const failed = !weather || parking == null;
+  if (failed && !isRetry) {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => loadLive(true), 4000);
+  }
+  if (!failed) { clearTimeout(retryTimer); retryTimer = null; }
+}
+
+/* -------------------------------------------------------------------- 길안내 */
+function navUrls(name, lat, lng) {
+  const n = encodeURIComponent(name);
+  return {
+    tmap: `tmap://route?referrer=com.skt.Tmap&goalx=${lng}&goaly=${lat}&goalname=${n}`,
+    kakao: `kakaonavi://navigate?name=${n}&x=${lng}&y=${lat}&coordType=wgs84`,
+    naver: `nmap://route/car?dlat=${lat}&dlng=${lng}&dname=${n}&appname=com.pickle.juchagak`,
+    web: `https://map.kakao.com/link/to/${n},${lat},${lng}`
+  };
+}
+
+/* ------------------------------------------------------------------- 렌더 */
+const venue = () => VENUES.find((v) => v.id === state.venId);
+
+function renderAll() {
+  const v = venue();
+  renderVenues();
+  renderDates();
+  renderLive();
+  renderResult(v);
+  renderStrip(v);
+  renderEvents(v);
+  renderAlts(v);
+  renderCafes(v);
+  renderTabs();
+}
+
+function renderVenues() {
+  const box = $('#venueRail');
+  box.innerHTML = VENUES.map((v) => {
+    const a = ASSET[v.id];
+    const on = v.id === state.venId;
+    return `<button class="venue ${on ? 'on' : ''}" type="button" data-id="${v.id}"
+      aria-pressed="${on}" aria-label="${v.name} 주차각 보기">
+      <span class="th" style="background:linear-gradient(140deg,${a.c1},${a.c2})">
+        <img src="${a.thumb}" alt="${v.name} 사진" onerror="this.remove()" />
+      <\/span>
+      <b>${SHORT[v.id]}<\/b>
+    <\/button>`;
+  }).join('');
+  $$('.venue', box).forEach((b) => b.addEventListener('click', () => {
+    if (state.venId === b.dataset.id) return;
+    state.venId = b.dataset.id;
+    state.pickHour = null;
+    renderAll();
+    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+}
+
+function renderDates() {
+  const box = $('#dateRail');
+  const v = venue();
+  const today = isoDate();
+  const tomorrow = isoDate(new Date(Date.now() + 864e5));
+  const base = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
+  const extra = [...new Set(v.events.map((e) => e.date))]
+    .filter((d) => !base.includes(d) && d >= today).sort().slice(0, 3);
+  const days = [...base, ...extra];
+
+  box.innerHTML = days.map((d) => {
+    const dObj = new Date(d + 'T00:00:00');
+    const hasEv = v.events.some((e) => e.date === d);
+    const label = d === today ? '오늘'
+      : d === tomorrow ? '내일'
+      : extra.includes(d) ? '행사'
+      : DAY_KO[dObj.getDay()] + '요일';
+    const on = d === state.date;
+    return `<button class="date ${on ? 'on' : ''} ${hasEv ? 'ev' : ''}" type="button"
+      data-d="${d}" aria-pressed="${on}" aria-label="${dObj.getMonth() + 1}월 ${dObj.getDate()}일 ${label}">`
+      + `<b>${label}<\/b><span>${md(d)}<\/span><\/button>`;
+  }).join('');
+
+  $$('.date', box).forEach((b) => b.addEventListener('click', () => {
+    state.date = b.dataset.d;
+    state.pickHour = null;
+    renderAll();
+  }));
+}
+
+function renderLive() {
+  const chip = $('#liveChip'), txt = $('#liveTxt'), wxChip = $('#wxChip');
+  const { weather, at } = state.live;
+  chip.classList.remove('on', 'fail');
+  if (weather && at) {
+    chip.classList.add('on');
+    txt.textContent = `실시간 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  } else {
+    chip.classList.add('fail');
+    txt.textContent = '예측 기준';
+  }
+  wxChip.textContent = weather ? `${Math.round(weather.current.temperature_2m)}°` : '–';
+}
+
+function renderResult(v) {
+  const a = ASSET[v.id];
+  const ver = computeVerdict(v, state.date);
+
+  const photo = $('#photo');
+  photo.style.background = `linear-gradient(140deg,${a.c1},${a.c2})`;
+  const img = $('#heroImg');
+  if (img.getAttribute('src') !== a.hero) img.setAttribute('src', a.hero);
+  img.setAttribute('alt', `${v.name} 사진`);
+
+  $('#heroName').textContent = v.name;
+  $('#heroSub').textContent = v.sub;
+
+  const badge = $('#lvlBadge');
+  badge.innerHTML = `<i style="background:${toneColor(ver.tone)}"><\/i><b>${ver.word}<\/b>`;
+
+  const result = $('#result');
+  result.dataset.tone = ver.tone;
+  $('#vWord').textContent = ver.word;
+  $('#vLine').textContent = ver.line;
+  $('#vMeta').textContent = ver.meta;
+
+  const u = navUrls(v.name, v.anchor.lat, v.anchor.lng);
+  const t = $('#navTmap'), k = $('#navKakao'), m = $('#navMap');
+  t.href = u.tmap; t.setAttribute('aria-label', `티맵으로 ${v.name} 길안내`);
+  k.href = u.kakao; k.setAttribute('aria-label', `카카오내비로 ${v.name} 길안내`);
+  m.href = u.web; m.setAttribute('aria-label', `카카오맵에서 ${v.name} 보기`);
+}
+
+function toneColor(tone) {
+  return tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : 'var(--red)';
+}
+
+function renderStrip(v) {
+  const s = series(v, state.date);
+  const today = state.date === isoDate();
+  const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
+
+  $('#bars').setAttribute('aria-label', `${v.name} ${md(state.date)} 시간대별 혼잡 예측, ${pad(peak.h)}시 최고 ${peak.pct}%`);
+  $('#bars').innerHTML = s.map((d) => {
+    const lv = levelOf(d.pct);
+    const past = today && d.h < state.hour;
+    const on = state.pickHour === d.h;
+    return `<span class="b ${past ? 'past' : ''} ${on ? 'on' : ''}" data-h="${d.h}"
+      style="height:${Math.max(5, d.pct)}%;--c:${lv.color}" title="${pad(d.h)}시 ${lv.label} ${d.pct}%"><\/span>`;
+  }).join('');
+
+  const head = $('#peakTxt');
+  if (state.pickHour != null) {
+    const d = s[state.pickHour], lv = levelOf(d.pct);
+    head.textContent = `${pad(state.pickHour)}시 ${lv.label} ${d.pct}%`;
+    head.style.color = lv.color;
+  } else {
+    head.textContent = `${pad(peak.h)}시 최고 ${peak.pct}%`;
+    head.style.color = '';
+  }
+
+  $('#axis').innerHTML = ['0시', '6시', '12시', '18시', '23시']
+    .map((t) => `<span>${t}<\/span>`).join('');
+
+  $$('#bars .b').forEach((b) => b.addEventListener('click', () => {
+    const h = Number(b.dataset.h);
+    state.pickHour = state.pickHour === h ? null : h;
+    renderStrip(v);
+  }));
+}
+
+function renderEvents(v) {
+  const evs = eventsOn(v, state.date);
+  $('#evCount').textContent = evs.length ? `${evs.length}건` : '없음';
+  const box = $('#evList');
+  if (!evs.length) {
+    box.innerHTML = `<p class="evNone">이 날짜엔 확인된 행사가 없어요<\/p>`;
+    return;
+  }
+  const shown = evs.slice(0, 3);
+  box.innerHTML = shown.map((e) => `<div class="ev">
+      <span class="t">${e.start}<\/span>
+      <span class="n">${e.title}<\/span>
+    <\/div>`).join('')
+    + (evs.length > shown.length ? `<p class="evNone">+ ${evs.length - shown.length}건 더 (ⓘ에 전체)<\/p>` : '');
+}
+
+function renderAlts(v) {
+  const s = series(v, state.date);
+  const peak = Math.max(...s.map((x) => x.pct));
+  const isWeekend = ['saturday', 'sunday'].includes(dayType(state.date));
+  const rain = weatherFactor(12, state.date).mult > 1;
+
+  $('#altList').innerHTML = v.alts.map((a, i) => {
+    const w = walkMin(v, a);
+    const free = clamp(Math.round(a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
+    const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
+    const dist = w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`;
+    const fee = a.fee.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const u = navUrls(a.name, a.lat, a.lng);
+    return `<div class="altRow">
+      <span class="rank">${i + 1}<\/span>
+      <div class="altMain">
+        <div class="altName">${a.name}<\/div>
+        <div class="altMeta">${dist} · ${a.cap.toLocaleString()}면 · ${fee}<\/div>
+        <div class="altAvail">
+          <span class="altBar"><i style="width:${free}%;--c:${lv.color}"><\/i><\/span>
+          <span class="altPct">빈자리 ${free}%<\/span>
+        <\/div>
+      <\/div>
+      <a class="go" href="${u.web}" target="_blank" rel="noopener" aria-label="${a.name} 카카오맵으로 길안내">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><\/svg>
+      <\/a>
+    <\/div>`;
+  }).join('');
+
+  $('#altMicro').textContent = '빈자리 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님';
+}
+
+function renderCafes(v) {
+  $('#cafeList').innerHTML = v.cafes.map((c) => {
+    const w = walkMin(v, c);
+    const u = navUrls(c.name, c.lat, c.lng);
+    return `<div class="cafeRow">
+      <div class="cafeMain">
+        <div class="cafeName">${c.name}<\/div>
+        <div class="cafeMeta">${w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`}<\/div>
+        <p class="cafeNote">${c.note}<\/p>
+      <\/div>
+      <a class="go" href="${u.web}" target="_blank" rel="noopener" aria-label="${c.name} 카카오맵으로 보기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><\/svg>
+      <\/a>
+    <\/div>`;
+  }).join('');
+}
+
+function renderTabs() {
+  $$('#tabbar .tab').forEach((b) => {
+    const on = b.dataset.tab === state.tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  ['juchagak', 'alt', 'cafe'].forEach((k) => {
+    const p = $('#panel-' + k);
+    if (p) p.hidden = k !== state.tab;
+  });
+}
+
+/* ------------------------------------------------------------- 정보 시트 */
+const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개', 99: '천둥번개' };
+
+function openSheet() {
+  const v = venue();
+  const w = state.wx;
+  const { parking, at, mode } = state.live;
+  const f = weatherFactor(state.hour, state.date);
+  const evs = eventsOn(v, state.date);
+  const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
+
+  $('#sheetBody').innerHTML = `
+    <h3>이 화면의 숫자<\/h3>
+    <p><span class="tag live">실시간<\/span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo, 올림픽공원 주차대수 한국체육산업개발 공개 API.<\/p>
+    <p><span class="tag est">예측<\/span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.<\/p>
+    <p><span class="tag guess">추정<\/span>대안 주차장 여유는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.<\/p>
+
+    <h3>지금 연결<\/h3>
+    <div class="kv"><span>날씨<\/span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}<\/span><\/div>
+    <div class="kv"><span>혼잡 가중<\/span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}<\/span><\/div>
+    <div class="kv"><span>주차 실시간<\/span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계 (2,200면 기준 ${Math.round(parking / 2200 * 100)}%)` : '연결 실패 — 예측으로 표시'}<\/span><\/div>
+    <div class="kv"><span>갱신<\/span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}<\/span><\/div>
+
+    <h3>${v.name}<\/h3>
+    <p>올림픽공원은 <b>지금 시간대만<\/b> 실시간 주차대수를 2,200면 기준으로 환산해 쓰고, 나머지 시간과 다른 거점은 예측값입니다.<\/p>
+    <div class="kv"><span>면수<\/span><span>${v.capNote}<\/span><\/div>
+    <div class="kv"><span>요금<\/span><span>${v.fee}<\/span><\/div>
+    <div class="kv"><span>운영<\/span><span>${v.hours}<\/span><\/div>
+    <div class="kv"><span>행사<\/span><span>${evs.length ? evs.map((e) => `${e.start} ${e.title} (${e.hall})`).join(' / ') : '이 날짜에 확인된 행사 없음'}<\/span><\/div>
+    <div class="kv"><span>메모<\/span><span>${v.evNote}<\/span><\/div>
+
+    <h3>우회 주차장<\/h3>
+    <ul>${v.alts.map((a) => `<li><b>${a.name}<\/b> — ${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''} · ${a.fee} · ${a.hours}<br>${a.why}<\/li>`).join('')}<\/ul>
+
+    <h3>출처<\/h3>
+    <p>${v.sources} · 실시간 날씨 Open-Meteo · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).<\/p>
+
+    <h3>알려진 제한<\/h3>
+    <p>서울시 공영주차장 실시간 잔여면수는 인증키가 필요해 아직 연동하지 않았습니다. 잠실·고척·코엑스·여의도는 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.<\/p>
+
+    <h3>준비 중<\/h3>
+    <p>우회 주차장에서 걸어오는 길의 카페·식당과 제휴해 주차비 1시간을 돌려주는 영역을 만들고 있습니다.<\/p>
+
+    <p style="margin-top:18px;color:var(--ink3);font-size:11px">주차각 v2 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}<\/p>
+  `;
+  $('#sheetWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  $('#sheetWrap').hidden = true;
+  document.body.style.overflow = '';
+}
+
+/* --------------------------------------------------------------------- 시작 */
+state.date = isoDate();
+renderAll();
+loadLive();
+
+$('#refreshBtn')?.addEventListener('click', () => loadLive());
+$('#liveChip').addEventListener('click', () => loadLive());
+$('#infoBtn').addEventListener('click', openSheet);
+$('#sheetWrap').addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) closeSheet();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
+
+$$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
+  if (state.tab === b.dataset.tab) return;
+  state.tab = b.dataset.tab;
+  renderTabs();
+  const p = $('#panel-' + state.tab);
+  if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    const at = state.live.at;
+    if (!at || Date.now() - at.getTime() > 5 * 60 * 1000) {
+      state.hour = new Date().getHours();
+      loadLive();
+    }
+  }
+});
+</script>
+</body>
+</html>
