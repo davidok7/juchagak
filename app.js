@@ -116,22 +116,17 @@ function occupancy(v, date, hour) {
   eventsOn(v, date).forEach((e) => { ev += e.cars * parkedFraction(e, t); });
   const mult = weatherFactor(hour, date).mult;
   const raw = (base + ev) * mult;
-  let pct = clamp(Math.round(raw / v.capacity * 100), 0, 100);
-  /* 지금 시간대는 실시간 주차대수가 있으면 그 값을 씁니다 (예측보다 정확) */
-  const live = liveNowPct(v, date);
-  const isLive = live != null && hour === state.hour;
-  if (isLive) pct = live;
   return {
-    pct,
+    pct: clamp(Math.round(raw / v.capacity * 100), 0, 100),
     basePct: Math.round(base / v.capacity * 100),
-    evPct: Math.round(ev * mult / v.capacity * 100),
-    live: isLive
+    evPct: Math.round(ev * mult / v.capacity * 100)
   };
 }
 function series(v, date) {
   return Array.from({ length: 24 }, (_, h) => ({ h, ...occupancy(v, date, h) }));
 }
 
+/* 지금 이 순간의 실제 주차대수(올림픽공원만 공개) — 예측 차트와는 별개 값 */
 function liveNowPct(v, date) {
   if (v.live !== 'ksponco' || state.live.parking == null || date !== isoDate()) return null;
   return clamp(Math.round(state.live.parking / v.capacity * 100), 0, 100);
@@ -147,9 +142,10 @@ function computeVerdict(v, date) {
   const evs = eventsOn(v, date);
   const blocked = evs.find((e) => e.blocksLot);
   const from = today ? curH : 0;
-  const scoped = s.slice(from);
+  const livePct = liveNowPct(v, date);
+  const cur = (livePct != null) ? { h: curH, pct: livePct, live: true } : { ...s[curH], live: false };
+  const scoped = today ? [cur, ...s.slice(curH + 1)] : s;
   const peak = scoped.reduce((a, b) => (b.pct > a.pct ? b : a), scoped[0]);
-  const cur = s[curH];
   const lv = levelOf(peak.pct);
   const openMin = toMin(v.openFrom || '00:00');
   const liveNote = cur.live ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : '';
@@ -543,7 +539,7 @@ function openSheet() {
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
     <h3>${v.name}</h3>
-    <p>올림픽공원은 <b>지금 시간대만</b> 실시간 주차대수를 2,200면 기준으로 환산해 쓰고, 나머지 시간과 다른 거점은 예측값입니다.</p>
+    <p>올림픽공원은 <b>지금 주차대수만</b> 실시간값(2,200면 기준 %)으로 보여주고, 24시간 차트와 다른 거점·다른 시간은 예측값입니다.</p>
     <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
     <div class="kv"><span>요금</span><span>${v.fee}</span></div>
     <div class="kv"><span>운영</span><span>${v.hours}</span></div>
