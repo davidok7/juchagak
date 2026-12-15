@@ -37,6 +37,7 @@ function projection(v, H) {
   };
 }
 
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function labelW(text, size) {
@@ -163,7 +164,8 @@ function mapSVG(v, opts) {
     const ux = dx / len, uy = dy / len;
     let bx = p.x, by = p.y, moved = false;
     for (const step of [0, 20, 34, 48, 62]) {
-      const tx = p.x + ux * step, ty = p.y + uy * step;
+      const tx = clampN(p.x + ux * step, w / 2 + 5, MAPW - w / 2 - 5);
+      const ty = clampN(p.y + uy * step, h + 14, H - 14);
       bx = tx; by = ty;
       if (fits(tx, ty, w, h)) { moved = step > 0; break; }
     }
@@ -176,9 +178,16 @@ function mapSVG(v, opts) {
   const lots = (v.pins || []).filter((p) => p.kind === 'lot' && o.filter !== 'gate');
   const gates = (v.pins || []).filter((p) => p.kind === 'gate' && o.filter !== 'lot');
   const alts = (o.filter === 'all' || o.filter === 'alt')
-    ? (v.alts || []).map((a, i) => Object.assign({}, a, {
-        i, xy: pr.xy(a.lat, a.lng), far: Math.hypot(metersFrom(core, a.lat, a.lng).x, metersFrom(core, a.lat, a.lng).y) > 1500
-      })).filter((a) => !a.far)
+    ? (v.alts || []).map((a, i) => Object.assign({}, a, { i, xy: pr.xy(a.lat, a.lng) }))
+        .filter((a) => {
+          const m = metersFrom(core, a.lat, a.lng);
+          if (Math.hypot(m.x, m.y) > 1200) return false;
+          /* 이미 본체 주차장으로 찍힌 자리(예: P4)는 우회 핀을 겹쳐 찍지 않습니다 */
+          return !lots.some((p) => {
+            const q = metersFrom(core, p.lat, p.lng);
+            return Math.hypot(q.x - m.x, q.y - m.y) < 90;
+          });
+        })
     : [];
 
   const lotPlaced = lots.map((p) => ({ p, g: put(pr.xy(p.lat, p.lng), p.label, p.active ? 10.6 : 10) }));
