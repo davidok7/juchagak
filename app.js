@@ -1,5 +1,6 @@
 /* =========================================================================
-   주차각 · app.js — 실시간 연동 + 혼잡 예측 + 화면 렌더링
+   주차각 v2 · app.js
+   신호등 결론 → 한 줄 → 길안내. 설명은 전부 ⓘ 시트로.
    ========================================================================= */
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -7,13 +8,25 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
+/* 거점 사진 · 대체 그라데이션 (사진이 없어도 카드가 무너지지 않게) */
+const ASSET = {
+  olpark:  { hero: 'assets/olpark.jpg',  thumb: 'assets/olpark-t.jpg',  c1: '#2F6BFF', c2: '#7FD4FF' },
+  jamsil:  { hero: 'assets/jamsil.jpg',  thumb: 'assets/jamsil-t.jpg',  c1: '#0FA3B1', c2: '#9AE6D4' },
+  gocheok: { hero: 'assets/gocheok.jpg', thumb: 'assets/gocheok-t.jpg', c1: '#6C5CE7', c2: '#BBAAFF' },
+  coex:    { hero: 'assets/coex.jpg',    thumb: 'assets/coex-t.jpg',    c1: '#FF8A3D', c2: '#FFCE8A' },
+  yeouido: { hero: 'assets/yeouido.jpg', thumb: 'assets/yeouido-t.jpg', c1: '#E4572E', c2: '#FFB08A' }
+};
+/* 좁은 썸네일 아래에 쓰는 짧은 이름 */
+const SHORT = { olpark: '올림픽공원', jamsil: '잠실운동장', gocheok: '고척돔', coex: '코엑스', yeouido: '여의도' };
+
 const state = {
-  venueId: 'olpark',
+  venId: 'olpark',
   date: null,
-  live: { weather: null, parking: null, at: null, mode: 'idle' }, // mode: backend|direct|fail
+  tab: 'juchagak',
+  live: { weather: null, parking: null, at: null, mode: 'idle' },
   wx: null,
   hour: new Date().getHours(),
-  tipHour: null
+  pickHour: null
 };
 
 /* ------------------------------------------------------------------ 시간 */
@@ -26,15 +39,12 @@ function dayType(dateStr) {
   return 'weekday';
 }
 const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
-function dateKo(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  return `${d.getMonth() + 1}/${d.getDate()}(${DAY_KO[d.getDay()]})`;
-}
 function hhmm(min) {
   min = ((Math.round(min) % 1440) + 1440) % 1440;
   return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 }
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const md = (d) => `${new Date(d + 'T00:00:00').getMonth() + 1}/${new Date(d + 'T00:00:00').getDate()}`;
 
 /* -------------------------------------------------------------- 거리/위치 */
 function haversine(a, b) {
@@ -45,27 +55,25 @@ function haversine(a, b) {
 }
 function walkMin(v, p) {
   const m = haversine(v.anchor, p);
-  if (m > 1600) return { m: Math.round(m), min: null };         // 도보권 밖
+  if (m > 1600) return { m: Math.round(m), min: null };
   return { m: Math.round(m), min: Math.max(3, Math.round(m * 1.3 / 75)) };
 }
 
 /* -------------------------------------------------------------- 등급 체계 */
 const LEVELS = [
-  { k: 1, min: 0,  label: '여유', varName: '--l1' },
-  { k: 2, min: 55, label: '보통', varName: '--l2' },
-  { k: 3, min: 72, label: '혼잡', varName: '--l3' },
-  { k: 4, min: 88, label: '만차', varName: '--l4' }
+  { k: 1, min: 0,  label: '여유', tone: 'ok',    color: 'var(--green)' },
+  { k: 2, min: 55, label: '보통', tone: 'ok',    color: 'var(--green)' },
+  { k: 3, min: 72, label: '혼잡', tone: 'warn',  color: 'var(--amber)' },
+  { k: 4, min: 88, label: '만차', tone: 'bad',   color: 'var(--red)' }
 ];
 function levelOf(pct) {
   let out = LEVELS[0];
   for (const l of LEVELS) if (pct >= l.min) out = l;
   return out;
 }
-function levelColor(l) { return `var(${l.varName})`; }
 
 /* --------------------------------------------------------- 예측 모델(결정) */
 const ARRIVAL = [[-180, 0], [-180, .05], [-120, .15], [-90, .30], [-60, .55], [-30, .75], [-15, .90], [0, 1], [10, 1]];
-/* 전시·팝업·쇼핑처럼 개장 후 몇 시간에 걸쳐 들어오는 일정은 도착이 널게 퍼집니다 */
 const ARRIVAL_WIDE = [[-60, 0], [0, .08], [30, .22], [60, .38], [90, .52], [150, .70], [210, .85], [300, .96], [360, 1]];
 const DEPART = [[-1, 0], [0, .10], [15, .35], [30, .60], [45, .80], [60, .92], [90, 1]];
 
@@ -88,18 +96,13 @@ function parkedFraction(e, minute) {
 }
 const eventsOn = (v, date) => v.events.filter((e) => e.date === date);
 
-/* 날씨 계수: 시간대별 강수확률·강수량·적설 */
 function weatherFactor(hour, date) {
   const wx = state.wx;
   const today = isoDate();
   const tomorrow = isoDate(new Date(Date.now() + 864e5));
-  if (!wx || (date !== today && date !== tomorrow)) {
-    return { mult: 1, why: '해당 날짜 예보 없음' };
-  }
-  const key = `${date}T${pad(hour)}:00`;   // Open-Meteo hourly time 형식(2026-12-16T06:00)
-  const pp = wx.pp[key];
-  const rain = wx.rain[key];
-  const snow = wx.snow[key];
+  if (!wx || (date !== today && date !== tomorrow)) return { mult: 1, why: '해당 날짜 예보 없음' };
+  const key = `${date}T${pad(hour)}:00`;
+  const pp = wx.pp[key], rain = wx.rain[key], snow = wx.snow[key];
   if (snow != null && snow > 0) return { mult: 1.26, why: `적설 ${snow}cm` };
   if ((rain != null && rain > 0) || (pp != null && pp >= 60)) return { mult: 1.14, why: `강수확률 ${pp ?? '-'}%` };
   if (pp != null && pp >= 30) return { mult: 1.06, why: `강수확률 ${pp}%` };
@@ -123,49 +126,63 @@ function series(v, date) {
   return Array.from({ length: 24 }, (_, h) => ({ h, ...occupancy(v, date, h) }));
 }
 
-/* 도착 추천 문구 */
-function advice(v, date, s) {
-  const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
-  const full = s.find((x) => x.pct >= 88 && x.h >= 6);
+/* ------------------------------------------------------- 결론(신호등 1개) */
+function computeVerdict(v, date) {
+  const now = new Date();
+  const today = date === isoDate();
+  const curH = now.getHours();
+  const curMin = curH * 60 + now.getMinutes();
+  const s = series(v, date);
   const evs = eventsOn(v, date);
-  const blocked = evs.some((e) => e.blocksLot);
-  const firstStart = evs.length ? Math.min(...evs.map((e) => toMin(e.start))) : null;
+  const blocked = evs.find((e) => e.blocksLot);
+  const from = today ? curH : 0;
+  const scoped = s.slice(from);
+  const peak = scoped.reduce((a, b) => (b.pct > a.pct ? b : a), scoped[0]);
+  const curPct = s[curH].pct;
+  const openMin = toMin(v.openFrom || '00:00');
+  const liveTxt = (v.live === 'ksponco' && state.live.parking != null && today)
+    ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : '';
 
   if (blocked) {
-    const arrive = firstStart ? firstStart - 180 : null;
     return {
-      main: `행사일 통대관 — 일반 차량 주차 불가`,
-      sub: `${arrive != null ? hhmm(arrive) + '까지 우회 주차장에 세우고' : '우회 주차장에 세우고'} 걸어오는 편이 확실합니다.`,
-      tone: 'bad'
+      tone: 'blocked', word: '주차 불가',
+      line: `${blocked.start} ${blocked.hall} 공연 · 주차장 전면 통대관`,
+      meta: '아래 우회주차 탭에 대안 3곳'
     };
   }
+  if (today && curPct >= 88) {
+    return {
+      tone: 'bad', word: '만차',
+      line: '지금 만차예요 · 우회주차를 보세요',
+      meta: `지금 ${curPct}%${liveTxt}`
+    };
+  }
+  const full = scoped.find((x) => x.pct >= 88 && x.h >= 6);
   if (full) {
-    const openMin = toMin(v.openFrom || '00:00');
     let arrive = full.h * 60 - 90;
-    const earlyClamp = arrive < openMin - 30;
-    if (earlyClamp) arrive = openMin - 30;          // 개장 전에는 도착할 수 없습니다
-    const isNowPast = date === isoDate() && new Date().getHours() * 60 > arrive;
+    if (arrive < openMin - 30) arrive = openMin - 30;
+    const past = today && arrive <= curMin;
     return {
-      main: `${pad(full.h)}:00 만차 예상 · ${hhmm(arrive)} 전 도착 추천`,
-      sub: isNowPast
-        ? '지금은 이미 붐비는 시간대입니다. 아래 우회각을 먼저 확인하세요.'
-        : earlyClamp && evs.length
-          ? `${v.openFrom} 개장 직후부터 차기 시작합니다. ${hhmm(arrive)} 전 도착하거나 우회각을 쓰세요.`
-          : `${v.capNote}. ${pad(full.h)}시 전후가 가장 붐빕니다.`,
-      tone: 'bad'
+      tone: 'bad', word: past ? '만차' : '만차 예상',
+      line: past ? `${pad(full.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
+      meta: today ? `지금 ${curPct}%${liveTxt} · ${pad(peak.h)}시 최고 ${peak.pct}%` : `${pad(full.h)}시 최고 ${peak.pct}% · 예상`
     };
   }
-  if (peak.pct >= 72) {
+  const cong = scoped.find((x) => x.pct >= 72 && x.h >= 6);
+  if (cong) {
+    let arrive = cong.h * 60 - 60;
+    if (arrive < openMin - 30) arrive = openMin - 30;
+    const past = today && arrive <= curMin;
     return {
-      main: `${pad(peak.h)}:00 혼잡 예상 · ${hhmm(peak.h * 60 - 60)} 전 도착 추천`,
-      sub: '만차까지는 가지 않지만 대기 가능성이 있습니다.',
-      tone: 'warn'
+      tone: 'warn', word: '혼잡',
+      line: past ? `지금부터 붐벼요 · ${pad(peak.h)}시가 가장 빡빡해요` : `${hhmm(arrive)}까지 도착하면 한산해요`,
+      meta: today ? `지금 ${curPct}%${liveTxt} · ${pad(peak.h)}시 최고 ${peak.pct}%` : `${pad(peak.h)}시 최고 ${peak.pct}% · 예상`
     };
   }
   return {
-    main: `하루 종일 여유`,
-    sub: `가장 높은 예상은 ${pad(peak.h)}시 ${peak.pct}%입니다.`,
-    tone: 'ok'
+    tone: 'ok', word: '여유',
+    line: today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
+    meta: today ? `지금 ${curPct}%${liveTxt} · 최고 ${peak.pct}% (${pad(peak.h)}시)` : `최고 ${peak.pct}% (${pad(peak.h)}시) · 예상`
   };
 }
 
@@ -176,9 +193,7 @@ function normalizeWeather(raw) {
     temp: raw.current.temperature_2m,
     code: raw.current.weather_code,
     precip: raw.current.precipitation,
-    snowfall: raw.current.snowfall,
     wind: raw.current.wind_speed_10m,
-    time: raw.current.time,
     pp: {}, rain: {}, snow: {}
   };
   (raw.hourly?.time || []).forEach((t, i) => {
@@ -189,15 +204,15 @@ function normalizeWeather(raw) {
   return wx;
 }
 
-async function loadLive() {
-  const btn = $('#refreshBtn');
-  btn.classList.add('spin');
+let retryTimer = null;
+
+async function loadLive(isRetry = false) {
+  const chip = $('#liveChip');
+  chip.classList.add('spin');
   state.hour = new Date().getHours();
   let weather = null, parking = null, mode = 'fail';
 
-  // 1) 미니앱으로 열렸을 때만 백엔드를 부릅니다.
-  //    미니앱은 page 첫 스크립트 전에 window.initialData 를 심어 두므로, 그게 있으면 백엔드가 있는 환경입니다.
-  //    (정적 페이지에서는 부르지 않아 불필요한 404 요청이 생기지 않습니다.)
+  /* 1) 미니앱으로 열렸을 때는 백엔드가 대신 조회합니다. */
   if (typeof window.initialData !== 'undefined') {
     try {
       const r = await fetch('api/live', { cache: 'no-store' });
@@ -207,10 +222,10 @@ async function loadLive() {
         parking = (j.parking && typeof j.parking.olpark === 'number') ? j.parking.olpark : null;
         if (weather) mode = 'backend';
       }
-    } catch (e) { /* 백엔드 응답 실패 — 아래 직접 호출로 넘어갑니다 */ }
+    } catch (e) { /* 백엔드 없음/실패 — 직접 호출로 */ }
   }
 
-  // 2) 없으면 브라우저에서 공개 API를 직접 호출합니다.
+  /* 2) 정적 페이지에서는 공개 API를 직접 호출합니다. */
   if (!weather) {
     try {
       const r = await fetch(LIVE_ENDPOINTS.weather, { cache: 'no-store' });
@@ -229,10 +244,22 @@ async function loadLive() {
     } catch (e) { /* 실패 → 예측치로 대체 */ }
   }
 
+  /* 이전 성공값이 있으면 표시를 유지합니다 */
+  if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
+  if (parking == null && state.live.parking != null) parking = state.live.parking;
+
   state.live = { weather, parking, at: new Date(), mode };
   state.wx = normalizeWeather(weather);
-  btn.classList.remove('spin');
-  render();
+  chip.classList.remove('spin');
+  renderAll();
+
+  /* 첫 호출이 일시 실패하면 4초 뒤 한 번만 다시 시도합니다 */
+  const failed = !weather || parking == null;
+  if (failed && !isRetry) {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => loadLive(true), 4000);
+  }
+  if (!failed) { clearTimeout(retryTimer); retryTimer = null; }
 }
 
 /* -------------------------------------------------------------------- 길안내 */
@@ -247,309 +274,300 @@ function navUrls(name, lat, lng) {
 }
 
 /* ------------------------------------------------------------------- 렌더 */
-function venue() { return VENUES.find((v) => v.id === state.venueId); }
+const venue = () => VENUES.find((v) => v.id === state.venId);
 
-function render() {
+function renderAll() {
   const v = venue();
-  renderTabs();
+  renderVenues();
   renderDates();
-  renderLiveChips();
-  renderHero(v);
-  renderWeather(v);
+  renderLive();
+  renderResult(v);
+  renderStrip(v);
   renderEvents(v);
-  renderChart(v);
   renderAlts(v);
   renderCafes(v);
-  renderFoot(v);
+  renderTabs();
 }
 
-function renderTabs() {
-  const box = $('#venueTabs');
+function renderVenues() {
+  const box = $('#venueRail');
   box.innerHTML = VENUES.map((v) => {
-    const pct = occupancy(v, state.date, state.hour).pct;
-    const lv = levelOf(pct);
-    return `<button class="tab ${v.id === state.venueId ? 'on' : ''}" type="button" role="tab"
-      aria-selected="${v.id === state.venueId}" data-venue="${v.id}" style="--lvl:${levelColor(lv)}">
-      <i></i>${v.name}</button>`;
+    const a = ASSET[v.id];
+    const on = v.id === state.venId;
+    return `<button class="venue ${on ? 'on' : ''}" type="button" data-id="${v.id}"
+      aria-pressed="${on}" aria-label="${v.name} 주차각 보기">
+      <span class="th" style="background:linear-gradient(140deg,${a.c1},${a.c2})">
+        <img src="${a.thumb}" alt="${v.name} 사진" onerror="this.remove()" />
+      </span>
+      <b>${SHORT[v.id]}</b>
+    </button>`;
   }).join('');
-  $$('.tab', box).forEach((b) => b.addEventListener('click', () => {
-    state.venueId = b.dataset.venue;
-    state.tipHour = null;
-    const today = isoDate();
-    const week = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
-    const evDays = VENUES.find((x) => x.id === state.venueId).events.map((e) => e.date);
-    if (!week.includes(state.date) && !evDays.includes(state.date)) state.date = today;
-    render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  $$('.venue', box).forEach((b) => b.addEventListener('click', () => {
+    if (state.venId === b.dataset.id) return;
+    state.venId = b.dataset.id;
+    state.pickHour = null;
+    renderAll();
+    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
 }
 
 function renderDates() {
-  const box = $('#dateStrip');
+  const box = $('#dateRail');
   const v = venue();
   const today = isoDate();
+  const tomorrow = isoDate(new Date(Date.now() + 864e5));
   const base = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
-  // 7일 밖의 다음 행사일도 바로 눌러볼 수 있게 뒤에 붙입니다(최대 3일).
   const extra = [...new Set(v.events.map((e) => e.date))]
-    .filter((d) => !base.includes(d) && d >= today)
-    .sort().slice(0, 3);
+    .filter((d) => !base.includes(d) && d >= today).sort().slice(0, 3);
   const days = [...base, ...extra];
+
   box.innerHTML = days.map((d) => {
-    const hasEv = v.events.some((e) => e.date === d);
     const dObj = new Date(d + 'T00:00:00');
+    const hasEv = v.events.some((e) => e.date === d);
     const label = d === today ? '오늘'
-      : d === isoDate(new Date(Date.now() + 864e5)) ? '내일'
-      : extra.includes(d) ? '행사일'
+      : d === tomorrow ? '내일'
+      : extra.includes(d) ? '행사'
       : DAY_KO[dObj.getDay()] + '요일';
-    return `<button class="dateBtn ${d === state.date ? 'on' : ''} ${hasEv ? 'hasEv' : ''}" type="button" data-date="${d}">
-      <b>${dObj.getMonth() + 1}/${dObj.getDate()}</b>${label}</button>`;
+    const on = d === state.date;
+    return `<button class="date ${on ? 'on' : ''} ${hasEv ? 'ev' : ''}" type="button"
+      data-d="${d}" aria-pressed="${on}" aria-label="${dObj.getMonth() + 1}월 ${dObj.getDate()}일 ${label}">`
+      + `<b>${label}</b><span>${md(d)}</span></button>`;
   }).join('');
-  $$('.dateBtn', box).forEach((b) => b.addEventListener('click', () => {
-    state.date = b.dataset.date;
-    state.tipHour = null;
-    render();
+
+  $$('.date', box).forEach((b) => b.addEventListener('click', () => {
+    state.date = b.dataset.d;
+    state.pickHour = null;
+    renderAll();
   }));
 }
 
-function renderLiveChips() {
-  const w = $('#weatherChip'), p = $('#parkChip');
-  const { weather, parking, at, mode } = state.live;
-  const t = at ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : '';
-
-  if (weather) {
-    w.className = 'liveChip isLive';
-    w.innerHTML = `<i class="dot"></i>서울 실시간 ${Math.round(weather.current.temperature_2m)}°C · ${t}${mode === 'backend' ? '' : ''}`;
+function renderLive() {
+  const chip = $('#liveChip'), txt = $('#liveTxt'), wxChip = $('#wxChip');
+  const { weather, at } = state.live;
+  chip.classList.remove('on', 'fail');
+  if (weather && at) {
+    chip.classList.add('on');
+    txt.textContent = `실시간 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   } else {
-    w.className = 'liveChip isFail';
-    w.innerHTML = `<i class="dot"></i>날씨 연결 실패 — 예측 기준으로 표시`;
+    chip.classList.add('fail');
+    txt.textContent = '예측 기준';
   }
-
-  if (parking != null) {
-    p.className = 'liveChip isLive';
-    p.innerHTML = `<i class="dot"></i>올림픽공원 실시간 ${parking.toLocaleString()}대 · ${t}`;
-  } else {
-    p.className = 'liveChip';
-    p.innerHTML = `<i class="dot"></i>${state.venueId === 'olpark' ? '올림픽공원 실시간 대기 중' : '이 거점은 실시간 미공개 · 예측'}`;
-  }
+  wxChip.textContent = weather ? `${Math.round(weather.current.temperature_2m)}°` : '–';
 }
 
-function renderHero(v) {
+function renderResult(v) {
+  const a = ASSET[v.id];
+  const ver = computeVerdict(v, state.date);
+
+  const photo = $('#photo');
+  photo.style.background = `linear-gradient(140deg,${a.c1},${a.c2})`;
+  const img = $('#heroImg');
+  if (img.getAttribute('src') !== a.hero) img.setAttribute('src', a.hero);
+  img.setAttribute('alt', `${v.name} 사진`);
+
+  $('#heroName').textContent = v.name;
+  $('#heroSub').textContent = v.sub;
+
+  const badge = $('#lvlBadge');
+  badge.innerHTML = `<i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b>`;
+
+  const result = $('#result');
+  result.dataset.tone = ver.tone;
+  $('#vWord').textContent = ver.word;
+  $('#vLine').textContent = ver.line;
+  $('#vMeta').textContent = ver.meta;
+
+  const u = navUrls(v.name, v.anchor.lat, v.anchor.lng);
+  const t = $('#navTmap'), k = $('#navKakao'), m = $('#navMap');
+  t.href = u.tmap; t.setAttribute('aria-label', `티맵으로 ${v.name} 길안내`);
+  k.href = u.kakao; k.setAttribute('aria-label', `카카오내비로 ${v.name} 길안내`);
+  m.href = u.web; m.setAttribute('aria-label', `카카오맵에서 ${v.name} 보기`);
+}
+
+function toneColor(tone) {
+  return tone === 'ok' ? 'var(--green)' : tone === 'warn' ? 'var(--amber)' : 'var(--red)';
+}
+
+function renderStrip(v) {
   const s = series(v, state.date);
-  const cur = s[state.hour];
-  const adv = advice(v, state.date, s);
+  const today = state.date === isoDate();
   const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
-  const pctForGauge = peak.pct;               // 게이지 = 그날의 최고 주차각
-  const lvGauge = levelOf(pctForGauge);
-  const lv = levelOf(cur.pct);                // 칩 = 지금 상태
 
-  $('#heroVenue').textContent = `${v.name} · ${v.sub}`;
-  $('#levelChip').textContent = `지금 ${lv.label} ${cur.pct}%`;
-  $('#levelChip').style.setProperty('--lvl', levelColor(lv));
-  $('#advice').textContent = adv.main;
-  $('#heroSub').textContent = adv.sub;
+  $('#bars').setAttribute('aria-label', `${v.name} ${md(state.date)} 시간대별 혼잡 예측, ${pad(peak.h)}시 최고 ${peak.pct}%`);
+  $('#bars').innerHTML = s.map((d) => {
+    const lv = levelOf(d.pct);
+    const past = today && d.h < state.hour;
+    const on = state.pickHour === d.h;
+    return `<span class="b ${past ? 'past' : ''} ${on ? 'on' : ''}" data-h="${d.h}"
+      style="height:${Math.max(5, d.pct)}%;--c:${lv.color}" title="${pad(d.h)}시 ${lv.label} ${d.pct}%"></span>`;
+  }).join('');
 
-  // 게이지
-  const deg = Math.round(pctForGauge * 0.9);
-  $('#gDeg').textContent = `${deg}°`;
-  $('#gArc').style.strokeDashoffset = String(314 * (1 - pctForGauge / 100));
-  $('#hero').style.setProperty('--lvl', levelColor(lvGauge));
-  $('#gNeedle').style.transform = `rotate(${pctForGauge * 1.8 - 90}deg)`;
-
-  // 지금 값
-  const nowVal = $('#nowVal'), nowLbl = $('#nowLbl');
-  if (v.live === 'ksponco' && state.live.parking != null) {
-    const n = state.live.parking;
-    nowVal.textContent = `${n.toLocaleString()}대`;
-    nowLbl.textContent = `/ ${v.capacity.toLocaleString()}면 · 실시간 ${Math.round(n / v.capacity * 100)}%`;
-    nowLbl.title = '올림픽공원 동2문·남2문·북2문 실시간 합계';
+  const head = $('#peakTxt');
+  if (state.pickHour != null) {
+    const d = s[state.pickHour], lv = levelOf(d.pct);
+    head.textContent = `${pad(state.pickHour)}시 ${lv.label} ${d.pct}%`;
+    head.style.color = lv.color;
   } else {
-    nowVal.textContent = `${cur.pct}%`;
-    nowLbl.textContent = `${pad(state.hour)}:00 예측${v.live ? '' : ' · 실시간 잔여면수 미공개'}`;
+    head.textContent = `${pad(peak.h)}시 최고 ${peak.pct}%`;
+    head.style.color = '';
   }
-}
 
-function renderWeather(v) {
-  const wx = state.wx;
-  const src = $('#wxSrc');
-  if (!wx) {
-    $('#wxMain').innerHTML = `–<small>연결 실패</small>`;
-    $('#wxNote').textContent = '날씨를 받지 못해 혼잡도에 날씨 가중을 넣지 않았습니다. 새로고침으로 다시 시도합니다.';
-    src.textContent = '–';
-    return;
-  }
-  const f = weatherFactor(state.hour, state.date);
-  const desc = WMO[wx.code] || '–';
-  $('#wxMain').innerHTML = `${Math.round(wx.temp)}°<small>${desc} · 바람 ${Math.round(wx.wind)}km/h</small>`;
-  src.textContent = 'Open-Meteo 실시간';
-  const rainNow = wx.precip > 0 ? `지금 강수 ${wx.precip}mm/1h. ` : '';
-  $('#wxNote').textContent = `${rainNow}${pad(state.hour)}시 기준 혼잡도 가중 ${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} (${f.why}). 비·눈이면 차량 방문이 늘어 예측이 올라갑니다.`;
+  $('#axis').innerHTML = ['0시', '6시', '12시', '18시', '23시']
+    .map((t) => `<span>${t}</span>`).join('');
+
+  $$('#bars .b').forEach((b) => b.addEventListener('click', () => {
+    const h = Number(b.dataset.h);
+    state.pickHour = state.pickHour === h ? null : h;
+    renderStrip(v);
+  }));
 }
 
 function renderEvents(v) {
   const evs = eventsOn(v, state.date);
-  $('#evSrc').textContent = v.evSrc;
-  $('#evList').innerHTML = evs.length
-    ? evs.map((e) => `<li><span class="t">${e.start}</span><span class="n">${e.title}<em>${e.hall}</em></span></li>`).join('')
-    : `<li><span class="evEmpty" style="grid-column:1/-1">이 날짜에 확인된 행사가 없습니다.</span></li>`;
-  $('#evNote').textContent = v.evNote;
-}
-
-function renderChart(v) {
-  const s = series(v, state.date);
-  const evs = eventsOn(v, state.date);
-  const W = 360, H = 168;
-  const L = 20, R = 356, T = 14, B = 128;
-  const plotW = R - L, bw = plotW / 24;
-  const y = (pct) => B - (pct / 100) * (B - T);
-
-  let out = '';
-  // 행사 구간 밴드
-  evs.forEach((e) => {
-    const from = Math.floor(toMin(e.start) / 60), to = Math.ceil(toMin(e.end) / 60);
-    const x0 = L + from * bw, x1 = L + clamp(to, 0, 24) * bw;
-    out += `<rect class="evBand" x="${x0.toFixed(1)}" y="${T}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${B - T}" rx="2"/>`;
-    out += `<text class="evLbl" x="${(x0 + 2).toFixed(1)}" y="${T + 9}">행사</text>`;
-  });
-  // 그리드
-  [0, 25, 50, 75, 100].forEach((p) => {
-    out += `<line x1="${L}" x2="${R}" y1="${y(p)}" y2="${y(p)}" stroke="var(--line)" stroke-width="0.6" ${p ? 'stroke-dasharray="2 3"' : ''}/>`;
-  });
-  // 막대
-  s.forEach((d, i) => {
-    const lv = levelOf(d.pct);
-    const h = Math.max(1.5, B - y(d.pct));
-    const x = L + i * bw + 1;
-    out += `<rect class="barBg" x="${x.toFixed(1)}" y="${T}" width="${(bw - 2).toFixed(1)}" height="${B - T}" rx="2" fill="var(--card2)"/>`;
-    out += `<rect class="bar" data-hour="${i}" x="${x.toFixed(1)}" y="${(B - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${levelColor(lv)}" opacity="${state.tipHour === null || state.tipHour === i ? 1 : 0.5}"/>`;
-  });
-  // 최고점 라벨
-  const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
-  out += `<text class="peakLbl" x="${(L + peak.h * bw + bw / 2).toFixed(1)}" y="${(y(peak.pct) - 4).toFixed(1)}" text-anchor="middle">${peak.pct}%</text>`;
-  // 시간축
-  [0, 6, 12, 18, 23].forEach((h) => {
-    out += `<text class="axis" x="${(L + h * bw + bw / 2).toFixed(1)}" y="${B + 14}" text-anchor="middle">${h}시</text>`;
-  });
-  // 현재 시각
-  if (state.date === isoDate()) {
-    const x = L + state.hour * bw + bw / 2;
-    out += `<line class="nowLine" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T - 4}" y2="${B}"/>`;
-    out += `<text class="axis" x="${x.toFixed(1)}" y="${T - 6}" text-anchor="middle" fill="var(--txt)">지금</text>`;
+  $('#evCount').textContent = evs.length ? `${evs.length}건` : '없음';
+  const box = $('#evList');
+  if (!evs.length) {
+    box.innerHTML = `<p class="evNone">이 날짜엔 확인된 행사가 없어요</p>`;
+    return;
   }
-
-  const svg = $('#chart');
-  svg.innerHTML = out;
-  $$('.bar', svg).forEach((b) => b.addEventListener('click', () => {
-    const h = Number(b.dataset.hour);
-    state.tipHour = state.tipHour === h ? null : h;
-    renderChart(v);
-  }));
-
-  const tip = $('#chartTip');
-  if (state.tipHour != null) {
-    const d = s[state.tipHour];
-    const lv = levelOf(d.pct);
-    const f = weatherFactor(state.tipHour, state.date);
-    tip.hidden = false;
-    tip.innerHTML = `<b>${pad(state.tipHour)}:00 · ${lv.label} ${d.pct}%</b> — 기본수요 ${d.basePct}% + 행사 ${d.evPct}% · 날씨 계수 ${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'}`;
-  } else {
-    tip.hidden = true;
-  }
-
-  $('#chartLegend').innerHTML = `<span><i style="background:${levelColor(LEVELS[0])}"></i>여유 ~55%</span>`
-    + `<span><i style="background:${levelColor(LEVELS[1])}"></i>보통 55~72%</span>`
-    + `<span><i style="background:${levelColor(LEVELS[2])}"></i>혼잡 72~88%</span>`
-    + `<span><i style="background:${levelColor(LEVELS[3])}"></i>만차 88%+</span>`
-    + `<span><i style="background:color-mix(in srgb, var(--l3) 40%, transparent)"></i>행사 구간</span>`;
+  const shown = evs.slice(0, 3);
+  box.innerHTML = shown.map((e) => `<div class="ev">
+      <span class="t">${e.start}</span>
+      <span class="n">${e.title}</span>
+    </div>`).join('')
+    + (evs.length > shown.length ? `<p class="evNone">+ ${evs.length - shown.length}건 더 (ⓘ에 전체)</p>` : '');
 }
 
 function renderAlts(v) {
   const s = series(v, state.date);
   const peak = Math.max(...s.map((x) => x.pct));
   const isWeekend = ['saturday', 'sunday'].includes(dayType(state.date));
-  const wxHour = weatherFactor(12, state.date);
-  const rain = wxHour.mult > 1;
-
-  $('#altLead').textContent = `${v.name} 부설 주차장 기준 예상 최고 ${peak}%. 만차·혼잡일 때 아래 순서로 움직이면 차를 버리고 걷는 시간이 가장 짧습니다.`;
+  const rain = weatherFactor(12, state.date).mult > 1;
 
   $('#altList').innerHTML = v.alts.map((a, i) => {
     const w = walkMin(v, a);
-    const freeRaw = a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0);
-    const free = clamp(Math.round(freeRaw), 3, 92);
+    const free = clamp(Math.round(a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
     const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
+    const dist = w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`;
     const u = navUrls(a.name, a.lat, a.lng);
-    const dist = w.min != null ? `도보 ${w.min}분 (${w.m}m)` : `${(w.m / 1000).toFixed(1)}km · 지하철 이동`;
-    return `<article class="alt">
-      <div class="altHead">
-        <div class="altName">${i + 1}. ${a.name}</div>
-        <span class="altKind ${a.inPark ? '' : 'out'}">${a.kind}</span>
+    return `<div class="altRow">
+      <span class="rank">${i + 1}</span>
+      <div class="altMain">
+        <div class="altName">${a.name}</div>
+        <div class="altMeta">${dist} · ${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''} · ${a.fee.split('·')[0].trim()}</div>
+        <div class="altAvail">
+          <span class="altBar"><i style="width:${free}%;--c:${lv.color}"></i></span>
+          <span class="altPct">여유 ${free}%</span>
+        </div>
       </div>
-      <dl class="altGrid">
-        <div><dt>거리</dt><dd>${dist}</dd></div>
-        <div><dt>면수</dt><dd>${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''}</dd></div>
-        <div class="wide"><dt>요금</dt><dd>${a.fee}</dd></div>
-        <div class="wide"><dt>운영</dt><dd>${a.hours}</dd></div>
-      </dl>
-      <div class="altFree" style="--lvl:${levelColor(lv)}">
-        <span>예상 여유 <b>${free}%</b></span>
-        <span class="bar"><i style="width:${free}%"></i></span>
-        <span class="badge est">추정</span>
-      </div>
-      <p class="footNote" style="margin:0 0 10px">${a.why}</p>
-      <div class="navRow">
-        <a class="navBtn tmap" href="${u.tmap}" rel="noopener">티맵</a>
-        <a class="navBtn kakao" href="${u.kakao}" rel="noopener">카카오내비</a>
-        <a class="navBtn naver" href="${u.naver}" rel="noopener">네이버지도</a>
-        <a class="navBtn web" href="${u.web}" rel="noopener" target="_blank">웹</a>
-      </div>
-    </article>`;
+      <a class="go" href="${u.web}" target="_blank" rel="noopener" aria-label="${a.name} 카카오맵으로 길안내">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </div>`;
   }).join('');
+
+  $('#altMicro').textContent = '여유 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님';
 }
 
 function renderCafes(v) {
   $('#cafeList').innerHTML = v.cafes.map((c) => {
     const w = walkMin(v, c);
     const u = navUrls(c.name, c.lat, c.lng);
-    return `<div class="cafe">
-      <div>
-        <b>${c.name}</b>
-        <small>${w.min != null ? `도보 ${w.min}분 · ${w.m}m` : `${w.m}m`} · ${c.addr}</small>
-        <small>${c.note}</small>
+    return `<div class="cafeRow">
+      <div class="cafeMain">
+        <div class="cafeName">${c.name}</div>
+        <div class="cafeMeta">${w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`}</div>
+        <p class="cafeNote">${c.note}</p>
       </div>
-      <a class="go" href="${u.web}" rel="noopener" target="_blank">지도</a>
+      <a class="go" href="${u.web}" target="_blank" rel="noopener" aria-label="${c.name} 카카오맵으로 보기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
     </div>`;
   }).join('');
 }
 
-function renderFoot(v) {
-  $('#sourceList').textContent = `${v.sources} · 실시간 날씨 Open-Meteo · 혼잡도 곡선·행사 차량은 예측 모델 입력값(실측 아님)`;
-  const at = state.live.at;
-  $('#builtAt').textContent = `데이터 기준 ${isoDate()}`;
-  $('#liveStamp').textContent = at
-    ? `실시간 마지막 갱신 ${pad(at.getHours())}:${pad(at.getMinutes())} · 방식 ${state.live.mode === 'backend' ? '미니앱 백엔드 경유' : state.live.mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}`
-    : '실시간 데이터 없음';
+function renderTabs() {
+  $$('#tabbar .tab').forEach((b) => {
+    const on = b.dataset.tab === state.tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  ['juchagak', 'alt', 'cafe'].forEach((k) => {
+    const p = $('#panel-' + k);
+    if (p) p.hidden = k !== state.tab;
+  });
 }
 
-/* --------------------------------------------------------------- 게이지 눈금 */
-function buildTicks() {
-  const g = $('#gTicks');
-  let out = '';
-  for (let i = 0; i <= 10; i++) {
-    const ang = (-90 + i * 18) * Math.PI / 180;
-    const r1 = 68, r2 = i % 5 === 0 ? 86 : 80;
-    const x1 = 120 + r1 * Math.sin(ang), y1 = 116 - r1 * Math.cos(ang);
-    const x2 = 120 + r2 * Math.sin(ang), y2 = 116 - r2 * Math.cos(ang);
-    out += `<line class="${i % 5 === 0 ? 'major' : ''}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
-  }
-  g.innerHTML = out;
+/* ------------------------------------------------------------- 정보 시트 */
+const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개', 99: '천둥번개' };
+
+function openSheet() {
+  const v = venue();
+  const w = state.wx;
+  const { parking, at, mode } = state.live;
+  const f = weatherFactor(state.hour, state.date);
+  const evs = eventsOn(v, state.date);
+
+  $('#sheetBody').innerHTML = `
+    <h3>이 화면의 숫자</h3>
+    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo, 올림픽공원 주차대수 한국체육산업개발 공개 API.</p>
+    <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
+    <p><span class="tag guess">추정</span>대안 주차장 여유는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.</p>
+
+    <h3>지금 연결</h3>
+    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h · 강수확률 ${w.pp[`${state.date}T${pad(state.hour)}:00`] ?? '–'}%` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
+    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} (${f.why})</span></div>
+    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
+    <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
+
+    <h3>${v.name}</h3>
+    <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
+    <div class="kv"><span>요금</span><span>${v.fee}</span></div>
+    <div class="kv"><span>운영</span><span>${v.hours}</span></div>
+    <div class="kv"><span>행사</span><span>${evs.length ? evs.map((e) => `${e.start} ${e.title} (${e.hall})`).join(' / ') : '이 날짜에 확인된 행사 없음'}</span></div>
+    <div class="kv"><span>메모</span><span>${v.evNote}</span></div>
+
+    <h3>우회 주차장</h3>
+    <ul>${v.alts.map((a) => `<li><b>${a.name}</b> — ${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''} · ${a.fee} · ${a.hours}<br>${a.why}</li>`).join('')}</ul>
+
+    <h3>출처</h3>
+    <p>${v.sources} · 실시간 날씨 Open-Meteo · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
+
+    <h3>알려진 제한</h3>
+    <p>서울시 공영주차장 실시간 잔여면수는 인증키가 필요해 아직 연동하지 않았습니다. 잠실·고척·코엑스·여의도는 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+
+    <h3>준비 중</h3>
+    <p>우회 주차장에서 걸어오는 길의 카페·식당과 제휴해 주차비 1시간을 돌려주는 영역을 만들고 있습니다.</p>
+
+    <p style="margin-top:18px;color:var(--ink3);font-size:11px">주차각 v2 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+  `;
+  $('#sheetWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  $('#sheetWrap').hidden = true;
+  document.body.style.overflow = '';
 }
 
 /* --------------------------------------------------------------------- 시작 */
 state.date = isoDate();
-buildTicks();
-render();
+renderAll();
 loadLive();
 
-$('#refreshBtn').addEventListener('click', () => loadLive());
+$('#refreshBtn')?.addEventListener('click', () => loadLive());
+$('#liveChip').addEventListener('click', () => loadLive());
+$('#infoBtn').addEventListener('click', openSheet);
+$('#sheetWrap').addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) closeSheet();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
+
+$$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
+  state.tab = b.dataset.tab;
+  renderTabs();
+  const p = $('#panel-' + state.tab);
+  if (p && p.getBoundingClientRect().top < 0) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
