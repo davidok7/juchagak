@@ -33,10 +33,18 @@ WEATHER_URL = (
 KSPONCO_URL = "https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504"
 
 
-def _get_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "juchagak/1.0 (+parking prediction prototype)"})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        return json.loads(resp.read().decode("utf-8", "replace"))
+def _get_json(url, tries=2):
+    """일시 실패를 대비해 한 번 더 시도합니다."""
+    last = None
+    for _ in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "juchagak/2.0 (+parking prediction prototype)"})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return json.loads(resp.read().decode("utf-8", "replace"))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(0.4)
+    raise last
 
 
 def _read_cache():
@@ -97,7 +105,7 @@ def live():
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v1")
+    return jsonify(ok=True, app="juchagak", version="v2")
 
 
 if __name__ == "__main__":

@@ -62,9 +62,9 @@ function walkMin(v, p) {
 /* -------------------------------------------------------------- 등급 체계 */
 const LEVELS = [
   { k: 1, min: 0,  label: '여유', tone: 'ok',    color: 'var(--green)' },
-  { k: 2, min: 55, label: '보통', tone: 'ok',    color: 'var(--green)' },
-  { k: 3, min: 72, label: '혼잡', tone: 'warn',  color: 'var(--amber)' },
-  { k: 4, min: 88, label: '만차', tone: 'bad',   color: 'var(--red)' }
+  { k: 2, min: 50, label: '보통', tone: 'ok',    color: 'var(--green)' },
+  { k: 3, min: 70, label: '혼잡', tone: 'warn',  color: 'var(--amber)' },
+  { k: 4, min: 90, label: '만차', tone: 'bad',   color: 'var(--red)' }
 ];
 function levelOf(pct) {
   let out = LEVELS[0];
@@ -100,7 +100,7 @@ function weatherFactor(hour, date) {
   const wx = state.wx;
   const today = isoDate();
   const tomorrow = isoDate(new Date(Date.now() + 864e5));
-  if (!wx || (date !== today && date !== tomorrow)) return { mult: 1, why: '해당 날짜 예보 없음' };
+  if (!wx || (date !== today && date !== tomorrow)) return { mult: 1, why: '예보 범위 밖' };
   const key = `${date}T${pad(hour)}:00`;
   const pp = wx.pp[key], rain = wx.rain[key], snow = wx.snow[key];
   if (snow != null && snow > 0) return { mult: 1.26, why: `적설 ${snow}cm` };
@@ -157,7 +157,7 @@ function computeVerdict(v, date) {
   if (blocked) {
     return {
       tone: 'blocked', word: '주차 불가',
-      line: `${blocked.start} ${blocked.hall} 공연 · 주차장 전면 통대관`,
+      line: `${blocked.start} 공연 · 주차장 전면 통대관`,
       meta: '아래 우회주차 탭에 대안 3곳'
     };
   }
@@ -172,7 +172,7 @@ function computeVerdict(v, date) {
     : `최고 ${peak.pct}% (${pad(peak.h)}시) · 예상`;
 
   if (lv.k === 4) {
-    if (today && cur.pct >= 88) {
+    if (today && cur.pct >= 90) {
       return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요', meta: `지금 ${cur.pct}%${liveNote}` };
     }
     const arrive = arriveFor(peak.h, 90);
@@ -469,15 +469,16 @@ function renderAlts(v) {
     const free = clamp(Math.round(a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
     const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
     const dist = w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`;
+    const fee = a.fee.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
     const u = navUrls(a.name, a.lat, a.lng);
     return `<div class="altRow">
       <span class="rank">${i + 1}</span>
       <div class="altMain">
         <div class="altName">${a.name}</div>
-        <div class="altMeta">${dist} · ${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''} · ${a.fee.split('·')[0].trim()}</div>
+        <div class="altMeta">${dist} · ${a.cap.toLocaleString()}면 · ${fee}</div>
         <div class="altAvail">
           <span class="altBar"><i style="width:${free}%;--c:${lv.color}"></i></span>
-          <span class="altPct">여유 ${free}%</span>
+          <span class="altPct">빈자리 ${free}%</span>
         </div>
       </div>
       <a class="go" href="${u.web}" target="_blank" rel="noopener" aria-label="${a.name} 카카오맵으로 길안내">
@@ -486,7 +487,7 @@ function renderAlts(v) {
     </div>`;
   }).join('');
 
-  $('#altMicro').textContent = '여유 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님';
+  $('#altMicro').textContent = '빈자리 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님';
 }
 
 function renderCafes(v) {
@@ -527,6 +528,7 @@ function openSheet() {
   const { parking, at, mode } = state.live;
   const f = weatherFactor(state.hour, state.date);
   const evs = eventsOn(v, state.date);
+  const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
 
   $('#sheetBody').innerHTML = `
     <h3>이 화면의 숫자</h3>
@@ -535,8 +537,8 @@ function openSheet() {
     <p><span class="tag guess">추정</span>대안 주차장 여유는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.</p>
 
     <h3>지금 연결</h3>
-    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h · 강수확률 ${w.pp[`${state.date}T${pad(state.hour)}:00`] ?? '–'}%` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
-    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} (${f.why})</span></div>
+    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
+    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계 (2,200면 기준 ${Math.round(parking / 2200 * 100)}%)` : '연결 실패 — 예측으로 표시'}</span></div>
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
@@ -584,10 +586,11 @@ $('#sheetWrap').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
 
 $$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
+  if (state.tab === b.dataset.tab) return;
   state.tab = b.dataset.tab;
   renderTabs();
   const p = $('#panel-' + state.tab);
-  if (p && p.getBoundingClientRect().top < 0) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }));
 
 document.addEventListener('visibilitychange', () => {
