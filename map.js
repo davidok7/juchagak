@@ -129,6 +129,13 @@ function mapSVG(v, opts) {
       width="${core.w}" height="${core.h}" rx="11" fill="#0FB5A6" opacity=".16" stroke="#0FB5A6" stroke-width="1.4" stroke-dasharray="4 3"/>`);
   }
 
+  /* 거점 이름 (핀보다 먼저 — 핀이 위에 오도록) */
+  if (!o.walkTo) {
+    out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"
+      font-size="9.4" font-weight="900" fill="#0B8C82" stroke="#EDF3F7" stroke-width="3"
+      paint-order="stroke" style="letter-spacing:-.03em">${esc(core.label)}</text>`);
+  }
+
   /* 추천 진입 동선 (입구 → 주차장) */
   const route = v.route;
   let routeLabel = null;
@@ -239,10 +246,6 @@ function mapSVG(v, opts) {
     }));
   });
 
-
-  /* 거점 이름 (지도 위 라벨) */
-  out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"
-    font-size="9.4" font-weight="900" fill="#0B8C82" opacity=".9" style="letter-spacing:-.03em">${esc(core.label)}</text>`);
 
   /* 북쪽·축척 (미니 지도에선 생략) */
   if (!o.mini) {

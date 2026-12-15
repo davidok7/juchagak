@@ -407,7 +407,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 }
 .mapStage.tall svg{width:100%; height:100%; display:block}
 .zoomCtl{
-  position:absolute; right:12px; top:12px;
+  position:absolute; right:12px; bottom:16px;
   display:flex; flex-direction:column; gap:1px;
   background:#fff; border-radius:13px; overflow:hidden;
   box-shadow:0 4px 14px rgba(13,27,42,.14);
