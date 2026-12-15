@@ -768,7 +768,7 @@ function pinBodyHTML(v, p, isDefault) {
       <div><span>금액</span><b>${mv.price.main}</b></div>
       <div><span>진입</span><b>${p.gate === p.label ? p.label + ' 진입' : p.gate + ' → ' + p.label}</b></div>
       <div><span>자리</span><b>${p.cap ? '약 ' + Math.round(p.cap * (100 - st.pct) / 100).toLocaleString() + '면' : s.main}</b></div>
-      <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' ' + st.pct + '%'}</b></div>
+      <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
     </div>
     <p class="pcNote">${p.note}</p>
     <div class="pcAct">

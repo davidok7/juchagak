@@ -151,6 +151,7 @@ function mapSVG(v, opts) {
       const s = pr.xy(a.lat, a.lng), e = pr.xy(b.lat, b.lng);
       const mx = (s.x + e.x) / 2, my = (s.y + e.y) / 2;
       const len = Math.hypot(e.x - s.x, e.y - s.y) || 1;
+      if (len >= 55) {
       const nx = -(e.y - s.y) / len, ny = (e.x - s.x) / len;
       out.push(`<path d="M${(s.x + nx * 6).toFixed(1)} ${(s.y + ny * 6).toFixed(1)} L${(e.x + nx * 6).toFixed(1)} ${(e.y + ny * 6).toFixed(1)}"
         fill="none" stroke="#0FB5A6" stroke-width="2.2" stroke-linecap="round"
@@ -159,6 +160,7 @@ function mapSVG(v, opts) {
       out.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800"
         fill="#0B9A8D" stroke="#EDF3F7" stroke-width="3" paint-order="stroke" style="letter-spacing:-.02em">추천 진입</text>`);
       routeLabel = { x: lx, y: ly - 4 };
+      }
     }
   }
 
