@@ -414,6 +414,7 @@ function renderStrip(v) {
   if (blocked) {
     head.textContent = '주차 불가';
     head.style.color = 'var(--red)';
+    $('#bars').setAttribute('aria-label', `${v.name} ${md(state.date)} 주차 불가 — 공연 준비로 주차장 전면 통대관`);
     $('#bars').innerHTML = '<div class="blockedNote">공연 준비로 주차장을 일반 차량에 열지 않는 날이에요 · 우회주차 3곳을 보세요</div>';
     $('#axis').innerHTML = '';
     return;
