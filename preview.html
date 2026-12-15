@@ -15,17 +15,23 @@
 <div class="stage"><div class="phone"><iframe id="fr" title="주차각 390x844"></iframe></div></div>
 <script>
 const fr = document.getElementById('fr');
-fetch('./index.html', { cache: 'no-store' })
-  .then((r) => r.text())
-  .then((html) => {
-    const probe = `<script>
-      window.__errs = [];
-      window.addEventListener('error', (e) => window.__errs.push(String(e.message) + ' @ ' + (e.filename||'') + ':' + (e.lineno||'')));
-      window.addEventListener('unhandledrejection', (e) => window.__errs.push('promise: ' + String(e.reason)));
-      const ce = console.error; console.error = function(){ window.__errs.push('console.error: ' + Array.prototype.join.call(arguments,' ')); ce.apply(console, arguments); };
-    <\/script>`;
-    fr.srcdoc = html.replace('<head>', '<head>' + probe);
-  });
+const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.text());
+Promise.all([get('./index.html'), get('./style.css'), get('./data.js'), get('./app.js')]).then(([html, css, data, app]) => {
+  const probe = [
+    '<script>',
+    'window.__errs = [];',
+    "window.addEventListener('error', e => window.__errs.push(String(e.message)+' @ '+(e.filename||'')+':'+(e.lineno||'')));",
+    "window.addEventListener('unhandledrejection', e => window.__errs.push('promise: '+String(e.reason)));",
+    "const _ce = console.error; console.error = function(){ window.__errs.push('console.error: '+Array.prototype.join.call(arguments,' ')); _ce.apply(console, arguments); };",
+    '</' + 'script>'
+  ].join('');
+  const out = html
+    .replace('<head>', '<head>' + probe)
+    .replace('<link rel="stylesheet" href="style.css" />', '<style>' + css + '</style>')
+    .replace('<script src="data.js"></script>', '<script>' + data + '</' + 'script>')
+    .replace('<script src="app.js"></script>', '<script>' + app + '</' + 'script>');
+  fr.srcdoc = out;
+});
 </script>
 </body>
 </html>
