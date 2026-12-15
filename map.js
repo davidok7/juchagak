@@ -144,13 +144,16 @@ function mapSVG(v, opts) {
     const b = (v.pins || []).find((p) => p.id === route.to);
     if (a && b) {
       const s = pr.xy(a.lat, a.lng), e = pr.xy(b.lat, b.lng);
-      const mx = (s.x + e.x) / 2, my = Math.min(s.y, e.y) - 14;
-      out.push(`<path d="M${s.x.toFixed(1)} ${(s.y - 4).toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${e.x.toFixed(1)} ${(e.y - 6).toFixed(1)}"
+      const mx = (s.x + e.x) / 2, my = (s.y + e.y) / 2;
+      const len = Math.hypot(e.x - s.x, e.y - s.y) || 1;
+      const nx = -(e.y - s.y) / len, ny = (e.x - s.x) / len;
+      out.push(`<path d="M${(s.x + nx * 6).toFixed(1)} ${(s.y + ny * 6).toFixed(1)} L${(e.x + nx * 6).toFixed(1)} ${(e.y + ny * 6).toFixed(1)}"
         fill="none" stroke="#0FB5A6" stroke-width="2.2" stroke-linecap="round"
         stroke-dasharray="7 5" marker-end="url(#ar-${uid})" opacity=".85"/>`);
-      out.push(`<text x="${mx.toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800"
+      const lx = mx + nx * 15, ly = my + ny * 15;
+      out.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800"
         fill="#0B9A8D" stroke="#EDF3F7" stroke-width="3" paint-order="stroke" style="letter-spacing:-.02em">추천 진입</text>`);
-      routeLabel = { x: mx, y: my - 9 };
+      routeLabel = { x: lx, y: ly - 4 };
     }
   }
 

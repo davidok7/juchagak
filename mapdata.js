@@ -147,7 +147,7 @@ const V3 = {
     route: { from: 'g-buk', to: 'p1' },
     water: [],
     pins: [
-      { id: 'p1', kind: 'lot', label: '북문', name: '코엑스 북문 주차장', cap: 2648,
+      { id: 'p1', kind: 'lot', label: '북문주차', name: '코엑스 북문 주차장', cap: 2648,
         lat: 37.51360, lng: 127.05800, gate: '북문', ox: -8, oy: -8,
         note: '전시장·몰 통합 약 2,648면. 전시 개막 30분 전이 가장 붐빕니다.' },
       { id: 'g-buk', kind: 'gate', label: '북문', name: '북문 진입로 (영동대로)',
