@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>주차각</title>
+<meta name="theme-color" content="#0d1013" />
+<meta name="description" content="서울 5개 거점의 실시간 날씨와 행사 일정으로 오늘의 주차 혼잡도를 예측하고, 만차일 때 우회 주차장과 길안내를 한 번에 안내합니다." />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header class="top">
+  <div class="topInner">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <path class="markAsphalt" d="M20 3.5 36 33.5H4Z"/>
+        <path class="markNeedle" d="M20 31.2 20 12.4"/>
+        <circle class="markHub" cx="20" cy="31.2" r="2.6"/>
+        <path class="markTick" d="M9.6 33.5H30.4"/>
+      </svg>
+      <div class="brandTxt">
+        <h1>주차각</h1>
+        <p>오늘의 주차각 지수</p>
+      </div>
+    </div>
+    <button class="refresh" id="refreshBtn" type="button" aria-label="실시간 새로고침">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4"/></svg>
+    </button>
+  </div>
+
+  <div class="liveRow" id="liveRow">
+    <span class="liveChip" id="weatherChip"><i class="dot"></i>날씨 확인 중</span>
+    <span class="liveChip" id="parkChip"><i class="dot"></i>주차 실시간 확인 중</span>
+  </div>
+
+  <nav class="tabs" id="venueTabs" role="tablist" aria-label="거점 선택"></nav>
+  <div class="dateStrip" id="dateStrip" aria-label="날짜 선택"></div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== 오늘의 주차각 ===== -->
+  <section class="hero card" id="hero" aria-live="polite">
+    <div class="heroGauge">
+      <svg class="gauge" viewBox="0 0 240 130" id="gaugeSvg" aria-hidden="true">
+        <path class="gArcBg" d="M20 116a100 100 0 0 1 200 0"/>
+        <path class="gArc" id="gArc" d="M20 116a100 100 0 0 1 200 0"/>
+        <g class="gTicks" id="gTicks"></g>
+        <g class="gNeedle" id="gNeedle">
+          <path d="M120 116 L120 60"/>
+          <circle cx="120" cy="116" r="5"/>
+        </g>
+      </svg>
+      <div class="gaugeLbl">
+        <span class="gDeg" id="gDeg">–</span>
+        <span class="gUnit">오늘의 주차각</span>
+      </div>
+    </div>
+
+    <div class="heroBody">
+      <div class="heroTop">
+        <span class="levelChip" id="levelChip">–</span>
+        <span class="venueName" id="heroVenue">–</span>
+      </div>
+      <p class="advice" id="advice">–</p>
+      <p class="heroSub" id="heroSub">–</p>
+      <div class="heroNow" id="heroNow">
+        <span class="nowVal" id="nowVal">–</span>
+        <span class="nowLbl" id="nowLbl"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <!-- 날씨 -->
+    <section class="card mini" id="weatherCard">
+      <h2>지금 날씨 <span class="src" id="wxSrc">–</span></h2>
+      <div class="wxMain" id="wxMain">–</div>
+      <p class="wxNote" id="wxNote"></p>
+    </section>
+
+    <!-- 행사 -->
+    <section class="card mini" id="eventCard">
+      <h2>행사 일정 <span class="src" id="evSrc">–</span></h2>
+      <ul class="evList" id="evList"></ul>
+      <p class="evNote" id="evNote"></p>
+    </section>
+  </div>
+
+  <!-- ===== 24시간 예측 ===== -->
+  <section class="card" id="chartSection">
+    <div class="cardHead">
+      <h2>24시간 혼잡 예측</h2>
+      <span class="badge est">예측</span>
+    </div>
+    <div class="chartHolder">
+      <svg class="chart" id="chart" viewBox="0 0 360 168" preserveAspectRatio="none" role="img" aria-label="시간대별 혼잡 예측 차트"></svg>
+      <div class="chartTipOff" id="chartTip" hidden></div>
+    </div>
+    <p class="chartLegend" id="chartLegend"></p>
+  </section>
+
+  <!-- ===== 우회각 ===== -->
+  <section class="card" id="altSection">
+    <div class="cardHead">
+      <h2>만차면, 우회각</h2>
+      <span class="badge est">예상 여유는 추정</span>
+    </div>
+    <p class="sectionLead" id="altLead"></p>
+    <div class="altList" id="altList"></div>
+    <p class="footNote">길안내는 각 지도 앱을 엽니다(앱이 없으면 웹 지도). 요금·운영시간은 운영기관 공개 기준이며 현장에서 달라질 수 있습니다.</p>
+  </section>
+
+  <!-- ===== 남는 시간 ===== -->
+  <section class="card" id="cafeSection">
+    <div class="cardHead">
+      <h2>일찍 왔다면, 남는 시간</h2>
+      <span class="badge quiet">도보권</span>
+    </div>
+    <div class="cafeList" id="cafeList"></div>
+  </section>
+
+  <!-- ===== 제휴 미리보기 ===== -->
+  <section class="teaser">
+    <div class="teaserHead">
+      <span class="teaserTag">준비 중</span>
+      <strong>주차 후 30분, 주변 매장 쿠폰</strong>
+    </div>
+    <p>우회 주차장에서 걸어오는 길의 카페·식당과 제휴해 <b>주차비 1시간</b>을 돌려주는 영역입니다. 아래는 자리 미리보기입니다.</p>
+    <div class="teaserRow">
+      <span class="teaserChip">카페 · 1시간 무료</span>
+      <span class="teaserChip">베이커리 · 2,000원 할인</span>
+      <span class="teaserChip">식당 · 주차 30분</span>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="footBlock">
+      <h3>데이터 구분</h3>
+      <p><span class="badge live">실시간</span> 브라우저에서 직접 호출하는 값 — 서울 실시간 날씨(Open-Meteo), 올림픽공원 실시간 주차대수(한국체육산업개발 공개 API).</p>
+      <p><span class="badge est">예측</span> 행사 규모·시간대 수요 곡선·날씨 계수로 계산한 값. 실제 현장과 다를 수 있습니다.</p>
+      <p><span class="badge quiet">추정</span> 대안 주차장의 여유는 공개 요금·면수와 거리로 계산한 추정치이며, 실시간 잔여면수가 아닙니다.</p>
+    </div>
+    <div class="footBlock">
+      <h3>출처</h3>
+      <p id="sourceList">–</p>
+    </div>
+    <div class="footBlock">
+      <h3>알려진 제한</h3>
+      <p>서울시 공영주차장 실시간 잔여면수는 인증키가 필요해 아직 연동하지 않았습니다. 잠실·고척·코엑스·여의도는 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+    </div>
+    <p class="copy">주차각 v1 · <span id="builtAt">–</span></p>
+    <p class="copy2" id="liveStamp"></p>
+  </footer>
+</main>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
