@@ -15,7 +15,8 @@
 <div class="stage"><div class="phone"><iframe id="fr" title="주차각 390x844"></iframe></div></div>
 <script>
 const fr = document.getElementById('fr');
-const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.text());
+const bust = '?t=' + Date.now();
+const get = (u) => fetch(u + bust, { cache: 'no-store' }).then((r) => r.text());
 Promise.all([get('./index.html'), get('./style.css'), get('./data.js'), get('./app.js')]).then(([html, css, data, app]) => {
   const probe = [
     '<script>',
