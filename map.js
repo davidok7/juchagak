@@ -129,8 +129,13 @@ function mapSVG(v, opts) {
       width="${core.w}" height="${core.h}" rx="11" fill="#0FB5A6" opacity=".16" stroke="#0FB5A6" stroke-width="1.4" stroke-dasharray="4 3"/>`);
   }
 
-  /* 거점 이름 (핀보다 먼저 — 핀이 위에 오도록) */
-  if (!o.walkTo) {
+  /* 거점 이름 (핀보다 먼저 — 핀이 위에 오도록). 본체와 같은 자리에 주차장 핀이 있으면 생략 */
+  const lotOnCore = (v.pins || []).some((p) => {
+    if (p.kind !== 'lot') return false;
+    const m = metersFrom(core, p.lat, p.lng);
+    return Math.hypot(m.x, m.y) < 60;
+  });
+  if (!o.walkTo && !lotOnCore) {
     out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"
       font-size="9.4" font-weight="900" fill="#0B8C82" stroke="#EDF3F7" stroke-width="3"
       paint-order="stroke" style="letter-spacing:-.03em">${esc(core.label)}</text>`);
