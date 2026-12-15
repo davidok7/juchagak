@@ -921,7 +921,8 @@ function bindPage() {
     if (mp) {
       const pin = mp.dataset.pin;
       if (state.route === 'map') { selectPin(pin); return; }
-      if ($('#mapStage')) { state.mapPin = pin; go('map'); return; }
+      /* 다른 화면의 핀을 누르면 그 핀을 연 채로 지도 화면으로 넘어갑니다 */
+      state.mapPin = pin; go('map'); return;
     }
     const el = e.target.closest('[data-act]');
     if (!el) return;
