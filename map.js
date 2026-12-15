@@ -85,7 +85,7 @@ function statusInk(pct) {
  * opts: {H, active, filter:'all'|'lot'|'gate'|'alt', walkTo:alt, mini:false, tone}
  */
 function mapSVG(v, opts) {
-  const o = Object.assign({ H: MAPH, active: null, filter: 'all', walkTo: null, mini: false }, opts || {});
+  const o = Object.assign({ H: MAPH, active: null, filter: 'all', walkTo: null, mini: false, onlyGate: null, onlyAlt: null }, opts || {});
   const H = o.H;
   const pr = projection(v, H);
   const core = v.core;
@@ -175,10 +175,17 @@ function mapSVG(v, opts) {
   /* 거점 이름 자리도 미리 잡아 둡니다 */
   placed.push({ l: cpt.x - 34, r: cpt.x + 34, t: cpt.y - 7, b: cpt.y + 7 });
 
-  const lots = (v.pins || []).filter((p) => p.kind === 'lot' && o.filter !== 'gate');
-  const gates = (v.pins || []).filter((p) => p.kind === 'gate' && o.filter !== 'lot');
+  const showLots = o.filter === 'all' || o.filter === 'lot';
+  const showGates = o.filter === 'all' || o.filter === 'gate';
+  const lots = showLots
+    ? (v.pins || []).filter((p) => p.kind === 'lot' && (!o.onlyGate || p.id !== o.onlyGate))
+    : [];
+  const gates = showGates
+    ? (v.pins || []).filter((p) => p.kind === 'gate' && (!o.onlyGate || p.id === o.onlyGate))
+    : [];
   const alts = (o.filter === 'all' || o.filter === 'alt')
     ? (v.alts || []).map((a, i) => Object.assign({}, a, { i, xy: pr.xy(a.lat, a.lng) }))
+        .filter((a) => o.onlyAlt == null || a.i === o.onlyAlt)
         .filter((a) => {
           const m = metersFrom(core, a.lat, a.lng);
           if (Math.hypot(m.x, m.y) > 1200) return false;
