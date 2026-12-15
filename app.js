@@ -407,7 +407,17 @@ function toneColor(tone) {
 function renderStrip(v) {
   const s = series(v, state.date);
   const today = state.date === isoDate();
+  const blocked = eventsOn(v, state.date).some((e) => e.blocksLot);
   const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
+
+  const head = $('#peakTxt');
+  if (blocked) {
+    head.textContent = '주차 불가';
+    head.style.color = 'var(--red)';
+    $('#bars').innerHTML = '<div class="blockedNote">공연 준비로 주차장을 일반 차량에 열지 않는 날이에요 · 우회주차 3곳을 보세요</div>';
+    $('#axis').innerHTML = '';
+    return;
+  }
 
   $('#bars').setAttribute('aria-label', `${v.name} ${md(state.date)} 시간대별 혼잡 예측, ${pad(peak.h)}시 최고 ${peak.pct}%`);
   $('#bars').innerHTML = s.map((d) => {
@@ -418,7 +428,6 @@ function renderStrip(v) {
       style="height:${Math.max(5, d.pct)}%;--c:${lv.color}" title="${pad(d.h)}시 ${lv.label} ${d.pct}%"></span>`;
   }).join('');
 
-  const head = $('#peakTxt');
   if (state.pickHour != null) {
     const d = s[state.pickHour], lv = levelOf(d.pct);
     head.textContent = `${pad(state.pickHour)}시 ${lv.label} ${d.pct}%`;
