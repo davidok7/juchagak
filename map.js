@@ -124,10 +124,8 @@ function mapSVG(v, opts) {
   });
 
   /* 거점 본체 */
-  if (!o.walkTo) {
-    out.push(`<rect x="${(cpt.x - core.w / 2).toFixed(1)}" y="${(cpt.y - core.h / 2).toFixed(1)}"
-      width="${core.w}" height="${core.h}" rx="11" fill="#0FB5A6" opacity=".16" stroke="#0FB5A6" stroke-width="1.4" stroke-dasharray="4 3"/>`);
-  }
+  out.push(`<rect x="${(cpt.x - core.w / 2).toFixed(1)}" y="${(cpt.y - core.h / 2).toFixed(1)}"
+    width="${core.w}" height="${core.h}" rx="11" fill="#0FB5A6" opacity=".16" stroke="#0FB5A6" stroke-width="1.4" stroke-dasharray="4 3"/>`);
 
   /* 거점 이름 (핀보다 먼저 — 핀이 위에 오도록). 본체와 같은 자리에 주차장 핀이 있으면 생략 */
   const lotOnCore = (v.pins || []).some((p) => {
@@ -135,7 +133,7 @@ function mapSVG(v, opts) {
     const m = metersFrom(core, p.lat, p.lng);
     return Math.hypot(m.x, m.y) < 60;
   });
-  if (!o.walkTo && !lotOnCore) {
+  if (!lotOnCore || o.walkTo) {
     out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"
       font-size="9.4" font-weight="900" fill="#0B8C82" stroke="#EDF3F7" stroke-width="3"
       paint-order="stroke" style="letter-spacing:-.03em">${esc(core.label)}</text>`);

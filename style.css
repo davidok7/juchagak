@@ -169,7 +169,7 @@ button{font-family:var(--font)}
   border-radius:26px; overflow:hidden;
   box-shadow:var(--shadow);
 }
-.heroPhoto{position:relative; height:176px; background:linear-gradient(140deg,#9fb4c6,#dbe6ee)}
+.heroPhoto{position:relative; height:162px; background:linear-gradient(140deg,#9fb4c6,#dbe6ee)}
 .heroPhoto img{width:100%; height:100%; object-fit:cover}
 .shade{
   position:absolute; inset:0;
