@@ -38,7 +38,7 @@ def _get_json(url, tries=2):
     last = None
     for _ in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "juchagak/2.0 (+parking prediction prototype)"})
+            req = urllib.request.Request(url, headers={"User-Agent": "juchagak/3.0 (+parking prediction prototype)"})
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 return json.loads(resp.read().decode("utf-8", "replace"))
         except Exception as e:  # noqa: BLE001
@@ -105,7 +105,7 @@ def live():
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v2")
+    return jsonify(ok=True, app="juchagak", version="v3")
 
 
 if __name__ == "__main__":
