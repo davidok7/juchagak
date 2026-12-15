@@ -325,8 +325,8 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .b4 .light.big .lamp{width:14px; height:14px}
 
 .card{background:#fff; border-radius:22px; padding:14px 16px; margin-top:12px; box-shadow:var(--shadow)}
-.mapBox .mapStage{height:230px; margin:0 -6px; overflow:hidden}
-.mapStage.short{height:230px; margin:0 -6px; overflow:hidden}
+.mapBox .mapStage{height:258px; margin:0 -6px; overflow:hidden}
+.mapStage.short{height:258px; margin:0 -6px; overflow:hidden}
 .mapStage svg{width:100%; height:100%; display:block}
 .mapNote{margin-top:6px; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.5; text-align:center}
 .mapStage{position:relative}

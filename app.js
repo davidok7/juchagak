@@ -417,6 +417,12 @@ function render(dir) {
   bindPage();
 }
 
+/* 미니 지도에는 추천 입구와 추천 주차장만 (핀 겹침 없이 크게) */
+function miniVenue(mv) {
+  const keep = new Set([(mv.route || {}).from, (mv.route || {}).to].filter(Boolean));
+  return Object.assign({}, mv, { pins: (mv.pins || []).filter((p) => keep.has(p.id)), alts: [] });
+}
+
 /* --------------------------------------------------------------- 홈 화면 */
 function homeHTML(v) {
   const st = statusNow(v, state.date);
@@ -467,7 +473,7 @@ function homeHTML(v) {
   </article>
 
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
-    <div class="miniMap">${mapSVG(mv, { H: 174, mini: true, filter: 'lot', active: (mv.route || {}).to || null })}</div>
+    <div class="miniMap">${mapSVG(miniVenue(mv), { H: 174, mini: true, filter: 'lot', active: (mv.route || {}).to || null, onlyGate: (mv.route || {}).from })}</div>
     <div class="mpFoot">
       <div><b>주차장 안내 지도</b><span>입구 → 추천 주차장 → 우회 3곳</span></div>
       <span class="mpGo">열기</span>
@@ -584,7 +590,7 @@ function venueHTML(v) {
 
   <section class="card mapBox">
     <div class="cardTop"><b>주차장 안내 지도</b><span>핀을 눌러보세요</span></div>
-    <div class="mapStage short" id="mapStage">${mapSVG(mv, { H: 246, active: (mv.route || {}).to || null, filter: 'all', onlyGate: (mv.route || {}).from })}</div>
+    <div class="mapStage short" id="mapStage">${mapSVG(mv, { H: 280, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from })}</div>
     <p class="mapNote">${mv.mapNote || ''}</p>
     <button class="more wide" type="button" data-act="page" data-route="map">지도 크게 보기</button>
   </section>
@@ -843,7 +849,7 @@ function altDetailHTML(v, i) {
 
   <section class="card mapBox">
     <div class="cardTop"><b>${v.name}에서 걷는 길</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
-    <div class="mapStage short">${mapSVG(mv, { H: 246, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i })}</div>
+    <div class="mapStage short">${mapSVG(mv, { H: 280, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i })}</div>
     <p class="mapNote">파란 점선이 도보 동선, 초록 원이 거점 본체입니다. 핀 위치는 실제 좌표 기준 약도예요.</p>
   </section>
 

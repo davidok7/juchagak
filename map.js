@@ -25,7 +25,7 @@ function projection(v, H) {
   });
   let mx = 260, my = 220;
   pts.forEach((p) => { mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); });
-  const pad = 46;
+  const pad = Math.max(22, Math.min(46, H * 0.12));
   const k = Math.min((MAPW / 2 - pad) / mx, (H / 2 - pad) / my, 0.5);
   return {
     k,
@@ -131,6 +131,7 @@ function mapSVG(v, opts) {
 
   /* 추천 진입 동선 (입구 → 주차장) */
   const route = v.route;
+  let routeLabel = null;
   if (route && o.filter !== 'alt') {
     const a = (v.pins || []).find((p) => p.id === route.from);
     const b = (v.pins || []).find((p) => p.id === route.to);
@@ -140,7 +141,9 @@ function mapSVG(v, opts) {
       out.push(`<path d="M${s.x.toFixed(1)} ${(s.y - 4).toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${e.x.toFixed(1)} ${(e.y - 6).toFixed(1)}"
         fill="none" stroke="#0FB5A6" stroke-width="2.2" stroke-linecap="round"
         stroke-dasharray="7 5" marker-end="url(#ar-${uid})" opacity=".85"/>`);
-      out.push(`<text x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}" text-anchor="middle" font-size="8.6" font-weight="800" fill="#0B9A8D">추천 진입</text>`);
+      out.push(`<text x="${mx.toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800"
+        fill="#0B9A8D" stroke="#EDF3F7" stroke-width="3" paint-order="stroke" style="letter-spacing:-.02em">추천 진입</text>`);
+      routeLabel = { x: mx, y: my - 9 };
     }
   }
 
@@ -172,11 +175,12 @@ function mapSVG(v, opts) {
     placed.push({ l: bx - w / 2, r: bx + w / 2, t: by - h - 6, b: by + 2 });
     return { x: bx, y: by, moved, w, h };
   };
-  /* 거점 이름 자리도 미리 잡아 둡니다 */
+  /* 거점 이름 자리와 '추천 진입' 라벨 자리도 미리 잡아 둡니다 */
   placed.push({ l: cpt.x - 34, r: cpt.x + 34, t: cpt.y - 7, b: cpt.y + 7 });
+  if (routeLabel) placed.push({ l: routeLabel.x - 22, r: routeLabel.x + 22, t: routeLabel.y - 9, b: routeLabel.y + 3 });
 
   const showLots = o.filter === 'all' || o.filter === 'lot';
-  const showGates = o.filter === 'all' || o.filter === 'gate';
+  const showGates = o.filter === 'all' || o.filter === 'gate' || !!o.onlyGate;
   const lots = showLots
     ? (v.pins || []).filter((p) => p.kind === 'lot' && (!o.onlyGate || p.id !== o.onlyGate))
     : [];
