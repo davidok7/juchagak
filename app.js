@@ -443,7 +443,21 @@ function renderEvents(v) {
   $('#evCount').textContent = evs.length ? `${evs.length}건` : '없음';
   const box = $('#evList');
   if (!evs.length) {
-    box.innerHTML = `<p class="evNone">이 날짜엔 확인된 행사가 없어요</p>`;
+    const next = v.events.filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    box.innerHTML = next
+      ? `<button class="evNext" type="button" data-d="${next.date}">
+           <span class="tag2">다음 행사</span>
+           <span class="t">${md(next.date)} ${DAY_KO[new Date(next.date + 'T00:00:00').getDay()]}</span>
+           <span class="n">${next.title}</span>
+           <span class="ar">›</span>
+         </button>`
+      : `<p class="evNone">이 날짜엔 확인된 행사가 없어요</p>`;
+    const btn = box.querySelector('.evNext');
+    if (btn) btn.addEventListener('click', () => {
+      state.date = btn.dataset.d;
+      state.pickHour = null;
+      renderAll();
+    });
     return;
   }
   const shown = evs.slice(0, 3);
