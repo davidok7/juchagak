@@ -21,12 +21,12 @@ function projection(v, H) {
   (v.pins || []).forEach((p) => pts.push(metersFrom(core, p.lat, p.lng)));
   (v.alts || []).forEach((a) => {
     const m = metersFrom(core, a.lat, a.lng);
-    if (Math.hypot(m.x, m.y) < 1500) pts.push(m);
+    if (Math.hypot(m.x, m.y) < 1200) pts.push(m);
   });
   let mx = 260, my = 220;
   pts.forEach((p) => { mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); });
-  const pad = 52;
-  const k = Math.min((MAPW / 2 - pad) / mx, (H / 2 - pad) / my, 0.42);
+  const pad = 46;
+  const k = Math.min((MAPW / 2 - pad) / mx, (H / 2 - pad) / my, 0.5);
   return {
     k,
     xy(lat, lng) {
@@ -48,22 +48,26 @@ function labelW(text, size) {
 function bubble(px, py, label, opt) {
   const o = Object.assign({
     fill: '#fff', stroke: '#CBD5E1', ink: '#0D1B2A', size: 10.5, weight: 800,
-    dash: '', active: false, pin: '', cls: 'mp', sub: '', rotate: 0
+    dash: '', active: false, pin: '', cls: 'mp', anchor: null, aria: ''
   }, opt || {});
-  const w = Math.max(26, labelW(label, o.size) + 15);
-  const h = o.size + 10.5;
+  const w = o.w || Math.max(24, labelW(label, o.size) + 14);
+  const h = o.size + 10;
   const sw = o.active ? 2.8 : 1.6;
   const dy = o.active ? -1.5 : 0;
+  const lead = o.anchor
+    ? `<line x1="${(o.anchor.x - px).toFixed(1)}" y1="${(o.anchor.y - py).toFixed(1)}" x2="0" y2="-4"
+        stroke="${o.stroke}" stroke-width="1" opacity=".45" stroke-linecap="round"/>`
+    : '';
   return `<g class="${o.cls} ${o.active ? 'on' : ''}" data-pin="${esc(o.pin)}" tabindex="0" role="button"
-      aria-label="${esc(o.aria || label)}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})"
-      style="--sw:${sw}">
-      ${o.active ? `<circle r="13" fill="none" stroke="${o.stroke}" stroke-width="1.2" opacity=".35"/>` : ''}
+      aria-label="${esc(o.aria || label)}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
+      ${lead}
+      ${o.active ? `<circle r="12" fill="none" stroke="${o.stroke}" stroke-width="1.2" opacity=".35"/>` : ''}
       <g transform="translate(0,${dy})">
-        <path d="M-5 -4.6 L0 1.2 L5 -4.6 Z" fill="${o.fill}" stroke="${o.stroke}" stroke-width="1.2"/>
-        <rect x="${(-w / 2).toFixed(1)}" y="${(-h - 5).toFixed(1)}" width="${w.toFixed(1)}" height="${h}"
-          rx="${(h / 2).toFixed(1)}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="1.6"
+        <path d="M-4.6 -4.4 L0 1 L4.6 -4.4 Z" fill="${o.fill}" stroke="${o.stroke}" stroke-width="1.1"/>
+        <rect x="${(-w / 2).toFixed(1)}" y="${(-h - 4.6).toFixed(1)}" width="${w.toFixed(1)}" height="${h}"
+          rx="${(h / 2).toFixed(1)}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw}"
           ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} class="bb"/>
-        <text x="0" y="${(-h - 5 + h / 2 + o.size * 0.36).toFixed(1)}" text-anchor="middle"
+        <text x="0" y="${(-h - 4.6 + h / 2 + o.size * 0.36).toFixed(1)}" text-anchor="middle"
           font-size="${o.size}" font-weight="${o.weight}" fill="${o.ink}"
           style="letter-spacing:-.02em">${esc(label)}</text>
       </g>
@@ -146,42 +150,75 @@ function mapSVG(v, opts) {
       fill="none" stroke="#2F6BFF" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".75"/>`);
   }
 
-  /* 우회 주차장 핀 (필터: alt/all) */
-  if (o.filter === 'all' || o.filter === 'alt') {
-    (v.alts || []).forEach((a, i) => {
-      const m = metersFrom(core, a.lat, a.lng);
-      if (Math.hypot(m.x, m.y) > 1500) return;
-      const p = pr.xy(a.lat, a.lng);
-      const active = o.active === 'alt' + i;
-      out.push(bubble(p.x + 0, p.y, '우회', {
-        fill: '#fff', stroke: '#2F6BFF', ink: '#23408F', size: 9.4, weight: 800,
-        dash: '3.5 2.5', active, pin: 'alt' + i, cls: 'mp mpAlt',
-        aria: `우회 주차장 ${a.name}`
-      }));
-    });
-  }
-
-  /* 주차장·입구 핀 */
-  (v.pins || []).forEach((p) => {
-    if (o.filter === 'lot' && p.kind !== 'lot') return;
-    if (o.filter === 'gate' && p.kind !== 'gate') return;
-    const q = pr.xy(p.lat, p.lng);
-    const active = o.active === p.id;
-    const x = q.x + (p.ox || 0), y = q.y + (p.oy || 0);
-    if (p.kind === 'gate') {
-      out.push(bubble(x, y, p.label, {
-        fill: '#1D2B3A', stroke: '#1D2B3A', ink: '#fff', size: 9.6, weight: 800,
-        active, pin: p.id, cls: 'mp mpGate', aria: p.name
-      }));
-    } else {
-      const ink = p.blocked ? '#8B9AA8' : statusInk(p.pct);
-      out.push(bubble(x, y, p.label, {
-        fill: '#fff', stroke: active ? ink : ink, ink: '#0D1B2A', size: 10.2, weight: 800,
-        active, pin: p.id, cls: 'mp mpLot', aria: `${p.name} ${p.cap ? p.cap + '면' : ''}`
-      }));
-      out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.3" fill="${ink}"/>`);
+  /* --- 핀 자리 배치: 겹치면 바깥 방향으로 밀고 지시선을 긋습니다 --- */
+  const placed = [];
+  const fits = (x, y, w, h) => {
+    const r = { l: x - w / 2 - 3, r: x + w / 2 + 3, t: y - h - 7, b: y + 3 };
+    return !placed.some((o2) => !(r.r < o2.l || r.l > o2.r || r.b < o2.t || r.t > o2.b));
+  };
+  const put = (p, label, size) => {
+    const w = Math.max(24, labelW(label, size) + 14), h = size + 10;
+    const dx = p.x - cpt.x, dy = p.y - cpt.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    let bx = p.x, by = p.y, moved = false;
+    for (const step of [0, 20, 34, 48, 62]) {
+      const tx = p.x + ux * step, ty = p.y + uy * step;
+      bx = tx; by = ty;
+      if (fits(tx, ty, w, h)) { moved = step > 0; break; }
     }
+    placed.push({ l: bx - w / 2, r: bx + w / 2, t: by - h - 6, b: by + 2 });
+    return { x: bx, y: by, moved, w, h };
+  };
+  /* 거점 이름 자리도 미리 잡아 둡니다 */
+  placed.push({ l: cpt.x - 34, r: cpt.x + 34, t: cpt.y - 7, b: cpt.y + 7 });
+
+  const lots = (v.pins || []).filter((p) => p.kind === 'lot' && o.filter !== 'gate');
+  const gates = (v.pins || []).filter((p) => p.kind === 'gate' && o.filter !== 'lot');
+  const alts = (o.filter === 'all' || o.filter === 'alt')
+    ? (v.alts || []).map((a, i) => Object.assign({}, a, {
+        i, xy: pr.xy(a.lat, a.lng), far: Math.hypot(metersFrom(core, a.lat, a.lng).x, metersFrom(core, a.lat, a.lng).y) > 1500
+      })).filter((a) => !a.far)
+    : [];
+
+  const lotPlaced = lots.map((p) => ({ p, g: put(pr.xy(p.lat, p.lng), p.label, p.active ? 10.6 : 10) }));
+  const gatePlaced = gates.map((p) => ({ p, g: put(pr.xy(p.lat, p.lng), p.label, 9.2) }));
+  const altPlaced = alts.map((a) => ({ a, g: put(a.xy, '우회', 9) }));
+
+  /* 우회 주차장 (뒤) */
+  altPlaced.forEach(({ a, g }) => {
+    const active = o.active === 'alt' + a.i;
+    out.push(`<circle cx="${a.xy.x.toFixed(1)}" cy="${a.xy.y.toFixed(1)}" r="2.2" fill="#2F6BFF"/>`);
+    out.push(bubble(g.x, g.y, '우회', {
+      fill: '#fff', stroke: '#2F6BFF', ink: '#23408F', size: 9, weight: 800,
+      dash: '3.5 2.5', active, pin: 'alt' + a.i, cls: 'mp mpAlt', w: g.w,
+      anchor: g.moved ? a.xy : null, aria: `우회 주차장 ${a.name}`
+    }));
   });
+
+  /* 입구 */
+  gatePlaced.forEach(({ p, g }) => {
+    const q = pr.xy(p.lat, p.lng);
+    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.2" fill="#1D2B3A"/>`);
+    out.push(bubble(g.x, g.y, p.label, {
+      fill: '#1D2B3A', stroke: '#1D2B3A', ink: '#fff', size: 9.2, weight: 800,
+      active: o.active === p.id, pin: p.id, cls: 'mp mpGate', w: g.w,
+      anchor: g.moved ? q : null, aria: p.name
+    }));
+  });
+
+  /* 주차장 (앞) */
+  lotPlaced.forEach(({ p, g }) => {
+    const q = pr.xy(p.lat, p.lng);
+    const ink = p.blocked ? '#8B9AA8' : statusInk(p.pct);
+    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.4" fill="${ink}"/>`);
+    out.push(bubble(g.x, g.y, p.label, {
+      fill: '#fff', stroke: ink, ink: '#0D1B2A', size: o.active === p.id ? 10.6 : 10, weight: 800,
+      active: o.active === p.id, pin: p.id, cls: 'mp mpLot', w: g.w,
+      anchor: g.moved ? q : null, aria: `${p.name} ${p.cap ? p.cap + '면' : ''}`
+    }));
+  });
+
 
   /* 거점 이름 (지도 위 라벨) */
   out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"

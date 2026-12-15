@@ -229,7 +229,7 @@ function breadHTML(v, date, big) {
   const st = statusNow(v, date);
   const cls = big ? 'bread4 big4' : 'bread4';
   return `<div class="${cls}">
-    <div class="bc bFee"><span class="bk">금액</span><b>${p.main}</b><i>${p.sub}</i></div>
+    <div class="bc bFee"><span class="bk">금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
     <div class="bc bPath"><span class="bk">진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
     <div class="bc bSeat"><span class="bk">자리</span><b>${s.main}</b><i>${s.sub}</i></div>
     <div class="bc bBusy"><span class="bk">붐빔</span><b>${st.blocked ? '불가' : st.level.label} · ${pad(st.peak.h)}시 피크</b><i>최고 ${st.peak.pct}%</i></div>
