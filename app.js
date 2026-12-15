@@ -469,7 +469,7 @@ function renderAlts(v) {
     const free = clamp(Math.round(a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
     const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
     const dist = w.min != null ? `도보 ${w.min}분` : `${(w.m / 1000).toFixed(1)}km`;
-    const fee = a.fee.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const fee = a.fee.replace(/\([^)]*\)/g, '').split('·')[0].trim();
     const u = navUrls(a.name, a.lat, a.lng);
     return `<div class="altRow">
       <span class="rank">${i + 1}</span>

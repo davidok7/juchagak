@@ -6,6 +6,7 @@ index.html 의 style/data/app 을 그대로 인라인한 앱 페이지와, 그 �
 CDN 캐시와 무관하게 항상 지금 작업 중인 화면을 봅니다.
 """
 import hashlib
+import os
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -26,7 +27,9 @@ out = out.replace('<link rel="stylesheet" href="style.css" />', "<style>" + css 
 out = out.replace('<script src="data.js"></script>', "<script>" + data.replace("</", "<\\/") + "</script>")
 out = out.replace('<script src="app.js"></script>', "<script>" + app.replace("</", "<\\/") + "</script>")
 
-digest = hashlib.sha1(out.encode("utf-8")).hexdigest()[:8]
+H = os.environ.get("H", "844")
+W = os.environ.get("W", "390")
+digest = hashlib.sha1((out + H + W).encode("utf-8")).hexdigest()[:8]
 app_name = f"p-app-{digest}.html"
 frame_name = f"p-{digest}.html"
 (ROOT / app_name).write_text(out, encoding="utf-8")
@@ -38,12 +41,12 @@ frame_name = f"p-{digest}.html"
 <style>
 html,body{margin:0;height:100%%;background:#DDE4EA;font-family:system-ui,sans-serif}
 .stage{min-height:100%%;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
-.phone{width:390px;height:844px;border-radius:44px;background:#fff;box-shadow:0 24px 60px rgba(9,20,32,.28),0 0 0 10px #1b2530;overflow:hidden}
-iframe{width:390px;height:844px;border:0;display:block;background:#F6F8FA}
+.phone{width:%(w)spx;height:%(h)spx;border-radius:44px;background:#fff;box-shadow:0 24px 60px rgba(9,20,32,.28),0 0 0 10px #1b2530;overflow:hidden}
+iframe{width:%(w)spx;height:%(h)spx;border:0;display:block;background:#F6F8FA}
 </style></head>
-<body><div class="stage"><div class="phone"><iframe id="fr" src="%s" title="주차각 390x844"></iframe></div></div></body></html>
+<body><div class="stage"><div class="phone"><iframe id="fr" src="%(app)s" title="주차각"></iframe></div></div></body></html>
 """
-    % app_name,
+    % {"app": app_name, "w": W, "h": H},
     encoding="utf-8",
 )
 
