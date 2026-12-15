@@ -116,14 +116,25 @@ function occupancy(v, date, hour) {
   eventsOn(v, date).forEach((e) => { ev += e.cars * parkedFraction(e, t); });
   const mult = weatherFactor(hour, date).mult;
   const raw = (base + ev) * mult;
+  let pct = clamp(Math.round(raw / v.capacity * 100), 0, 100);
+  /* 지금 시간대는 실시간 주차대수가 있으면 그 값을 씁니다 (예측보다 정확) */
+  const live = liveNowPct(v, date);
+  const isLive = live != null && hour === state.hour;
+  if (isLive) pct = live;
   return {
-    pct: clamp(Math.round(raw / v.capacity * 100), 0, 100),
+    pct,
     basePct: Math.round(base / v.capacity * 100),
-    evPct: Math.round(ev * mult / v.capacity * 100)
+    evPct: Math.round(ev * mult / v.capacity * 100),
+    live: isLive
   };
 }
 function series(v, date) {
   return Array.from({ length: 24 }, (_, h) => ({ h, ...occupancy(v, date, h) }));
+}
+
+function liveNowPct(v, date) {
+  if (v.live !== 'ksponco' || state.live.parking == null || date !== isoDate()) return null;
+  return clamp(Math.round(state.live.parking / v.capacity * 100), 0, 100);
 }
 
 /* ------------------------------------------------------- 결론(신호등 1개) */
@@ -138,10 +149,10 @@ function computeVerdict(v, date) {
   const from = today ? curH : 0;
   const scoped = s.slice(from);
   const peak = scoped.reduce((a, b) => (b.pct > a.pct ? b : a), scoped[0]);
-  const curPct = s[curH].pct;
+  const cur = s[curH];
+  const lv = levelOf(peak.pct);
   const openMin = toMin(v.openFrom || '00:00');
-  const liveTxt = (v.live === 'ksponco' && state.live.parking != null && today)
-    ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : '';
+  const liveNote = cur.live ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : '';
 
   if (blocked) {
     return {
@@ -150,39 +161,48 @@ function computeVerdict(v, date) {
       meta: '아래 우회주차 탭에 대안 3곳'
     };
   }
-  if (today && curPct >= 88) {
-    return {
-      tone: 'bad', word: '만차',
-      line: '지금 만차예요 · 우회주차를 보세요',
-      meta: `지금 ${curPct}%${liveTxt}`
-    };
-  }
-  const full = scoped.find((x) => x.pct >= 88 && x.h >= 6);
-  if (full) {
-    let arrive = full.h * 60 - 90;
-    if (arrive < openMin - 30) arrive = openMin - 30;
+
+  const arriveFor = (h, lead) => {
+    let a = h * 60 - lead;
+    if (a < openMin - 30) a = openMin - 30;
+    return a;
+  };
+  const metaNow = today
+    ? `지금 ${cur.pct}%${liveNote} · 최고 ${peak.pct}% (${pad(peak.h)}시)`
+    : `최고 ${peak.pct}% (${pad(peak.h)}시) · 예상`;
+
+  if (lv.k === 4) {
+    if (today && cur.pct >= 88) {
+      return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요', meta: `지금 ${cur.pct}%${liveNote}` };
+    }
+    const arrive = arriveFor(peak.h, 90);
     const past = today && arrive <= curMin;
     return {
-      tone: 'bad', word: past ? '만차' : '만차 예상',
-      line: past ? `${pad(full.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
-      meta: today ? `지금 ${curPct}%${liveTxt} · ${pad(peak.h)}시 최고 ${peak.pct}%` : `${pad(full.h)}시 최고 ${peak.pct}% · 예상`
+      tone: 'bad', word: '만차',
+      line: past ? `${pad(peak.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
+      meta: metaNow
     };
   }
-  const cong = scoped.find((x) => x.pct >= 72 && x.h >= 6);
-  if (cong) {
-    let arrive = cong.h * 60 - 60;
-    if (arrive < openMin - 30) arrive = openMin - 30;
+  if (lv.k === 3) {
+    const arrive = arriveFor(peak.h, 60);
     const past = today && arrive <= curMin;
     return {
       tone: 'warn', word: '혼잡',
-      line: past ? `지금부터 붐벼요 · ${pad(peak.h)}시가 가장 빡빡해요` : `${hhmm(arrive)}까지 도착하면 한산해요`,
-      meta: today ? `지금 ${curPct}%${liveTxt} · ${pad(peak.h)}시 최고 ${peak.pct}%` : `${pad(peak.h)}시 최고 ${peak.pct}% · 예상`
+      line: past ? '지금이 가장 붐벼요' : `${hhmm(arrive)}까지 도착하면 한산해요`,
+      meta: metaNow
+    };
+  }
+  if (lv.k === 2) {
+    return {
+      tone: 'ok', word: '보통',
+      line: today ? `${pad(peak.h)}시 ${peak.pct}%까지 올라요` : `${pad(peak.h)}시에 가장 붐벼요`,
+      meta: metaNow
     };
   }
   return {
     tone: 'ok', word: '여유',
     line: today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
-    meta: today ? `지금 ${curPct}%${liveTxt} · 최고 ${peak.pct}% (${pad(peak.h)}시)` : `최고 ${peak.pct}% (${pad(peak.h)}시) · 예상`
+    meta: metaNow
   };
 }
 
@@ -517,10 +537,11 @@ function openSheet() {
     <h3>지금 연결</h3>
     <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h · 강수확률 ${w.pp[`${state.date}T${pad(state.hour)}:00`] ?? '–'}%` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
     <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} (${f.why})</span></div>
-    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
+    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계 (2,200면 기준 ${Math.round(parking / 2200 * 100)}%)` : '연결 실패 — 예측으로 표시'}</span></div>
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
     <h3>${v.name}</h3>
+    <p>올림픽공원은 <b>지금 시간대만</b> 실시간 주차대수를 2,200면 기준으로 환산해 쓰고, 나머지 시간과 다른 거점은 예측값입니다.</p>
     <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
     <div class="kv"><span>요금</span><span>${v.fee}</span></div>
     <div class="kv"><span>운영</span><span>${v.hours}</span></div>
