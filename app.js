@@ -1350,7 +1350,7 @@ function renderDrawer() {
       </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
     </div>
     <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. 공공 API 키가 들어오면 서울·전국 주차장과 공연 일정이 같은 섹터에 자동으로 더해집니다.</p>
-    ${contactBlock('drawer')}
+    ${contactBlock('in-dr')}
   `;
 }
 function openDrawer() {
@@ -1423,7 +1423,7 @@ function openSheet() {
     <h3>알려진 제한</h3>
     <p>서울시 공영주차장 실시간 잔여면수·전국 주차장 표준데이터·KOPIS 공연 일정은 인증키가 필요해 아직 붙이지 않았습니다. 올림픽공원 외 거점은 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
-    ${contactBlock('sheet')}
+    ${contactBlock('in-sh')}
 
     <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v4 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
