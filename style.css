@@ -998,3 +998,71 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .map .mpOff{cursor:pointer}
 .map .mpOff rect{transition:fill .15s}
 .map .mpOff:hover rect{fill:#F4F8FB}
+
+/* =========================================================================
+   v6.2 — 주차지도 풀블리드·풀높이
+   지도가 화면 끝까지 꽉 차고, 상단 칩·동선 배너와 하단 핀 카드는 지도 위에 떠 있는 구조
+   ========================================================================= */
+
+/* 지도 탭에서는 앱 프레임을 화면 끝까지 펼칩니다 (넓은 화면의 좌우 여백 제거) */
+.app.mapfull{max-width:none; width:100%; box-shadow:none}
+
+.mapPage{position:relative; flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+  background:#EDF3F7; overflow:hidden}
+.mapPage .mapStage.tall{flex:1 1 auto; min-height:0; width:100%; height:auto; z-index:1}
+
+/* 상단 컨트롤은 지도 위에 겹쳐 띄워 지도 높이를 그대로 씁니다 */
+.mapPage .mapTop{
+  position:absolute; left:0; right:0; top:0; z-index:6; padding:2px 0 14px;
+  background:linear-gradient(180deg, rgba(245,247,249,.97) 0%, rgba(245,247,249,.9) 62%, rgba(245,247,249,0) 100%);
+  pointer-events:none;
+}
+.mapPage .mapTop > *{pointer-events:auto}
+.mapPage .mapTop .rail.mini{padding:2px 16px 4px; margin:0}
+.mapPage .mapTop .filters{padding:2px 16px 5px}
+.mapPage .mapTop .routeBar{margin:1px 10px 0}
+
+/* 하단 핀 카드: 지도 위에 뜨는 플로팅 카드 */
+.mapPage .pinCard{
+  position:absolute; left:10px; right:10px; bottom:10px; z-index:7;
+  margin:0 auto; max-width:560px; border-radius:22px;
+  padding:11px 14px 11px;
+  box-shadow:0 8px 28px rgba(13,27,42,.18), 0 1px 3px rgba(13,27,42,.10);
+}
+.mapPage .pinCard .pc4{grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 12px; margin-top:6px}
+.mapPage .pinCard .pc4 > div{flex-direction:row; align-items:baseline; gap:5px; min-width:0}
+.mapPage .pinCard .pc4 span{flex:0 0 auto}
+.mapPage .pinCard .pc4 b{flex:1 1 auto; min-width:0; font-size:11.5px}
+.mapPage .pinCard .pcSteps{display:none}
+.mapPage .pinCard .pcNote{margin-top:5px}
+.mapPage .pinCard .nav3.mini{margin-top:7px}
+.mapPage .pinCard .nav3.mini .navBtn{padding:6px 2px; gap:3px}
+.mapPage .pinCard .nav3.mini .navBtn .ico{width:21px; height:21px}
+
+/* 범례: 핀 카드 바로 위에 뜨는 컴팩트 알약 */
+.mapPage .legendBar{
+  left:50%; right:auto; transform:translateX(-50%);
+  bottom:calc(var(--pinH, 175px) + 22px);
+  width:auto; max-width:calc(100% - 24px);
+  padding:5px 11px; gap:8px; border-radius:999px;
+  border:1px solid var(--line);
+  box-shadow:0 2px 10px rgba(13,27,42,.10);
+  font-size:8.5px;
+}
+
+/* 확대·축소는 지도 오른쪽 가운데에 플로팅 */
+.mapPage .zoomCtl{top:50%; bottom:auto; transform:translateY(-50%); right:10px}
+.mapPage .zoomCtl button{width:40px; height:36px}
+.mapPage .zoomPct{top:calc(50% - 84px); right:10px}
+
+/* 손가락 안내는 상단 칩 아래로 */
+.mapPage .mapHint{top:calc(var(--topH, 112px) + 10px)}
+
+/* 넓은 화면: 칩·배너·헤더·탭바 내용은 가운데, 지도는 화면 끝까지 */
+@media (min-width:640px){
+  .mapPage .mapTop .rail.mini{max-width:640px; margin:0 auto}
+  .mapPage .mapTop .filters{max-width:640px; margin:0 auto}
+  .mapPage .mapTop .routeBar{max-width:620px; margin:1px auto 0}
+  .app.mapfull .bar{padding-left:max(16px, calc(50vw - 620px)); padding-right:max(16px, calc(50vw - 620px))}
+  .app.mapfull .tabbar{padding-left:max(8px, calc(50vw - 300px)); padding-right:max(8px, calc(50vw - 300px))}
+}

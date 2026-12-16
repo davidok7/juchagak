@@ -129,7 +129,7 @@ function baseLayers(v, H) {
   const labels = [];
   const areaLabels = [];
 
-  out.push(`<rect x="-260" y="-260" width="${MAPW + 520}" height="${H + 520}" fill="#F1F3F4"/>`);
+  out.push(`<rect x="-1200" y="-900" width="${MAPW + 2400}" height="${H + 1800}" fill="#F1F3F4"/>`);
 
   if (geo) {
     const px = (arr) => {
@@ -362,7 +362,7 @@ function mapSVG(v, opts) {
       orient="auto-start-reverse" markerUnits="strokeWidth">
       <path d="M0 0.8 L10 5 L0 9.2 Z" fill="#2F6BFF"/>
     </marker>
-    <clipPath id="cp-${uid}"><rect x="-300" y="-300" width="${MAPW + 600}" height="${H + 600}"/></clipPath>
+    <clipPath id="cp-${uid}"><rect x="-1200" y="-900" width="${MAPW + 2400}" height="${H + 1800}"/></clipPath>
   </defs>`);
 
   /* 1. 바탕 + 실제 지도 형상 */
@@ -376,11 +376,19 @@ function mapSVG(v, opts) {
     && r.r <= vx + vw - 3 * inv && r.b <= vy + vh - 3 * inv;
   const mark = (r) => occ.push(r);
 
-  /* 화면에 떠 있는 HTML 오버레이(확대 버튼·배율·범례)가 덮는 자리는 비워 둡니다 */
+  /* 화면에 떠 있는 HTML 오버레이(상단 칩·동선 배너·핀 카드·확대 버튼·배율·범례)가 덮는 자리는 비워 둡니다 */
   if (!o.mini) {
-    mark({ l: vx + vw - 64 * inv, t: vy, r: vx + vw, b: vy + 46 * inv });                 /* zoomPct */
-    mark({ l: vx + vw - 64 * inv, t: vy + vh - 200 * inv, r: vx + vw, b: vy + vh });       /* zoomCtl */
-    mark({ l: vx, t: vy + vh - 28 * inv, r: vx + vw, b: vy + vh });                        /* legendBar */
+    if (o.safeTop != null) {
+      mark({ l: vx, t: vy, r: vx + vw, b: vy + (o.safeTop + 4) * inv });                  /* 상단 컨트롤 오버레이 */
+      mark({ l: vx, t: vy + (o.safeTop + 4) * inv, r: vx + 34 * inv, b: vy + (o.safeTop + 42) * inv }); /* 북쪽 화살표 */
+    }
+    if (o.safeBottom != null) {
+      mark({ l: vx, t: vy + vh - (o.safeBottom + 50) * inv, r: vx + vw, b: vy + vh });     /* 핀 카드 + 범례 */
+    } else {
+      mark({ l: vx, t: vy + vh - 28 * inv, r: vx + vw, b: vy + vh });                      /* legendBar */
+    }
+    /* 확대 버튼·배율 — 오른쪽 가운데 */
+    mark({ l: vx + vw - 66 * inv, t: vy + vh / 2 - 98 * inv, r: vx + vw, b: vy + vh / 2 + 64 * inv });
   }
 
   /* 선호 방향을 먼저, 나머지는 가까운 각도 순으로 */
@@ -594,13 +602,18 @@ function mapSVG(v, opts) {
     const wPx = textPx(offChipLabel(n), 8.2) + 26, hPx = 21;
     return { wPx, hPx };
   };
+  /* '지도 밖' 칩 자리 — 오버레이 지도에서는 상단 컨트롤 바로 아래, 일반 지도에서는 하단 왼쪽 */
+  const offChipPos = (b) => (o.safeTop != null
+    ? { x: vx + (9 + b.wPx / 2) * inv, y: vy + (o.safeTop + 10 + b.hPx / 2) * inv }
+    : { x: vx + (9 + b.wPx / 2) * inv, y: vy + vh - (28 + 7 + b.hPx / 2) * inv });
   const outside = (q) => !inFrame(q.x, q.y, 2 * inv);
   const preOff = lots.filter((p) => outside(pr.xy(p.lat, p.lng))).length
     + gates.filter((p) => outside(pr.xy(p.lat, p.lng))).length
     + alts.filter((a) => outside(a.xy)).length;
   if (preOff && !o.mini) {
     const b = offChipBox(preOff);
-    const cx2 = vx + (9 + b.wPx / 2) * inv, cy2 = vy + vh - (28 + 7 + b.hPx / 2) * inv;
+    const q0 = offChipPos(b);
+    const cx2 = q0.x, cy2 = q0.y;
     mark({ l: cx2 - b.wPx * inv / 2 - 2 * inv, t: cy2 - b.hPx * inv / 2 - 2 * inv,
       r: cx2 + b.wPx * inv / 2 + 2 * inv, b: cy2 + b.hPx * inv / 2 + 2 * inv });
   }
@@ -685,7 +698,8 @@ function mapSVG(v, opts) {
     const s = 8.2;
     const b = offChipBox(offPins.length);
     const wPx = b.wPx, hPx = b.hPx;
-    const cx2 = vx + (9 + wPx / 2) * inv, cy2 = vy + vh - (28 + 7 + hPx / 2) * inv;
+    const q1 = offChipPos(b);
+    const cx2 = q1.x, cy2 = q1.y;
     const x0 = cx2 - wPx * inv / 2, y0 = cy2 - hPx * inv / 2;
     out.push(`<g class="mpOff" data-act="zoom" data-z="all" role="button" aria-label="지도 밖 주차장·입구 ${offPins.length}곳 보기">
       <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(wPx * inv).toFixed(1)}" height="${(hPx * inv).toFixed(1)}"
@@ -699,7 +713,7 @@ function mapSVG(v, opts) {
 
   /* 9. 북쪽 화살표 (좌상단) */
   if (!o.mini) {
-    const nx2 = vx + 20 * inv, ny2 = vy + 22 * inv;
+    const nx2 = vx + 20 * inv, ny2 = vy + (o.safeTop != null ? o.safeTop + 22 : 22) * inv;
     out.push(`<g transform="translate(${nx2.toFixed(1)},${ny2.toFixed(1)})">
       <circle r="${10 * inv}" fill="#FFFFFF" opacity=".85"/>
       <path d="M0 ${-6.4 * inv} L${4 * inv} ${4 * inv} L0 ${1.8 * inv} L${-4 * inv} ${4 * inv} Z" fill="#5A6B7B"/>

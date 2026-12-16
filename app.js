@@ -634,6 +634,7 @@ function render(dir) {
   view.innerHTML = html;
   view.classList.toggle('noscroll', state.route === 'map');
   document.getElementById('app').classList.toggle('sub', state.depth > 0);
+  document.getElementById('app').classList.toggle('mapfull', state.route === 'map');
   $('#backBtn').hidden = state.depth === 0;
   $('#menuBtn').hidden = state.depth > 0;
   const t = ROUTES[state.route].title;
@@ -659,6 +660,7 @@ function render(dir) {
   bindPage();
   if (state.route === 'map') {
     bindMapGestures();
+    syncMapInsets();
     /* 실제 화면 비율을 재고, 새로 들어왔으면 추천 동선 기본 뷰로 맞춥니다 */
     const st = $('#mapStage');
     if (st && st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
@@ -1034,14 +1036,14 @@ function mapPageHTML(v) {
   return `
   <div class="mapPage">
     <div class="mapTop">
-      <div class="rail mini" role="group" aria-label="거점 선택" style="margin:0; padding:2px 16px 4px">
+      <div class="rail mini" role="group" aria-label="거점 선택">
         ${filteredVenues().map((x) => {
           const on = x.id === v.id;
           return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
             <span class="mth"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
         }).join('')}
       </div>
-      <div class="filters" style="padding:2px 16px 6px">
+      <div class="filters">
         <button class="filter" type="button" data-act="drawer" aria-label="지역·종류 메뉴">☰ 섹터</button>
         ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
           `<button class="filter ${state.mapFilter === k ? 'on' : ''}" type="button" data-act="filter" data-f="${k}" aria-pressed="${state.mapFilter === k}">${t}</button>`).join('')}
@@ -1050,7 +1052,7 @@ function mapPageHTML(v) {
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
-      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(), z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect })}
+      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(), z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect, safeTop: mapTopPx(), safeBottom: mapPinPx() })}
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
       <div class="legendBar" aria-hidden="true">
@@ -1162,6 +1164,25 @@ function mapHeight() {
   const stage = $('#mapStage');
   return Number(stage && stage.dataset.mapH) || 430;
 }
+/* 지도 위에 떠 있는 상단 컨트롤과 하단 핀 카드가 가리는 높이(px) — 라벨 배치가 이 자리를 비워 둡니다 */
+function mapTopPx() {
+  const t = document.querySelector('.mapTop');
+  const h = t ? Math.round(t.getBoundingClientRect().height) : 0;
+  return h > 20 ? h : 112;
+}
+function mapPinPx() {
+  const c = $('#pinCard');
+  const h = c ? Math.round(c.getBoundingClientRect().height) : 0;
+  return (h > 20 ? h : 165) + 12;
+}
+function syncMapInsets() {
+  const page = document.querySelector('.mapPage');
+  if (!page) return;
+  const top = page.querySelector('.mapTop');
+  const card = $('#pinCard');
+  page.style.setProperty('--topH', (top ? top.offsetHeight : 0) + 'px');
+  page.style.setProperty('--pinH', (card ? card.offsetHeight : 0) + 'px');
+}
 /* 지도 SVG가 실제로 그려지는 화면 폭(px) — 라벨을 화면 크기로 유지하는 기준 */
 function stageWpx() {
   const st = $('#mapStage');
@@ -1187,7 +1208,8 @@ function renderMapOnly() {
   stage.querySelectorAll('svg').forEach((s) => s.remove());
   stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
     H: mapHeight(), active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(),
-    z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect() || state.aspect
+    z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect() || state.aspect,
+    safeTop: mapTopPx(), safeBottom: mapPinPx()
   }));
   stage.dataset.rz = String(state.zoom);
   updateZoomBadge();
@@ -1863,13 +1885,14 @@ function openSheet() {
     <p>${v.sources}</p>
     <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
     <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
+    <p>거점 사진: 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0) — Wikimedia Commons · 나머지 거점은 Google Maps 장소 사진.</p>
 
     <h3>알려진 제한</h3>
     <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 
-    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v6.0 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v6.2 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
   $('#sheetWrap').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1968,9 +1991,10 @@ function bindPage() {
 function selectPin(pin) {
   state.mapPin = pin || null;
   const v = mven(venue());
-  renderMapOnly();
   const card = $('#pinCard');
   if (card) card.innerHTML = pinCardHTML(venue(), currentPin(venue()));
+  syncMapInsets();
+  renderMapOnly();
 }
 
 /* --------------------------------------------------------------------- 시작 */
@@ -2040,6 +2064,19 @@ function boot() {
 
   if (!location.hash) history.replaceState(null, '', '#/home');
   window.addEventListener('hashchange', onRoute);
+  /* 창 크기·회전이 바뀌면 지도 비율과 라벨 자리를 다시 잡습니다 */
+  let rzT = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(rzT);
+    rzT = setTimeout(() => {
+      if (state.route !== 'map') return;
+      const st = $('#mapStage');
+      if (!st) return;
+      if (st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
+      syncMapInsets();
+      renderMapOnly();
+    }, 120);
+  });
   onRoute();
   renderLiveChips();
   loadLive();
