@@ -568,6 +568,6 @@ const PUBLIC_SOURCES = [
   { id: 'events-live', name: '행사 일정 자동 갱신(KOPIS·AKEI·관광공사)', status: 'on', env: null,
     scope: '전국', feeds: '공연·전시·축제 일정 120일치', note: 'tools/fetch_events.py 가 매일 만들어 커밋하는 data/events_live.json' },
   { id: 'seoul-parking', name: '서울 열린데이터광장 공영주차장 실시간', status: 'key', env: 'SEOUL_API_KEY',
-    scope: '서울', feeds: '공영주차장 실시간 주차대수', note: '서울 열린데이터광장 GetParkingInfo (8088 포트) · 노트북 PC 러너가 5분마다 data/seoul_parking_live.json 발행' }
+    scope: '서울', feeds: '공영주차장 실시간 주차대수', note: '서울 열린데이터광장 GetParkingInfo' }
 ];
 

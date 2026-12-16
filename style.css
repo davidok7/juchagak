@@ -169,7 +169,7 @@ button{font-family:var(--font)}
   border-radius:26px; overflow:hidden;
   box-shadow:var(--shadow);
 }
-.heroPhoto{position:relative; height:162px; background:linear-gradient(140deg,#9fb4c6,#dbe6ee)}
+.heroPhoto{position:relative; height:140px; background:linear-gradient(140deg,#9fb4c6,#dbe6ee)}
 .heroPhoto img{width:100%; height:100%; object-fit:cover}
 .shade{
   position:absolute; inset:0;
@@ -375,6 +375,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 /* 길안내 3버튼 */
 .nav3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:2px}
 .navBtn{
+  position:relative;
   display:flex; flex-direction:column; align-items:center; gap:6px;
   padding:10px 4px; border-radius:16px;
   background:var(--soft); border:1px solid #EEF3F7;
@@ -383,6 +384,12 @@ a.cta.ghost{border:1px solid #E9EFF4}
   transition:transform .12s;
 }
 .navBtn:active{transform:scale(.97)}
+.navLast{
+  position:absolute; top:-7px; right:-2px; z-index:1;
+  font-style:normal; font-size:8.5px; font-weight:800; letter-spacing:-.01em; line-height:1;
+  padding:4px 6px; border-radius:999px; background:#0FB5A6; color:#fff;
+  box-shadow:0 2px 6px rgba(15,181,166,.35); white-space:nowrap;
+}
 .navBtn .ico{width:30px; height:30px; border-radius:50%; display:grid; place-items:center}
 .navBtn .ico svg{width:16px; height:16px}
 .ico.tmap{background:#E5182F; color:#fff}
@@ -1453,7 +1460,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .evHint{margin-top:9px; font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
 .evHint b{color:var(--ink2); font-weight:800}
 
-/* ------------------------------------------------ 무료 / 유료·제휴 구획 */
+/* ------------------------------------------------ 앞으로 추가될 기능 구획 */
 .tiers{margin:12px 0 0; padding:13px 14px 12px; border-radius:18px; background:#fff;
   box-shadow:var(--shadow); border:1px solid var(--line)}
 .tierHead{display:flex; align-items:center; gap:7px; margin-bottom:7px}
@@ -1594,6 +1601,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
   color:#fff; box-shadow:0 10px 26px rgba(13,27,42,.16);
 }
 .jamNowCard.switched{background:linear-gradient(145deg,#0B2D33 0%,#0E4A48 100%)}
+.jamNowCard.inHero{margin:12px 0 0; box-shadow:none}
 .jamTop{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:9px}
 .jamLive{display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:#9FE9E1; letter-spacing:-.01em}
 .jamLive i{width:7px; height:7px; border-radius:50%; background:#2BE3D0; box-shadow:0 0 0 3px rgba(43,227,208,.18)}
@@ -1683,12 +1691,24 @@ body.hasReturnCue .scroll{padding-bottom:calc(176px + env(safe-area-inset-bottom
 /* 일행 공유 폴백 */
 .shSub{margin:0 0 8px; font-size:12px; font-weight:600; color:var(--ink2); line-height:1.55; word-break:keep-all}
 .shPreview{
-  display:block; width:100%; height:210px; resize:none; overflow:auto;
+  display:block; width:100%; height:auto; max-height:260px; overflow-y:auto; resize:none;
+  field-sizing:content; -webkit-field-sizing:content;
   padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--soft);
   color:var(--ink2); font-family:var(--font); font-size:12px; font-weight:600; line-height:1.6;
   white-space:pre-wrap; word-break:break-word;
 }
+.shGuide{color:var(--ink3); font-weight:700}
 .shAct{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+
+/* 앞으로 추가될 기능 · 홈 하단 약관 링크 */
+.soon{margin:14px 0 0; padding:10px 12px; border-radius:14px; background:var(--soft); border:1px solid var(--line)}
+.soonHead{display:flex; align-items:center; gap:6px}
+.soonTag{font-size:9px; font-weight:800; color:#0B8C82; background:rgba(15,181,166,.12); padding:2px 6px; border-radius:999px; letter-spacing:-.01em}
+.soonHead b{font-size:11.5px; font-weight:800; color:var(--ink2); letter-spacing:-.02em}
+.soonList{margin-top:4px; font-size:11px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
+.homeFoot{display:flex; align-items:center; justify-content:center; gap:6px; margin:16px 0 4px}
+.homeFoot button{border:0; background:none; padding:4px 2px; font-family:var(--font); font-size:11px; font-weight:700; color:var(--ink3); text-decoration:underline; cursor:pointer}
+.homeFoot span{font-size:11px; color:var(--ink3)}
 .shLink{text-decoration:none}
 .premList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
 .premList li{display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); border:1px solid rgba(15,181,166,.16)}

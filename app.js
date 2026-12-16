@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.0';
+const VERSION = 'v6.6.1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -29,6 +29,7 @@ const SHARE_APP_URL = 'https://davidok7.github.io/juchagak/';
 const SHARE_DOWNLOAD_URL = SHARE_APP_URL;   /* 스토어 링크가 생기면 이 상수만 교체 */
 const NAV_GUIDE_SKIP_KEY = 'juchagak.navguide.skip.v1';
 const NAV_AWAY_KEY = 'juchagak.navaway.v1';
+const LAST_NAV_KEY = 'juchagak.lastnav.v1';
 const DETOUR_KEY = 'juchagak.detour.v1';
 const BLOCKED_KEY = 'juchagak.blocked.v1';
 const ANON_KEY = 'juchagak.anon.v1';
@@ -70,7 +71,7 @@ const state = {
   promo: null, home: null, travelOverride: null,
   /* v6.6 — 오늘의 우회 전환·막힘 제보·익명 카운트·내비 복귀 안내 */
   detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
-  anonLoadedAt: {}, justReturned: false, pendingNav: null
+  anonLoadedAt: {}, justReturned: false, pendingNav: null, shareInfo: null, lastNav: null
 };
 
 /* ------------------------------------------------ 2단계 자동 갱신 행사 일정
@@ -92,19 +93,8 @@ const ROUTES = {
   alt:   { title: '우회 주차장' }
 };
 
-/* ------------------------------------------------------- 문의 채널(광고·제휴) */
+/* 약관·방침 문의처 */
 const BIZ_EMAIL = 'davidok7@naver.com';
-function contactBlock(cls) {
-  const subject = encodeURIComponent('[주차각 문의] ');
-  return `<section class="biz ${cls || ''}">
-    <div class="bizHead"><span class="bizTag">문의</span><b>광고 · 제휴 · 투자 · 서비스 문의</b></div>
-    <p>주차각 서비스 제휴 · 매장 입점 · 광고 · 투자 문의는 언제든 편하게 연락 주세요.</p>
-    <div class="bizRow">
-      <a class="bizMail" href="mailto:${BIZ_EMAIL}?subject=${subject}">${BIZ_EMAIL}</a>
-      <button class="bizBtn" type="button" data-act="copyemail" aria-label="문의 이메일 주소 복사">주소 복사</button>
-    </div>
-  </section>`;
-}
 
 /* ------------------------------------------------------- 즐겨찾기(★)
    서버에 저장하지 않습니다. 이 기기의 localStorage 에만 남고,
@@ -163,49 +153,11 @@ function openLegal(doc) {
   if (body) body.scrollTop = 0;
 }
 
-/* --------------------------------------------- 제휴 · 추후 확장 구획 안내 */
-function mailtoFor(subject, body) {
-  return `mailto:${BIZ_EMAIL}?subject=${encodeURIComponent(subject)}${body ? '&body=' + encodeURIComponent(body) : ''}`;
-}
-function partnerBlock(cls) {
-  return `<section class="partner ${cls || ''}">
-    <div class="ptTop"><span class="ptTag">제휴</span><b>쿠폰 · 광고 입점 문의</b></div>
-    <p>공연·행사·핫플 주변 카페·식당·우회 주차장을 주차각 이용객에게 노출하고 싶다면 메일 한 통이면 됩니다. 쿠폰·배너·제휴 할인 모두 상담합니다.</p>
-    <a class="ptMail" href="${mailtoFor('[주차각 제휴] 쿠폰·광고 입점 문의')}">${BIZ_EMAIL}</a>
-  </section>`;
-}
-function premiumBlock(cls) {
-  return `<section class="premium ${cls || ''}">
-    <div class="ptTop"><span class="ptTag beta">추후 확장</span><b>사업자 등록 후 열릴 기능</b></div>
-    <p>아래 두 기능은 <b>사업자 등록 후</b> 정식으로 열 계획입니다. 지금은 결제·회원가입·예약을 받지 않습니다.</p>
-    <ul class="premList">
-      <li><b>실시간 빈자리 변동 알림</b><span>거점 주차장 빈자리가 급변할 때 알려 드리는 확장 알림</span></li>
-      <li><b>제휴 주차 할인권</b><span>거점 주변 주차장·카페 제휴 할인</span></li>
-    </ul>
-  </section>`;
-}
-
-/* --------------------------------------------- 무료 핵심 / 유료·제휴 구획 분리
-사용자에게 "무엇이 무료이고 무엇이 나중에 유료·제휴가 되는지"를 한 카드에서
-분명히 나눠 보여 줍니다. 무료 항목은 지금 이 화면에서 다 되는 것만 적습니다. */
-const FREE_ITEMS = [
-  '8개 거점 실시간·예측 혼잡 신호등',
-  '주차장 지도 · 진입 동선 · 원탭 길안내',
-  '요금비교 · 우회 주차장 · 주변 카페',
-  '즐겨찾기(★) · 우리 집(출발지) 등록',
-  '행사 당일 출발 알림(.ics 캘린더 저장)'
-];
-const PAID_ITEMS = [
-  { t: '실시간 빈자리 변동 알림', d: '사업자 등록 후 — 빈자리가 급변할 때 알림' },
-  { t: '제휴 주차 할인권', d: '사업자 등록 후 — 거점 주변 제휴 할인' }
-];
-function tiersHTML(cls) {
-  return `<section class="tiers ${cls || ''}">
-    <div class="tierHead"><span class="tierTag free">무료</span><b>지금 다 되는 것</b></div>
-    <ul class="tierList">${FREE_ITEMS.map((t) => `<li><span class="tk">✓</span>${t}</li>`).join('')}</ul>
-    <div class="tierHead paid"><span class="tierTag paid">유료·제휴</span><b>준비 중인 확장 구획</b></div>
-    <ul class="tierList paidList">${PAID_ITEMS.map((p) => `<li><span class="tk">·</span><b>${p.t}</b><em>${p.d}</em></li>`).join('')}</ul>
-    <p class="tierNote">위 두 항목은 사업자 등록 후 열 예정이며, 지금은 결제·회원가입·예약을 받지 않습니다. 행사 당일 출발 알림(.ics)은 무료 항목에 포함됩니다.</p>
+/* 앞으로 추가될 기능 — 담백하게 작은 한 줄 안내만 둡니다 */
+function soonBlock(cls) {
+  return `<section class="soon ${cls || ''}" aria-label="앞으로 추가될 기능">
+    <div class="soonHead"><span class="soonTag">준비 중</span><b>앞으로 추가될 기능</b></div>
+    <p class="soonList">실시간 빈자리 변동 알림 · 제휴 주차 할인</p>
   </section>`;
 }
 
@@ -465,45 +417,75 @@ function statusNow(v, date) {
   };
 }
 
+function levelWord(lv) { return lv && lv.k === 1 ? '한산' : (lv ? lv.label : ''); }
+function basisLabel(ver) {
+  return ver.basis === 'now' ? '지금 실시간 기준' : ver.basis === 'pred' ? '지금 예측 기준' : '도착 기준';
+}
+function liveStampText() {
+  const at = state.live && state.live.at;
+  if (!at) return '';
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+/* 주차 '대수'를 빈자리로 오인하지 않도록 주차된 대수 / 전체 면수 · 잔여 면수를 함께 적습니다.
+   실시간 값이 연결되지 않았으면 같은 형식 뒤에 (예측)을 붙입니다. */
+function nowParkingMeta(v, st) {
+  const cap = Number(v.capacity) || 0;
+  if (!cap) return '';
+  if (st.live && state.live.parking != null) {
+    const parked = Math.max(0, Number(state.live.parking));
+    const pct = clamp(Math.round(parked / cap * 100), 0, 100);
+    const remain = Math.max(0, cap - parked);
+    const stamp = liveStampText();
+    return `현재 주차 ${parked.toLocaleString()} / ${cap.toLocaleString()}면 (${pct}%) · 잔여 약 ${remain.toLocaleString()}면${stamp ? ` · ${stamp} 기준` : ''}`;
+  }
+  const pct = clamp(Math.round(st.pct), 0, 100);
+  const parked = Math.round(cap * pct / 100);
+  const remain = Math.max(0, cap - parked);
+  return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}면 (${pct}%) · 잔여 약 ${remain.toLocaleString()}면 (예측)`;
+}
+
 function computeVerdict(v, date) {
   const st = statusNow(v, date);
   const openMin = toMin(v.openFrom || '00:00');
   const arriveFor = (h, lead) => Math.max(openMin - 30, h * 60 - lead);
   const curMin = new Date().getHours() * 60 + new Date().getMinutes();
-  const metaNow = st.today
-    ? `지금 ${st.pct}%${st.live ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : ''} · 최고 ${st.peak.pct}% (${pad(st.peak.h)}시)`
-    : `최고 ${st.peak.pct}% (${pad(st.peak.h)}시) · 예상`;
 
   if (st.blocked) {
     return { tone: 'blocked', word: '주차 불가', basis: 'now', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`,
       meta: '우회 주차장으로 안내할게요', arrive: null };
   }
-  if (st.peakLevel.k === 4) {
-    if (st.today && st.pct >= 90) {
-      return { tone: 'bad', word: '만차', basis: 'now', line: '지금 만차예요 · 우회주차를 보세요',
-        meta: `지금 ${st.pct}%${st.live ? ' 실시간' : ''}`, arrive: null };
-    }
-    const arrive = arriveFor(st.peak.h, 90);
-    const past = st.today && arrive <= curMin;
+
+  const pk = st.peak, pkLv = st.peakLevel;
+  const arrive = pkLv.k >= 3 ? arriveFor(pk.h, pkLv.k === 4 ? 90 : 60) : null;
+  const past = st.today && arrive != null && arrive <= curMin;
+
+  /* 오늘: 지금 상태(실시간 기준)와 오늘 피크 예측(권고형)을 분리합니다 */
+  if (st.today) {
+    const curLv = st.level;
+    const t = st.live ? '' : ', 예측';
+    let line;
+    if (pkLv.k >= 3) line = `오늘 피크 ${pad(pk.h)}시 예상(${pk.pct}%${t}) · ${past ? '지금이 가장 붐벼요' : hhmm(arrive) + ' 이전 도착 권장'}`;
+    else if (pkLv.k === 2) line = `오늘 피크 ${pad(pk.h)}시 예상(${pk.pct}%${t}) · 여유롭게 도착할 수 있어요`;
+    else line = `오늘 최고 ${pad(pk.h)}시 ${pk.pct}%${st.live ? '' : ' (예측)'} · 하루 종일 여유로워요`;
+    return { tone: curLv.tone, word: levelWord(curLv), basis: st.live ? 'now' : 'pred',
+      line, meta: nowParkingMeta(v, st), arrive };
+  }
+
+  /* 다른 날짜: 그날의 피크 예측 기준 */
+  const metaFuture = `최고 ${pk.pct}% (${pad(pk.h)}시) · 예상`;
+  if (pkLv.k === 4) {
     return { tone: 'bad', word: '만차', basis: 'peak',
-      line: past ? `${pad(st.peak.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
-      meta: metaNow, arrive };
+      line: `${hhmm(arrive)} 이전 도착 권장 · 이후 만차 예상`, meta: metaFuture, arrive };
   }
-  if (st.peakLevel.k === 3) {
-    const arrive = arriveFor(st.peak.h, 60);
-    const past = st.today && arrive <= curMin;
+  if (pkLv.k === 3) {
     return { tone: 'warn', word: '혼잡', basis: 'peak',
-      line: past ? '지금이 가장 붐벼요' : `${hhmm(arrive)}까지 도착하면 한산해요`,
-      meta: metaNow, arrive };
+      line: `${hhmm(arrive)} 이전 도착 권장 · 이후 혼잡 예상`, meta: metaFuture, arrive };
   }
-  if (st.peakLevel.k === 2) {
-    const arrive = arriveFor(st.peak.h, 30);
+  if (pkLv.k === 2) {
     return { tone: 'ok', word: '보통', basis: 'peak',
-      line: st.today ? `${pad(st.peak.h)}시 ${st.peak.pct}%까지 올라요` : `${pad(st.peak.h)}시에 가장 붐벼요`,
-      meta: metaNow, arrive };
+      line: `${pad(pk.h)}시 ${pk.pct}%까지 올라요`, meta: metaFuture, arrive: arriveFor(pk.h, 30) };
   }
-  return { tone: 'ok', word: '여유', basis: 'peak', line: st.today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
-    meta: metaNow, arrive: null };
+  return { tone: 'ok', word: '여유', basis: 'peak', line: '하루 종일 여유로워요', meta: metaFuture, arrive: null };
 }
 
 /* 행사일 결론 줄: 행사명 + 시작~종료 + 추천 도착 */
@@ -659,18 +641,34 @@ const NAV_ICOS = {
   naver: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19V5h3.6l4.9 7.9V5H18v14h-3.6L9.5 11.1V19Z" fill="currentColor"/></svg>',
   kakao: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 21 12 16.5 4 21Z" fill="currentColor"/></svg>'
 };
+function navAppKey(label, href) {
+  const s = `${label || ''} ${href || ''}`;
+  if (/티맵|tmap/i.test(s)) return 'tmap';
+  if (/네이버|naver/i.test(s)) return 'naver';
+  if (/카카오|kakao/i.test(s)) return 'kakao';
+  return '';
+}
+function lastNavApp() {
+  const n = state.lastNav || safeJsonGet(LAST_NAV_KEY, null);
+  if (!n || !n.app) return '';
+  if (n.date && n.date !== isoDate()) return '';
+  return n.app;
+}
 function navButtons(name, lat, lng, opts) {
   const o = opts || {};
   const u = navUrls(name, lat, lng);
+  /* 직전에 내비로 열었던 앱이 있으면 우회 모달의 버튼 위에 '방금 쓴 앱'을 살짝 표시합니다 */
+  const last = o.lastBadge ? lastNavApp() : '';
+  const lb = (k) => (last === k ? '<em class="navLast">방금 쓴 앱</em>' : '');
   /* 카카오내비·티맵·네이버지도는 앱 스킴이라 웹(PC·앱 없는 기기)에서 눌러도 아무 일이 없습니다.
      웹에서는 카카오맵 길찾기 페이지로 열어 주고, 그 외 기기에서는 앱 스킴을 먼저 시도합니다. */
   return `<div class="nav3${o.mini ? ' mini' : ''}">
-    <a class="navBtn" href="${u.tmap}" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
-      <span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
-    <a class="navBtn" href="${u.naver}" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
-      <span class="ico naver">${NAV_ICOS.naver}</span><span>네이버지도</span></a>
-    <a class="navBtn" href="${u.kakao}" data-nav-name="${escH(name)}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
-      <span class="ico kakao">${NAV_ICOS.kakao}</span><span>카카오내비</span></a>
+    <a class="navBtn" href="${u.tmap}" data-nav-app="tmap" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
+      ${lb('tmap')}<span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
+    <a class="navBtn" href="${u.naver}" data-nav-app="naver" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
+      ${lb('naver')}<span class="ico naver">${NAV_ICOS.naver}</span><span>네이버지도</span></a>
+    <a class="navBtn" href="${u.kakao}" data-nav-app="kakao" data-nav-name="${escH(name)}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
+      ${lb('kakao')}<span class="ico kakao">${NAV_ICOS.kakao}</span><span>카카오내비</span></a>
   </div>`;
 }
 
@@ -795,18 +793,19 @@ function anonCommit(key) {
     return anonCached(key);
   }).catch(() => anonCached(key));
 }
-function anonBadgeText(n) {
-  return n >= 1 ? `방금 ${Number(n).toLocaleString()}명이 다른 입출구·우회로 이동했어요`
-    : '익명 제보·분산 클릭만 집계해요';
-}
+/* 누적 클릭 수는 시간창·중복 방지가 없는 집계라 사람 수로 읽히는 문구를 쓰지 않습니다.
+   우회 전환이 적용된 카드에는 사실 그대로 '입출구 분산 안내가 적용된 대체 주차장입니다'만 보여 줍니다. */
+const ANON_APPLIED_TEXT = '입출구 분산 안내가 적용된 대체 주차장입니다';
+const ANON_IDLE_TEXT = '익명 제보 · 분산 클릭만 집계해요';
+function anonBadgeText() { return ANON_APPLIED_TEXT; }
 function updateAnonBadges(venueId) {
   const list = document.querySelectorAll('[data-anon-venue]');
   list.forEach((el) => {
     const id = el.dataset.anonVenue;
     if (venueId && id !== venueId) return;
-    const n = anonCached('move-' + id);
-    el.textContent = el.dataset.anonIcon ? (`${el.dataset.anonIcon} ${anonBadgeText(n)}`) : anonBadgeText(n);
-    el.classList.toggle('on', n >= 1);
+    const on = el.dataset.anonApplied === '1';
+    el.textContent = on ? `👥 ${ANON_APPLIED_TEXT}` : ANON_IDLE_TEXT;
+    el.classList.toggle('on', on);
   });
 }
 let anonRefreshT = null;
@@ -1005,12 +1004,13 @@ function openNavGuide(a) {
   const name = a.dataset.navName || a.getAttribute('aria-label') || '내비 목적지';
   state.pendingNav = {
     href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
-    name: name, label: (a.innerText || '').trim() || '내비'
+    app: a.dataset.navApp || '',
+    name: name, label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비'
   };
   modalOpen('navGuideModal', `
     <div class="ngTop"><span class="ngTag">내비 열기 전에</span></div>
     <h2 class="ngTitle">도착 전, 이것만 기억해 주세요</h2>
-    <p class="ngBody">도착 전이나 도착해서 입구가 막히면 주차각을 다시 열어 <b>[다른 입출구 · 우회 주차장 바로 찾기]</b>를 눌러 주세요.<br>가장 덜 혼잡한 곳으로 바로 안내해 드려요.</p>
+    <p class="ngBody">도착 전이나 도착해서 입구가 막히면 주차각을 다시 열어 <b>[다른 입출구 · 우회 주차장 바로 찾기]</b>를 눌러 주세요.<br>덜 붐비는 후보 주차장 우선으로 안내해 드려요.</p>
     <label class="ngSkip"><input type="checkbox" id="ngSkipToday" /> <span>오늘 그만 보기</span></label>
     <div class="ngAct">
       <button class="cta wide" type="button" data-mact="nav-go" data-nav-provider="${escH(state.pendingNav.label)}">확인 · 내비 열기</button>
@@ -1027,9 +1027,14 @@ function launchNav(info) {
   safeJsonSet(NAV_AWAY_KEY, rec);
   state.navAway = rec;
   state.justReturned = false;
+  const appKey = info.app || navAppKey(info.label, info.href);
+  if (appKey) {
+    state.lastNav = { app: appKey, at: Date.now(), date: isoDate() };
+    safeJsonSet(LAST_NAV_KEY, state.lastNav);
+  }
   updateReturnCue();
   window.__navLaunched = window.__navLaunched || [];
-  window.__navLaunched.push({ href: info.href, fallback: info.fallback || '', name: info.name || '', at: Date.now() });
+  window.__navLaunched.push({ href: info.href, fallback: info.fallback || '', name: info.name || '', app: appKey, at: Date.now() });
   if (window.__navTestNoJump) return;
   try { window.location.href = info.href; } catch (e) { /* 앱 스킴 미지원 기기 */ }
   if (info.fallback) {
@@ -1071,21 +1076,21 @@ function updateReturnCue() {
   document.body.classList.add('hasReturnCue');
   box.innerHTML = `<div class="rcCard" role="region" aria-label="내비에서 돌아오셨나요">
     <button class="rcX" type="button" data-rcc="dismiss" aria-label="복귀 안내 닫기">×</button>
-    <p class="rcKicker">🧭 내비에서 돌아오셨나요?</p>
+    <p class="rcKicker">🚘 내비에서 돌아오셨나요?</p>
     <p class="rcSub">현재 안내: ${escH(na.entry || '')} · 막히면 아래 버튼 하나로 우회해요</p>
     <button class="jamBig" type="button" data-rcc="now">${JAM_BTN_HTML}</button>
   </div>`;
 }
 
 /* --- 홈·상세의 상시 큰 버튼 --- */
-function blockedNowHTML(v) {
+function blockedNowHTML(v, inHero) {
   const det = getActiveDetour(v);
   const cur = activeEntryPlan(v);
-  const n = anonCached('move-' + v.id);
-  return `<section class="jamNowCard${det ? ' switched' : ''}" aria-label="입구가 막힐 때 우회 찾기">
+  const badge = det ? `👥 ${ANON_APPLIED_TEXT}` : ANON_IDLE_TEXT;
+  return `<section class="jamNowCard${inHero ? ' inHero' : ''}${det ? ' switched' : ''}" aria-label="입구가 막힐 때 우회 찾기">
     <div class="jamTop">
       <span class="jamLive"><i></i>막힘 제보 · 익명</span>
-      <span class="jamBadge${n >= 1 ? ' on' : ''}" data-anon-venue="${v.id}" data-anon-icon="👥">${escH(anonBadgeText(n))}</span>
+      <span class="jamBadge${det ? ' on' : ''}" data-anon-venue="${v.id}" data-anon-applied="${det ? '1' : '0'}">${escH(badge)}</span>
     </div>
     <button class="jamBig" type="button" data-act="blockednow">${JAM_BTN_HTML}</button>
     <div class="jamMeta">
@@ -1118,20 +1123,19 @@ function doBlockedNow() {
     updateAnonBadges(v.id);
     const box = $('#modalWrap .detourCount');
     if (box) {
-      const n = anonCached(moveKey);
-      box.textContent = n >= 1 ? `👥 방금 ${n.toLocaleString()}명이 다른 입출구·우회로 이동했어요` : '익명 제보를 기록했어요';
-      box.classList.toggle('on', n >= 1);
+      box.textContent = `👥 ${ANON_APPLIED_TEXT}`;
+      box.classList.add('on');
     }
   });
 }
 function openDetourModal(v, prev, cand, total) {
-  const badge = total >= 1 ? `👥 방금 ${total.toLocaleString()}명이 다른 입출구·우회로 이동했어요` : '익명 제보를 기록했어요';
+  const badge = `👥 ${ANON_APPLIED_TEXT}`;
   const w = cand.walk && cand.walk.min != null ? `도보 ${cand.walk.min}분` : '';
   const meta = [cand.fee ? String(cand.fee).split('·')[0].trim() : '', cand.cap ? `총 ${Number(cand.cap).toLocaleString()}대` : '', w].filter(Boolean).join(' · ');
   modalOpen('detourModal', `
     <div class="dtTop"><span class="dtTag">우회 전환 완료</span></div>
     <h2 class="dtTitle">🔄 방향을 바꿨어요</h2>
-    <div class="detourCount${total >= 1 ? ' on' : ''}" data-anon-venue="${v.id}">${escH(badge)}</div>
+    <div class="detourCount on" data-anon-venue="${v.id}" data-anon-applied="1">${escH(badge)}</div>
     <div class="dtFrom"><span>지금 막힌 안내</span><b>${escH(prev.pair)}</b></div>
     <div class="dtArrow" aria-hidden="true">↓</div>
     <div class="dtTo">
@@ -1140,7 +1144,7 @@ function openDetourModal(v, prev, cand, total) {
       ${cand.note ? `<p>${escH(cand.note)}</p>` : ''}
       ${meta ? `<em>${escH(meta)}</em>` : ''}
     </div>
-    ${navButtons(cand.name, cand.lat, cand.lng, { mini: true })}
+    ${navButtons(cand.name, cand.lat, cand.lng, { mini: true, lastBadge: true })}
     <div class="dtAct">
       <button class="cta wide" type="button" data-mact="detour-share">우회 전환 공유하기</button>
       <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
@@ -1159,7 +1163,7 @@ function shareUrlOf(v) {
 function sharePeakText(v) {
   const st = statusNow(v, state.date);
   const p = st.peak || { h: 18, pct: 50 };
-  return `${pad(p.h)}시 전후 · 최고 ${p.pct}%${st.live ? '' : ' (예측)'}`;
+  return `${pad(p.h)}시 전후 · 최고 ${p.pct}% (예측)`;
 }
 function buildShareData(v, mode, candKey) {
   const base = baseEntryPlan(v);
@@ -1178,16 +1182,16 @@ function buildShareData(v, mode, candKey) {
   }
   const url = shareUrlOf(v);
   const first = mode === 'detour'
-    ? `🔄 입구가 막혀서 일행이 ${chosen.pair}으로 방향을 바꿨어요!`
-    : `👋 일행이 오늘 ${v.name} 주차를 ${chosen.pair}으로 정했어요!`;
+    ? `🔄 입구가 막혀서 ${chosen.pair}으로 방향을 바꿨어요!`
+    : `👋 오늘 ${v.name} 주차는 ${chosen.pair}으로 정했어요!`;
   const lines = [first, '', `📍 거점: ${v.name}`];
   if (mode === 'detour') {
     lines.push(`🚗 바뀐 추천: ${chosen.pair}`);
-    lines.push(`↩️ 원래 추천: ${base.pair}`);
+    lines.push(`📍 원래 추천: ${base.pair}`);
   } else {
     lines.push(`🚗 추천 입구·주차장: ${chosen.pair}`);
   }
-  lines.push(`🔄 막힐 때 우회: ${alt ? alt.pair : '주차지도에서 다른 입출구·우회 확인'}`);
+  lines.push(`↪️ 막힐 때 우회: ${alt ? alt.pair : '주차지도에서 다른 입출구·우회 확인'}`);
   lines.push(`⏰ 혼잡 시간대: ${sharePeakText(v)}`);
   const ev = eventsOn(v, state.date)[0];
   if (ev) lines.push(`🎤 오늘 행사: ${ev.title} ${ev.start}~${ev.end}`);
@@ -1214,27 +1218,34 @@ async function copyText(text) {
   } catch (e) { /* 아래 폴백 */ }
   return copyTextFallback(text);
 }
+function fitSharePreview() {
+  const ta = $('#sharePreview');
+  if (!ta) return;
+  ta.style.height = 'auto';
+  const h = Math.min(260, Math.max(80, ta.scrollHeight + 2));
+  ta.style.height = h + 'px';
+}
 function openShareFallback(info) {
+  state.shareInfo = info;
   modalOpen('shareModal', `
     <div class="shTop"><span class="shTag">일행에게 공유하기</span></div>
     <h2 class="shTitle">${info.mode === 'detour' ? '우회 전환 내용을 그대로 보내세요' : '오늘 주차 계획을 그대로 보내세요'}</h2>
-    <p class="shSub">공유창을 지원하지 않는 환경이라 보낼 내용을 준비했어요. 복사해서 텔레그램·문자로 보내세요.</p>
+    <p class="shSub">보낼 내용을 준비했어요. <b>본문 복사</b>를 누른 뒤 보내실 곳에 붙여넣어 주세요.<br><span class="shGuide">카카오톡은 본문 복사 후 채팅방에 붙여넣기 해 주세요.</span></p>
     <textarea class="shPreview" id="sharePreview" readonly aria-label="공유할 내용">${escH(info.text)}</textarea>
     <div class="shAct">
       <button class="cta wide" type="button" data-mact="share-copy">본문 복사</button>
+      <button class="cta ghost wide" type="button" data-mact="share-retry">시스템 공유 다시 시도</button>
       <a class="cta ghost wide shLink" href="https://t.me/share/url?url=${encodeURIComponent(info.url)}&text=${encodeURIComponent(info.text)}" target="_blank" rel="noopener">텔레그램으로 공유</a>
       <a class="cta ghost wide shLink" href="sms:?&body=${encodeURIComponent(info.text)}">문자로 공유</a>
       <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
     </div>
   `, '일행에게 공유하기');
-  copyText(info.text).then((ok) => {
-    const sub = $('#modalWrap .shSub');
-    if (sub && ok) sub.textContent = '공유할 내용을 클립보드에 복사했어요. 텔레그램·문자로 바로 보내세요.';
-  });
+  setTimeout(fitSharePreview, 0);
 }
 function doShare(mode, candKey) {
   const v = venue();
   const info = buildShareData(v, mode || 'default', candKey);
+  state.shareInfo = info;
   if (navigator.share) {
     try {
       navigator.share({ title: `주차각 — ${v.name}`, text: info.text }).catch((err) => {
@@ -1246,10 +1257,24 @@ function doShare(mode, candKey) {
   }
   openShareFallback(info);
 }
+function retrySystemShare() {
+  const info = state.shareInfo || buildShareData(venue(), 'default');
+  if (!navigator.share) {
+    toast('이 기기에서는 시스템 공유를 지원하지 않아요 · 본문을 복사해 주세요');
+    return;
+  }
+  try {
+    const p = navigator.share({ title: `주차각 — ${venue().name}`, text: info.text });
+    if (p && p.then) p.then(() => { modalClose(); }).catch((err) => {
+      if (err && err.name === 'AbortError') return;
+      toast('공유창을 열지 못했어요 · 본문을 복사해 주세요');
+    });
+  } catch (e) { toast('공유창을 열지 못했어요 · 본문을 복사해 주세요'); }
+}
 function copyShareText() {
   const ta = $('#sharePreview');
-  const text = ta ? ta.value : '';
-  copyText(text).then((ok) => toast(ok ? '공유 내용을 복사했어요' : '본문을 길게 눌러 복사해 주세요'));
+  const text = ta && ta.value ? ta.value : ((state.shareInfo && state.shareInfo.text) || '');
+  copyText(text).then((ok) => toast(ok ? '복사 완료! 카톡·문자에 붙여넣기 하세요' : '본문을 길게 눌러 복사해 주세요'));
 }
 
 /* --------------------------------------------------------------- 실시간 */
@@ -1595,7 +1620,7 @@ function homeHTML(v) {
     <div class="heroPhoto" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
       <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
       <div class="shade"></div>
-      <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
+      <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.basis === 'peak' ? '' : '현재 '}${ver.word}</b></span>
       ${favStarBtn(v.id, 'heroFav', v.name)}
       <div class="heroTitle">
         <h1>${v.name}</h1>
@@ -1606,11 +1631,12 @@ function homeHTML(v) {
       <div class="verdict2">
         <div class="light" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
         <div class="vTxt">
-          <p class="vWord">${ver.word}<em class="vBasis">${ver.basis === 'now' ? '지금' : '도착 기준'}</em></p>
+          <p class="vWord">${ver.basis === 'peak' ? '' : '현재 '}${ver.word}<em class="vBasis">${basisLabel(ver)}</em></p>
           <p class="vLine">${ver.line}</p>
           <p class="vMeta">${ver.meta}</p>
         </div>
       </div>
+      ${blockedNowHTML(v, true)}
       ${eventStrip(v, state.date, ver)}
       <div class="heroCta">
         <button class="cta" type="button" data-act="page" data-route="venue">상세 동선·요금 보기</button>
@@ -1619,8 +1645,6 @@ function homeHTML(v) {
       ${breadHTML(v, state.date)}
     </div>
   </article>
-
-  ${blockedNowHTML(v)}
 
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
@@ -1660,9 +1684,10 @@ function homeHTML(v) {
   <p class="footNote">금액·대수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
   <p class="footNote">지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL)</p>
   ${departCardHTML(v)}
-  ${tiersHTML('')}
-  ${premiumBlock('')}
-  ${contactBlock('')}
+  ${soonBlock('')}
+  <footer class="homeFoot">
+    <button type="button" data-act="legal" data-doc="terms">이용약관</button><span>·</span><button type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
+  </footer>
   `;
 }
 
@@ -1719,7 +1744,7 @@ function venueHTML(v) {
   <div class="subHero" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
     <img src="${assetOf(v.id).hero}" alt="${v.name} 사진" onerror="this.remove()" />
     <div class="shade"></div>
-    <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
+    <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.basis === 'peak' ? '' : '현재 '}${ver.word}</b></span>
     ${favStarBtn(v.id, 'heroFav', v.name)}
     <div class="heroTitle"><h1>${v.name}</h1><p>${typeLabels(v)} · ${v.sub}</p></div>
   </div>
@@ -1728,7 +1753,7 @@ function venueHTML(v) {
     <div class="verdict2">
       <div class="light" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
       <div class="vTxt">
-        <p class="vWord">${ver.word}<em class="vBasis">${ver.basis === 'now' ? '지금' : '도착 기준'}</em></p>
+        <p class="vWord">${ver.basis === 'peak' ? '' : '현재 '}${ver.word}<em class="vBasis">${basisLabel(ver)}</em></p>
         <p class="vLine">${ver.line}</p>
         <p class="vMeta">${ver.meta}</p>
       </div>
@@ -1759,7 +1784,7 @@ function venueHTML(v) {
     </div>
     <div class="b4" data-kind="busy">
       <div class="b4h"><i class="n">④</i>혼잡도<em class="b4basis">지금</em></div>
-      <div class="b4m" style="color:${st.blocked ? 'var(--ink2)' : toneColor(st.level.tone)}">${st.blocked ? '주차 불가' : st.level.label + ' ' + st.pct + '%'}</div>
+      <div class="b4m" style="color:${st.blocked ? 'var(--ink2)' : toneColor(st.level.tone)}">${st.blocked ? '주차 불가' : levelWord(st.level) + ' ' + st.pct + '%'}</div>
       <p class="b4s">${st.blocked ? '행사일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}${st.live ? '' : ' · 예측'}</p>
       <div class="light big" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
     </div>
@@ -1811,7 +1836,6 @@ function venueHTML(v) {
 
   <p class="footNote">${v.capNote} · ${v.hours}</p>
   ${departCardHTML(v)}
-  ${partnerBlock('')}
   `;
 }
 
@@ -2159,7 +2183,7 @@ function openHomeSheet() {
     </div>
     <p class="mdFine">현 위치는 이 버튼을 누를 때만, 앱을 쓰는 동안에만 확인합니다.</p>
     <div class="homeGrid">${HOME_PRESETS.map((p) => `<button class="homePin" type="button" data-mact="home-set" data-p="${p.id}">${p.name}</button>`).join('')}</div>
-    <p class="mdFine">지역을 고르면 그 동네 중심 좌표로 계산합니다. 정확한 주소는 나중에 지원할 예정입니다.</p>
+    <p class="mdFine">지역을 고르면 그 동네 중심 좌표로 계산합니다.</p>
     <button class="more wide" type="button" data-mclose="1">닫기</button>`;
   modalOpen('sheetish', inner, '출발지 등록');
 }
@@ -2946,7 +2970,7 @@ function seoulLiveHTML(v) {
   const rows = seoulLiveRows(v);
   if (!rows.length) return '';
   const upd = seoulUpdatedLabel(rows);
-  const viaNote = (state.seoul && state.seoul.via === 'static') ? ' · 노트북 PC 러너 5분 갱신' : '';
+  const viaNote = '';
   return `<div class="seoulLive">
     <div class="slHead"><b>서울 실시간 주차대수 ${rows.length}곳</b><span>${upd ? upd + ' 갱신 · ' : ''}서울 열린데이터광장${viaNote}</span></div>
     <div class="slList">${rows.map((r) => {
@@ -2970,7 +2994,7 @@ function pubAltsHTML(v) {
   const seoulOn = state.seoul && state.seoul.status === 'on';
   const seoulSt2 = (state.seoul && state.seoul.status) || 'loading';
   const seoulNote = seoulOn ? '서울 실시간 주차대수 연결'
-    : seoulSt2 === 'blocked' ? '실시간 대수 미연결(8088 차단) · 자리는 평시 추정만'
+    : seoulSt2 === 'blocked' ? '실시간 대수 미연결 · 자리는 평시 추정만'
     : seoulSt2 === 'error' ? '실시간 대수 일시 오류 · 자리는 평시 추정만'
     : '실시간 대수 확인 중 · 자리는 평시 추정만';
   return `<div class="pubHead"><b>주변 공영주차장 ${pubs.length}곳</b><span>공공데이터포털 전국주차장정보 표준데이터 · ${seoulNote}</span></div>
@@ -3068,7 +3092,6 @@ function altsHTML(v) {
     </article>`;
   }).join('') : '<div class="emptyBox">이 거점 주변 카페는 아직 확인하지 못했습니다.</div>')}
 
-  ${!isAlt ? partnerBlock('') : ''}
 
   <p class="footNote">서울 열린데이터광장 실시간 대수가 연결된 곳은 <b>빈자리 대수</b>로, 그 외는 <b>실시간 미제공 · 평시 추정</b>으로만 표기합니다(퍼센트 추정치를 띄우지 않습니다).</p>
   <p class="footNote">공영주차장 목록: 공공데이터포털 전국주차장정보 표준데이터(2026-12 조회) · 실시간 대수: 서울 열린데이터광장</p>
@@ -3393,7 +3416,6 @@ function renderDrawer() {
       <span>·</span>
       <button type="button" data-act="legal" data-doc="terms">이용약관</button>
     </div>
-    ${contactBlock('in-dr')}
   `;
 }
 function openDrawer() {
@@ -3416,7 +3438,7 @@ const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '
 function openSheet() {
   const v = venue();
   const w = state.wx;
-  const { parking, at, mode } = state.live;
+  const { parking, at } = state.live;
   const f = weatherFactor(state.hour, state.date);
   const evs = eventsOn(v, state.date);
   const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
@@ -3427,18 +3449,18 @@ function openSheet() {
   const facs = (state.facilities && state.facilities[v.id]) || [];
   const kopisEv = (state.kopis && state.kopis[v.id]) || [];
   const pubs = pubList(v);
-  const stLabel = { on: '연결됨', key: '키 필요', blocked: '8088 차단', error: '오류', loading: '확인 중' };
+  const stLabel = { on: '연결됨', key: '연결 대기', blocked: '일시 지연', error: '일시 오류', loading: '확인 중' };
 
   $('#sheetBody').innerHTML = `
     ${sloganHTML('inSheet')}
     <h3>이 화면의 숫자</h3>
-    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
+    <p><span class="tag live">실시간</span>지금 이 화면에서 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
     <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 혼잡도(%)는 예측 모델 값입니다.</p>
 
     <h3>지도</h3>
     <p>지도 타일·도로·건물·지하철역은 <b>카카오맵(JavaScript SDK)</b>이 그립니다. 그 위에 우리 추천 동선(청록 실선: 입구→추천 주차장, 파란 점선: 주차장→도착지)과 핀(여유 초록·혼잡 노랑·만차 빨강·우회 파랑)을 얹었습니다. 확대(＋)·축소(−)·⌖(추천 동선으로 돌아오기)와 손가락 확대·이동을 쓸 수 있습니다.</p>
-    <p>카카오맵 SDK를 불러올 수 없는 환경(미니앱처럼 외부 호스트가 막힌 곳)에서는 자동으로 예전 SVG 지도(OpenStreetMap 형상)로 바뀌어 같은 동선·핀을 보여 줍니다.</p>
+    <p>지도를 불러올 수 없는 환경에서는 간이 지도(OpenStreetMap 형상)로 자동 전환해 같은 동선·핀을 보여 줍니다.</p>
 
     <h3>지금 연결</h3>
     <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
@@ -3447,11 +3469,11 @@ function openSheet() {
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
     <div class="kv"><span>공공 API 데이터</span><span>주변 공영주차장 ${counts.national_lots || 0}곳 · KOPIS 공연 ${counts.kopis_events || 0}건(공연 ${counts.kopis_performances || 0}개) · 관광공사 축제 ${counts.festivals || 0}건${seoulSt === 'on' ? ` · 서울 실시간 주차장 ${counts.seoul_live || 0}곳` : ''}</span></div>
     <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
-      ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}${state.seoul.via === 'proxy' ? ' · 프록시 경유' : state.seoul.via === 'static' ? ' · 노트북 PC 러너(5분 주기) 경유' : ' · 미니앱 백엔드 경유'}`
-      : stLabel[seoulSt] || seoulSt}${seoulSt !== 'on' && state.seoul && state.seoul.error ? ` (${escH(String(state.seoul.error).slice(0, 80))})` : ''}</span></div>
-    <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
+      ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}`
+      : stLabel[seoulSt] || seoulSt}</span></div>
+    <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · 실시간 갱신` : '–'}</span></div>
 
-    <h3>공공 API 연동 현황</h3>
+    <h3>데이터 연동 현황</h3>
     <div>
       ${PUBLIC_SOURCES.map((s) => `<div class="apiRow">
         <span class="an">${s.name}<span>${s.scope} · ${s.feeds}</span></span>
@@ -3459,9 +3481,9 @@ function openSheet() {
       </div>`).join('')}
     </div>
     <p style="margin-top:8px">${seoulSt === 'blocked'
-      ? '서울 열린데이터광장 실시간 API는 포트 8088로만 열려 있고 미니앱 백엔드·작업 셸은 이 포트 아웃바운드가 막혀 있어(Connection refused) 직접 부르지 못합니다. 노트북 PC 러너가 5분마다 받아 커밋하는 <b>data/seoul_parking_live.json</b> 을 읽거나 <b>Cloud Run 프록시</b>(SEOUL_PROXY_URL)를 거치면 같은 어댑터가 그대로 실시간 대수를 받아 옵니다.'
+      ? '서울 열린데이터광장 실시간 주차대수가 지금은 연결되지 않아, 연결된 주차장만 빈자리 대수로 보여 드립니다. 연결되지 않은 주차장은 실시간 미제공 · 평시 추정으로 표시합니다.'
       : seoulSt === 'on' ? '서울 열린데이터광장 실시간 주차대수가 연결됐습니다. 이름·주소가 맞는 공영주차장은 카드의 빈자리가 <b>실시간 대수</b>로 바뀝니다.'
-      : '연결된 API에서 받은 값은 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
+      : '연결된 데이터는 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
 
     <h3>${v.name}</h3>
     <div class="kv"><span>총 대수</span><span>${v.capNote}</span></div>
@@ -3484,9 +3506,7 @@ function openSheet() {
     <p>거점 사진(모두 Wikimedia Commons, 재사용 허용 라이선스): 올림픽공원 © Silas Low (CC BY-SA 4.0) · 잠실종합운동장 © Seoul Institute (CC BY 4.0) · 고척스카이돔 © redlegsfan21 (CC BY-SA 2.0) · 코엑스 퍼블릭 도메인 · 더현대 서울 © kallerna (CC BY-SA 4.0) · 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0).</p>
 
     <h3>알려진 제한</h3>
-    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. <b>행사 일정은 공연(KOPIS)·전시(AKEI)·축제(관광공사)를 매일 새로 받아 앞으로 120일치를 보여 줍니다.</b> 프로스포츠 경기 일정은 공개 API 가 없어 아직 반영 전이고, 서울시 주차요금 인상안(2026-11-26 입법예고)도 반영 전입니다.</p>
-
-    ${contactBlock('in-sh')}
+    <p>서울 공영주차장 실시간 대수는 연결된 주차장만 빈자리 대수로 표시하고, 연결되지 않은 주차장은 <b>'실시간 미제공 · 평시 추정'</b>으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. <b>행사 일정은 공연(KOPIS)·전시(AKEI)·축제(관광공사)를 매일 새로 받아 앞으로 120일치를 보여 줍니다.</b> 프로스포츠 경기 일정과 서울시 주차요금 인상안은 아직 반영되지 않았습니다.</p>
 
     <h3>약관 · 정책</h3>
     <p><button class="legalBtn" type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
@@ -3735,6 +3755,7 @@ function boot() {
       toast('원래 추천으로 되돌렸어요'); return;
     }
     if (k === 'share-copy') { copyShareText(); return; }
+    if (k === 'share-retry') { retrySystemShare(); return; }
   });
 
   /* 가로 탭·칩 류는 문서 레벨에서 한 번만 위임 — 내비 직전 안내 시트를 거칩니다. */
@@ -3744,7 +3765,8 @@ function boot() {
     e.preventDefault();
     const info = {
       href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
-      name: a.dataset.navName || '', label: (a.innerText || '').trim() || '내비'
+      app: a.dataset.navApp || '',
+      name: a.dataset.navName || '', label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비'
     };
     if (navGuideSkippedToday()) { launchNav(info); return; }
     openNavGuide(a);
