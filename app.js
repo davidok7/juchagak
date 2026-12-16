@@ -745,11 +745,11 @@ function homeHTML(v) {
         </div>
       </div>
       ${eventStrip(v, state.date, ver)}
-      ${breadHTML(v, state.date)}
       <div class="heroCta">
         <button class="cta" type="button" data-act="page" data-route="venue">상세 동선·요금 보기</button>
         <button class="cta ghost" type="button" data-act="page" data-route="map">지도로 보기</button>
       </div>
+      ${breadHTML(v, state.date)}
     </div>
   </article>
 
@@ -927,7 +927,7 @@ function venueHTML(v) {
   </section>` : '' }
 
   <section class="card">
-    <div class="cardTop"><b>길안내</b><span>${nav.where}</span></div>
+    <div class="cardTop"><b>길안내</b><span>${nav.short}</span></div>
     ${navButtons(nav.name, nav.lat, nav.lng)}
     <p class="b4n" style="margin-top:8px">목적지는 행사장 정문이 아니라 <b>STEP 1 진입 게이트 · 주차장 입구</b> 좌표입니다. 주차지도 탭의 '추천 진입' 핀과 같은 곳이에요.</p>
   </section>
@@ -1535,6 +1535,8 @@ function lotOptions(v) {
   const parkFee = [mv.price?.main, mv.price?.sub].filter(Boolean).join(' · ') || v.fee;
   const parkFree = parkFreeMinutes(v);
   const lots = (mv.pins || []).filter((p) => p.kind === 'lot');
+  const recId = (mv.route || {}).to;
+  lots.sort((a, b) => (b.id === recId) - (a.id === recId));
   const alts = v.alts || [];
   const used = new Set();
   const norm = (s) => normTitle(s);
@@ -1544,7 +1546,7 @@ function lotOptions(v) {
     if (i >= 0) used.add(i);
     opts.push({
       id: 'lot:' + p.id, type: 'official', name: p.name,
-      short: /^P\d/.test(p.label) ? p.label : `${p.gate} ${p.label}`,
+      short: /^P\d/.test(p.label) ? p.label : (p.gate && /문$/.test(p.gate) && p.gate.length <= 5 ? `${p.gate} ${p.label}` : p.label),
       fee: parkFee, freeMin: parkFree, cap: p.cap, inPark: true
     });
   });
@@ -1605,7 +1607,8 @@ function calcHTML(v) {
   const mv = mven(v);
   const cap = capText((mv.price || {}).sub || v.fee);
   const hoursLabel = state.calcHours < 1 ? '30분' : state.calcHours + '시간';
-  const freeNote = mine.free ? ` · 최초 ${mine.free}분 무료` : '';
+  const freeNote = (mine.free && mine.rule.freeDeduct) ? ` · 최초 ${mine.free}분 무료` : '';
+  const rawHasFree = mine.rule.raw.includes('최초 ' + mine.free + '분 무료');
   const weekendNote = mine.mult > 1 ? ' · 주말 1.5배 적용' : '';
 
   const flatRow = disc && disc.status === 'flat' ? `
@@ -1647,7 +1650,7 @@ function calcHTML(v) {
     <div class="calcResult">
       <div class="crK">${hoursLabel} 기준 · <b>${mine.short}</b> · ${lotType(mine)}${flat ? ` · ${flat.label} 정액` : ''}</div>
       <div class="crV">${fmtWon(myWon)}</div>
-      <div class="crS">${flat ? `정액 ${flat.hours}시간 ${fmtWon(mineFlat.base)}${mineFlat.extra ? ` + 초과 ${fmtWon(mineFlat.extra)}` : ''}` : mine.rule.raw.replace(/·/g, ' · ')}${flat ? '' : freeNote}${flat ? '' : weekendNote}${!flat && mine.rule.cap != null && mine.won >= mine.rule.cap ? ' · 1일 상한 적용' : ''}</div>
+      <div class="crS">${flat ? `정액 ${flat.hours}시간 ${fmtWon(mineFlat.base)}${mineFlat.extra ? ` + 초과 ${fmtWon(mineFlat.extra)}` : ''}` : mine.rule.raw.replace(/·/g, ' · ')}${flat || rawHasFree ? '' : freeNote}${flat ? '' : weekendNote}${!flat && mine.rule.cap != null && mine.won >= mine.rule.cap ? ' · 1일 상한 적용' : ''}</div>
       <div class="crS" style="opacity:.75">${mine.name}</div>
     </div>
     ${diff > 0 ? `<div class="saveRow"><b>${fmtWon(diff)} 차이</b><span>${best.name} 이용 시</span></div>`
