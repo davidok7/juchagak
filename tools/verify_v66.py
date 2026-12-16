@@ -24,7 +24,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(ROOT)), "downloads", "juchaga
 PORT = 8147
 UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/126.0 Mobile Safari/537.36")
-OLD = ["가기 " + "전에 " + "1분", "공연장 주차, " + "가기 " + "전에 " + "1분", "한 화면" + "에서, 만차면 우회 주차장까지 원탭"]
+OLD = ["가기 " + "전에 " + "1분", "공연" + "장 주차, " + "가기 " + "전에 " + "1분", "한 화면" + "에서, 만차면 우회 주차장까지 원탭"]
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
