@@ -8,6 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const VERSION = 'v6.4.4';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -41,6 +42,8 @@ const state = {
   my: null,
   aspect: null,
   mapFresh: true,
+  mapCardOpen: false,
+  mapTools: true,
   region: 'all',
   type: 'all',
   altTab: 'alts',
@@ -71,6 +74,78 @@ function contactBlock(cls) {
       <a class="bizMail" href="mailto:${BIZ_EMAIL}?subject=${subject}">${BIZ_EMAIL}</a>
       <button class="bizBtn" type="button" data-act="copyemail" aria-label="문의 이메일 주소 복사">주소 복사</button>
     </div>
+  </section>`;
+}
+
+/* ------------------------------------------------------- 즐겨찾기(★)
+   서버에 저장하지 않습니다. 이 기기의 localStorage 에만 남고,
+   브라우저 데이터를 지우면 함께 사라집니다. */
+const FAV_KEY = 'juchagak.favs.v1';
+function favList() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+    return (Array.isArray(raw) ? raw : []).filter((id) => VENUES.some((v) => v.id === id));
+  } catch (e) { return []; }
+}
+function isFav(id) { return favList().includes(id); }
+function toggleFav(id) {
+  const list = favList();
+  const i = list.indexOf(id);
+  if (i >= 0) list.splice(i, 1); else list.push(id);
+  try { localStorage.setItem(FAV_KEY, JSON.stringify(list)); } catch (e) { /* 저장소를 못 쓰면 이번 화면에서만 */ }
+  paintFav(id);
+  return list;
+}
+/* 별 아이콘만 다시 칠합니다 — 지도 배율·스크롤을 건드리지 않습니다 */
+function paintFav(id) {
+  const on = isFav(id);
+  $$('[data-act="fav"][data-id="' + id + '"]').forEach((b) => {
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', (on ? '즐겨찾기 해제 — ' : '즐겨찾기 추가 — ') + (b.dataset.name || '거점'));
+    const star = b.querySelector('b');
+    if (star) star.textContent = on ? '★' : '☆';
+    else if (!b.querySelector('svg')) b.textContent = on ? '★' : '☆';
+  });
+  if (!$('#drawer').hidden) renderDrawer();
+}
+function favStarBtn(id, cls, name) {
+  const on = isFav(id);
+  return `<button class="${cls}${on ? ' on' : ''}" type="button" data-act="fav" data-id="${id}"
+    data-name="${escH(name)}" aria-pressed="${on}" aria-label="${on ? '즐겨찾기 해제 — ' : '즐겨찾기 추가 — '}${escH(name)}">${on ? '★' : '☆'}</button>`;
+}
+
+/* ---------------------------------------------------- 약관·방침 (legal.js) */
+function openLegal(doc) {
+  const L = (window.LEGAL || {})[doc];
+  const title = doc === 'terms' ? '이용약관' : '개인정보처리방침';
+  if (!L) return;
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = `<div class="legal">${L}</div>
+    <p class="sheetFine">문의: <a class="legalLink" href="mailto:${BIZ_EMAIL}">${BIZ_EMAIL}</a> · <a class="legalLink" href="${doc}.html" target="_blank" rel="noopener">웹에서 크게 보기</a></p>
+    <p class="sheetFine">시행일 ${(window.LEGAL && window.LEGAL.updated) || '2026-12-17'}</p>`;
+  $('#sheetWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+  const body = $('#sheetBody');
+  if (body) body.scrollTop = 0;
+}
+
+/* --------------------------------------------- 제휴 · 프리미엄 사전신청 안내 */
+function mailtoFor(subject, body) {
+  return `mailto:${BIZ_EMAIL}?subject=${encodeURIComponent(subject)}${body ? '&body=' + encodeURIComponent(body) : ''}`;
+}
+function partnerBlock(cls) {
+  return `<section class="partner ${cls || ''}">
+    <div class="ptTop"><span class="ptTag">제휴</span><b>쿠폰 · 광고 입점 문의</b></div>
+    <p>공연장 주변 카페·식당·주차장을 주차각 이용객에게 노출하고 싶다면 메일 한 통이면 됩니다. 쿠폰·배너·제휴 할인 모두 상담합니다.</p>
+    <a class="ptMail" href="${mailtoFor('[주차각 제휴] 쿠폰·광고 입점 문의')}">${BIZ_EMAIL}</a>
+  </section>`;
+}
+function premiumBlock(cls) {
+  return `<section class="premium ${cls || ''}">
+    <div class="ptTop"><span class="ptTag beta">베타</span><b>공연 당일 빈자리·우회 알림</b></div>
+    <p>공연 2시간 전에 이 거점이 만차가 될지 미리 알려드리는 알림을 준비하고 있습니다. 지금은 <b>무료 사전신청</b>만 받습니다 — 결제 없음, 회원가입 없음.</p>
+    <a class="ptMail" href="${mailtoFor('[주차각] 프리미엄 베타 사전신청', '거점: ')}">사전신청 메일 보내기</a>
   </section>`;
 }
 
@@ -243,34 +318,34 @@ function computeVerdict(v, date) {
     : `최고 ${st.peak.pct}% (${pad(st.peak.h)}시) · 예상`;
 
   if (st.blocked) {
-    return { tone: 'blocked', word: '주차 불가', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`,
+    return { tone: 'blocked', word: '주차 불가', basis: 'now', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`,
       meta: '우회 주차장으로 안내할게요', arrive: null };
   }
   if (st.peakLevel.k === 4) {
     if (st.today && st.pct >= 90) {
-      return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요',
+      return { tone: 'bad', word: '만차', basis: 'now', line: '지금 만차예요 · 우회주차를 보세요',
         meta: `지금 ${st.pct}%${st.live ? ' 실시간' : ''}`, arrive: null };
     }
     const arrive = arriveFor(st.peak.h, 90);
     const past = st.today && arrive <= curMin;
-    return { tone: 'bad', word: '만차',
+    return { tone: 'bad', word: '만차', basis: 'peak',
       line: past ? `${pad(st.peak.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
       meta: metaNow, arrive };
   }
   if (st.peakLevel.k === 3) {
     const arrive = arriveFor(st.peak.h, 60);
     const past = st.today && arrive <= curMin;
-    return { tone: 'warn', word: '혼잡',
+    return { tone: 'warn', word: '혼잡', basis: 'peak',
       line: past ? '지금이 가장 붐벼요' : `${hhmm(arrive)}까지 도착하면 한산해요`,
       meta: metaNow, arrive };
   }
   if (st.peakLevel.k === 2) {
     const arrive = arriveFor(st.peak.h, 30);
-    return { tone: 'ok', word: '보통',
+    return { tone: 'ok', word: '보통', basis: 'peak',
       line: st.today ? `${pad(st.peak.h)}시 ${st.peak.pct}%까지 올라요` : `${pad(st.peak.h)}시에 가장 붐벼요`,
       meta: metaNow, arrive };
   }
-  return { tone: 'ok', word: '여유', line: st.today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
+  return { tone: 'ok', word: '여유', basis: 'peak', line: st.today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
     meta: metaNow, arrive: null };
 }
 
@@ -346,7 +421,7 @@ function breadHTML(v, date, big) {
     <div class="bc bFee"><span class="bk"><i class="n">①</i>금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
     <div class="bc bPath"><span class="bk"><i class="n">②</i>진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
     <div class="bc bSeat"><span class="bk"><i class="n">③</i>자리</span><b>${s.main}</b><i>${s.sub}</i></div>
-    <div class="bc bBusy"><span class="bk"><i class="n">④</i>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%</i></div>
+    <div class="bc bBusy"><span class="bk"><i class="n">④</i>혼잡도</span><b>${st.blocked ? '불가' : st.peakLevel.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%${st.live ? '' : ' (예측)'}</i></div>
   </div>`;
 }
 
@@ -405,12 +480,14 @@ const NAV_ICOS = {
 function navButtons(name, lat, lng, opts) {
   const o = opts || {};
   const u = navUrls(name, lat, lng);
+  /* 카카오내비·티맵·네이버지도는 앱 스킴이라 웹(PC·앱 없는 기기)에서 눌러도 아무 일이 없습니다.
+     웹에서는 카카오맵 길찾기 페이지로 열어 주고, 그 외 기기에서는 앱 스킴을 먼저 시도합니다. */
   return `<div class="nav3${o.mini ? ' mini' : ''}">
-    <a class="navBtn" href="${u.tmap}" aria-label="티맵으로 ${name} 길안내">
+    <a class="navBtn" href="${u.tmap}" aria-label="티맵으로 ${escH(name)} 길안내">
       <span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
-    <a class="navBtn" href="${u.naver}" aria-label="네이버지도로 ${name} 길안내">
+    <a class="navBtn" href="${u.naver}" aria-label="네이버지도로 ${escH(name)} 길안내">
       <span class="ico naver">${NAV_ICOS.naver}</span><span>네이버지도</span></a>
-    <a class="navBtn" href="${u.kakao}" aria-label="카카오내비로 ${name} 길안내">
+    <a class="navBtn" href="${u.kakao}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
       <span class="ico kakao">${NAV_ICOS.kakao}</span><span>카카오내비</span></a>
   </div>`;
 }
@@ -471,7 +548,11 @@ async function loadLive(isRetry = false) {
   state.hour = new Date().getHours();
   let weather = null, parking = null, mode = 'fail';
 
-  if (typeof window.initialData !== 'undefined' || location.protocol.startsWith('http')) {
+  /* 백엔드(api/live)는 정적 호스팅(GitHub Pages)에서는 애초에 없는 길이라 —
+     부르자마자 404가 콘솔에 찍히므로 github.io 에서는 건너뛰고 공개 API 직접 호출로 갑니다.
+     미니앱·로컬 서버 등 그 밖의 http 환경에서는 백엔드를 먼저 물어봅니다. */
+  const staticHost = /(^|\.)github\.io$/.test(location.hostname);
+  if (!staticHost && location.protocol.startsWith('http')) {
     try {
       const r = await fetch('api/live', { cache: 'no-store' });
       if (r.ok) {
@@ -635,6 +716,7 @@ function render(dir) {
   view.classList.toggle('noscroll', state.route === 'map');
   document.getElementById('app').classList.toggle('sub', state.depth > 0);
   document.getElementById('app').classList.toggle('mapfull', state.route === 'map');
+  document.getElementById('app').classList.toggle('mapmode', state.route === 'map');
   $('#backBtn').hidden = state.depth === 0;
   $('#menuBtn').hidden = state.depth > 0;
   const t = ROUTES[state.route].title;
@@ -741,6 +823,7 @@ function homeHTML(v) {
       <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
       <div class="shade"></div>
       <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
+      ${favStarBtn(v.id, 'heroFav', v.name)}
       <div class="heroTitle">
         <h1>${v.name}</h1>
         <p>${typeLabels(v)} · ${v.sub}</p>
@@ -750,7 +833,7 @@ function homeHTML(v) {
       <div class="verdict2">
         <div class="light" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
         <div class="vTxt">
-          <p class="vWord">${ver.word}</p>
+          <p class="vWord">${ver.word}<em class="vBasis">${ver.basis === 'now' ? '지금' : '도착 기준'}</em></p>
           <p class="vLine">${ver.line}</p>
           <p class="vMeta">${ver.meta}</p>
         </div>
@@ -801,6 +884,7 @@ function homeHTML(v) {
 
   <p class="footNote">금액·대수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
   <p class="footNote">지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL)</p>
+  ${premiumBlock('')}
   ${contactBlock('')}
   `;
 }
@@ -857,6 +941,7 @@ function venueHTML(v) {
     <img src="${assetOf(v.id).hero}" alt="${v.name} 사진" onerror="this.remove()" />
     <div class="shade"></div>
     <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
+    ${favStarBtn(v.id, 'heroFav', v.name)}
     <div class="heroTitle"><h1>${v.name}</h1><p>${typeLabels(v)} · ${v.sub}</p></div>
   </div>
 
@@ -864,7 +949,7 @@ function venueHTML(v) {
     <div class="verdict2">
       <div class="light" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
       <div class="vTxt">
-        <p class="vWord">${ver.word}</p>
+        <p class="vWord">${ver.word}<em class="vBasis">${ver.basis === 'now' ? '지금' : '도착 기준'}</em></p>
         <p class="vLine">${ver.line}</p>
         <p class="vMeta">${ver.meta}</p>
       </div>
@@ -892,9 +977,9 @@ function venueHTML(v) {
       ${st.live ? `<div class="seatBar"><i style="width:${Math.max(4, 100 - st.pct)}%;--c:${toneColor(s.tone)}"></i></div>` : ''}
     </div>
     <div class="b4" data-kind="busy">
-      <div class="b4h"><i class="n">④</i>혼잡도</div>
-      <div class="b4m">${st.blocked ? '주차 불가' : st.level.label}</div>
-      <p class="b4s">${st.blocked ? '행사일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}</p>
+      <div class="b4h"><i class="n">④</i>혼잡도<em class="b4basis">지금</em></div>
+      <div class="b4m" style="color:${st.blocked ? 'var(--ink2)' : toneColor(st.level.tone)}">${st.blocked ? '주차 불가' : st.level.label + ' ' + st.pct + '%'}</div>
+      <p class="b4s">${st.blocked ? '행사일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}${st.live ? '' : ' · 예측'}</p>
       <div class="light big" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
     </div>
   </section>
@@ -944,6 +1029,7 @@ function venueHTML(v) {
   </section>
 
   <p class="footNote">${v.capNote} · ${v.hours}</p>
+  ${partnerBlock('')}
   `;
 }
 
@@ -1015,41 +1101,88 @@ function routeBannerHTML(v) {
   const s3 = String((((mv.steps || [])[2]) || {}).s || '');
   const wm = s3.match(/도보\s*\d+\s*분/);
   const wTxt = wm ? wm[0].replace(/\s+/g, ' ') : '도보';
+  /* 배너는 한 줄에 3단계가 다 들어가야 해서 글자를 짧게 씁니다(도착지 이름은 상단 제목에 있음) */
   return `<div class="routeBar" id="routeBar" role="group" aria-label="추천 동선 3단계">
     <button class="rb" type="button" data-act="pin" data-pin="${g.id}" aria-label="1단계 ${escH(g.name)} 선택">
       <i class="rbN">1</i><b>${escH(g.label)}</b><em>진입</em>
     </button>
     <span class="rbAr" aria-hidden="true"></span>
     <button class="rb" type="button" data-act="pin" data-pin="${l.id}" aria-label="2단계 ${escH(l.name)} 선택">
-      <i class="rbN">2</i><b>${escH(l.label)}</b><em>추천주차</em>
+      <i class="rbN">2</i><b>${escH(l.label)}</b><em>추천</em>
     </button>
     <span class="rbAr" aria-hidden="true"></span>
     <button class="rb" type="button" data-act="pin" data-pin="" aria-label="3단계 ${escH(mv.core.label)} ${escH(wTxt)}">
-      <i class="rbN">3</i><b>${escH(wTxt)}</b><em>${escH(mv.core.label)}</em>
+      <i class="rbN">3</i><b>${escH(wTxt)}</b>
     </button>
   </div>`;
 }
 
+/* 하단 카드: 접힌 한 줄(요약) + 펼친 상세. 지도는 그대로 화면을 다 쓰고 카드만 겹쳐 뜨는 구조입니다. */
+function cardSlimHTML(v, pin) {
+  const mv = mven(v);
+  const rec = (mv.route || {}).to;
+  const st = statusNow(v, state.date);
+  const price = (mv.price || {}).main || v.fee;
+  let tag = '', name = '', meta = '';
+  if (pin && pin.kind === 'alt') {
+    const a = pin.data;
+    const w = walkMin(v, a);
+    const seat = altSeatHTML(a);
+    tag = '<span class="pcTag alt">우회</span>';
+    name = a.name;
+    meta = `${a.fee.split('·')[0].trim()} · ${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'} · ${seat.text}`;
+  } else if (pin && pin.kind === 'pin' && pin.data.kind === 'gate') {
+    tag = '<span class="pcTag gate">입구</span>';
+    name = pin.data.name;
+    meta = pin.data.note;
+  } else {
+    const p = (pin && pin.data && pin.data.kind === 'lot') ? pin.data
+      : ((mv.pins || []).find((x) => x.id === rec) || (mv.pins || [])[0]);
+    if (!p) return '';
+    tag = p.id === rec ? '<span class="pcTag rec">추천</span>' : '<span class="pcTag lot">주차장</span>';
+    name = p.name;
+    meta = `${price} · ${st.blocked ? '주차 불가' : st.level.label + ' ' + st.pct + '%' + (st.live ? '' : ' (예측)')}${p.cap ? ' · 총 ' + p.cap.toLocaleString() + '대' : ''}`;
+  }
+  return `<button class="pcSlim" type="button" data-act="cardtoggle" aria-expanded="${state.mapCardOpen ? 'true' : 'false'}" aria-label="${escH(name)} 상세 ${state.mapCardOpen ? '접기' : '펼치기'}">
+    <span class="sTop">${tag}<b>${escH(name)}</b></span>
+    <span class="sMeta">${escH(meta)}</span>
+    <i class="sChev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+  </button>`;
+}
+function cardHTML(v) {
+  const pin = currentPin(v);
+  return `${cardSlimHTML(v, pin)}<div class="pcBody">${pinCardHTML(v, pin)}</div>`;
+}
+
 function mapPageHTML(v) {
   const mv = mven(v);
-  const pin = currentPin(v);
-  const list = filteredVenues();
   return `
   <div class="mapPage">
-    <div class="mapTop">
-      <div class="rail mini" role="group" aria-label="거점 선택">
-        ${filteredVenues().map((x) => {
-          const on = x.id === v.id;
-          return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
-            <span class="mth"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
-        }).join('')}
+    <div class="mapTop mapFloat${state.mapTools ? '' : ' toolsOff'}">
+      <div class="mfBar">
+        <button class="mfBtn mfClose" type="button" data-act="mapclose" aria-label="지도 닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="mfTitle" type="button" data-act="drawer" aria-label="거점 바꾸기 — 지역·종류 메뉴 열기">
+          <b>${escH(v.name)}</b><span>주차장 지도</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        ${favStarBtn(v.id, 'mfBtn mfStar', v.name)}
+        <button class="mfBtn" type="button" data-act="infosheet" aria-label="주차각 정보와 데이터 출처">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="8" r="1.2" fill="currentColor"/><path d="M12 11.2v5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </button>
       </div>
-      <div class="filters">
-        <button class="filter" type="button" data-act="drawer" aria-label="지역·종류 메뉴">☰ 섹터</button>
-        ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
-          `<button class="filter ${state.mapFilter === k ? 'on' : ''}" type="button" data-act="filter" data-f="${k}" aria-pressed="${state.mapFilter === k}">${t}</button>`).join('')}
+      <div class="mfTools">
+        <div class="filters">
+          ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
+            `<button class="filter ${state.mapFilter === k ? 'on' : ''}" type="button" data-act="filter" data-f="${k}" aria-pressed="${state.mapFilter === k}">${t}</button>`).join('')}
+          <button class="filter mfFold" type="button" data-act="mapfold" aria-label="상단 메뉴를 접고 지도만 크게 보기">지도만</button>
+        </div>
+        ${routeBannerHTML(v)}
       </div>
-      ${routeBannerHTML(v)}
+      <button class="mfReopen" type="button" data-act="mapfold" aria-label="상단 메뉴 펼치기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>메뉴
+      </button>
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
@@ -1072,7 +1205,7 @@ function mapPageHTML(v) {
       <div class="mapAttr"></div>
     </div>
 
-    <div class="pinCard" id="pinCard">${pinCardHTML(v, pin)}</div>
+    <div class="pinCard${state.mapCardOpen ? ' open' : ''}" id="pinCard">${cardHTML(v)}</div>
   </div>`;
 }
 
@@ -1146,7 +1279,7 @@ function pinBodyHTML(v, p, isDefault) {
       <div><span>금액</span><b>${(mv.price || {}).main || v.fee}</b></div>
       <div><span>진입</span><b>${p.gate === p.label ? p.label + ' 진입' : p.gate + ' → ' + p.label}</b></div>
       <div><span>자리</span><b style="${st.live && isRec ? '' : 'font-size:11px;color:var(--ink3)'}">${seatCell}</b></div>
-      <div><span>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
+      <div><span>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%' + (st.live && isRec ? '' : ' (예측)')}</b></div>
     </div>
     ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
     <p class="pcNote">${p.note}${st.live ? '' : ' · 빈자리는 실시간 미제공이라 혼잡도 예측으로만 보여드립니다.'}</p>
@@ -1558,6 +1691,8 @@ function altsHTML(v) {
     </article>`;
   }).join('') : '<div class="emptyBox">이 거점 주변 카페는 아직 확인하지 못했습니다.</div>')}
 
+  ${!isAlt ? partnerBlock('') : ''}
+
   <p class="footNote">서울 열린데이터광장 실시간 대수가 연결된 곳은 <b>빈자리 대수</b>로, 그 외는 <b>실시간 미제공 · 평시 추정</b>으로만 표기합니다(퍼센트 추정치를 띄우지 않습니다).</p>
   <p class="footNote">공영주차장 목록: 공공데이터포털 전국주차장정보 표준데이터(2026-12 조회) · 실시간 대수: 서울 열린데이터광장</p>
   <p class="footNote">출처: ${v.sources}</p>
@@ -1734,15 +1869,25 @@ function calcHTML(v) {
       won = flatInfo.won; isFlat = true;
     }
     return { ...r, won, rule, free, mult: f.mult, isFlat, flatInfo };
-  }).sort((a, b) => a.won - b.won);
+  });
 
+  const byPrice = rows.slice().sort((a, b) => a.won - b.won);
   const mainRow = rows.find((r) => r.kind === 'main') || rows[0];
-  const best = rows[0];
+  const best = byPrice[0];
   const mainWon = mainRow ? mainRow.won : 0;
   const save = Math.max(0, mainWon - best.won);
   const hoursLabel = minutes < 60 ? minutes + '분' : (minutes % 60 === 0 ? (minutes / 60) + '시간' : Math.floor(minutes / 60) + '시간 ' + (minutes % 60) + '분');
   const quick = [1, 2, 3, 5];
   const wm = (r) => (r.kind === 'alt' && r.data ? walkMin(v, r.data) : null);
+  /* 1행은 항상 본 주차장, 그 뒤는 '가까운 순 → 싼 순'.
+     도보 15분짜리 우회가 최저가 1등으로 올라와 본 주차장을 밀어내지 않게 합니다. */
+  const walkOf = (r) => { const w = wm(r); return w && w.min != null ? w.min : 999; };
+  const others = rows.filter((r) => r !== mainRow).sort((a, b) => {
+    const ma = walkOf(a), mb = walkOf(b);
+    if (ma !== mb) return ma - mb;
+    return a.won - b.won;
+  });
+  const view = mainRow ? [mainRow, ...others] : others;
 
   const conditionsOf = (r) => {
     const bits = [];
@@ -1792,27 +1937,31 @@ function calcHTML(v) {
   <div class="calcCard cmpCard">
     <div class="cardTop" style="margin-bottom:6px"><b>주차장별 요금 비교</b><span>${minutes < 60 ? minutes + '분' : hoursLabel} 기준 · ${rows.length}곳</span></div>
     <p class="cmpLead">${best ? (save > 0
-      ? `가장 싼 곳은 <b>${escH(best.short)}</b> ${fmtWon(best.won)} · 본 주차장보다 <b>${fmtWon(save)}</b> 절약`
-      : `지금은 <b>본 주차장</b>이 가장 쌉니다 (${fmtWon(best.won)})`) : '비교할 주차장이 없습니다.'}</p>
+      ? `본 주차장 <b>${fmtWon(mainWon)}</b> · 우회 최저 <b>${escH(best.short)}</b> ${fmtWon(best.won)}${walkOf(best) < 900 ? ` (도보 ${walkOf(best)}분)` : ''} → <b>${fmtWon(save)}</b> 절약`
+      : `지금은 <b>본 주차장</b>이 가장 쌉니다 (${fmtWon(mainWon)})`) : '비교할 주차장이 없습니다.'}</p>
     <div class="cmpList">
-      ${rows.map((r, i) => {
+      ${view.map((r, i) => {
         const walk = wm(r);
-        const isBest = r === best;
-        const diff = r.won - best.won;
+        const isMain = r.kind === 'main';
+        const isBest = r === best && !isMain;
+        const far = walkOf(r) >= 12;
+        const diff = r.won - mainWon;
         const act = r.kind === 'alt' ? `data-act="alt" data-i="${r.altIdx}"` : `data-act="calcpin" data-pin="${r.pin || ''}"`;
-        return `<button class="cmpRow${isBest ? ' best' : ''}${r.kind === 'main' ? ' main' : ''}" type="button" ${act}
-          aria-label="${escH(r.name)} ${hoursLabel} ${fmtWon(r.won)}${isBest ? ' 최저가' : ''}">
-          <span class="cmRank">${i + 1}</span>
+        return `<button class="cmpRow${isBest && !far ? ' best' : ''}${isMain ? ' main' : ''}" type="button" ${act}
+          aria-label="${escH(r.name)} ${hoursLabel} ${fmtWon(r.won)}${isMain ? ' 본 주차장 기준' : ''}">
+          <span class="cmRank${isMain ? ' main' : ''}">${isMain ? '기준' : i}</span>
           <span class="cmBody">
-            <span class="cmTop"><b>${escH(r.short)}</b><i class="cmTag ${r.kind === 'main' ? 'main' : ''}">${r.kind === 'main' ? '본 주차장' : lotType(r)}</i></span>
+            <span class="cmTop"><b>${escH(r.short)}</b><i class="cmTag ${isMain ? 'main' : ''}">${isMain ? '본 주차장' : lotType(r)}</i></span>
             <span class="cmSub">${escH(conditionsOf(r))}</span>
-            <span class="cmNote">${walk && walk.min != null ? '도보 ' + walk.min + '분 · ' : ''}${r.cap ? '총 ' + r.cap.toLocaleString() + '대' : '규모 미공개'}${r.kind === 'alt' ? ' · ' + escH(r.type === 'samepark' ? '같은 공원' : '주변 우회') : ''}</span>
+            <span class="cmNote">${walk && walk.min != null ? '도보 ' + walk.min + '분 · ' : ''}${r.cap ? '총 ' + r.cap.toLocaleString() + '대' : '규모 미공개'}${!isMain ? ' · ' + escH(r.type === 'samepark' ? '같은 공원' : '주변 우회') : ''}</span>
           </span>
           <span class="cmRight">
             <b>${fmtWon(r.won)}</b>
-            ${isBest ? `<em class="cmBadge">최저가</em>` : ''}
-            ${isBest && save > 0 ? `<em class="cmSave">${fmtWon(save)} 절약</em>` : ''}
-            ${!isBest ? `<em class="cmDiff">+${fmtWon(diff)}</em>` : ''}
+            ${isMain ? '<em class="cmBase">기준</em>' : ''}
+            ${isBest && !far ? '<em class="cmBadge">최저가</em>' : ''}
+            ${isBest && far && save > 0 ? `<em class="cmSave">${fmtWon(save)} 절약</em>` : ''}
+            ${!isMain && !isBest && diff < 0 ? `<em class="cmSave">${fmtWon(-diff)} 절약</em>` : ''}
+            ${!isMain && diff > 0 ? `<em class="cmDiff">+${fmtWon(diff)}</em>` : ''}
           </span>
         </button>`;
       }).join('')}
@@ -1838,7 +1987,17 @@ function renderDrawer() {
   const cntR = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => regionsOf(v).includes(id)).length);
   const cntT = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => typesOf(v).includes(id)).length);
   const list = filteredVenues();
+  const favs = favList().map((id) => VENUES.find((x) => x.id === id)).filter(Boolean);
+  const row = (x) => `<div class="drV${x.id === state.venId ? ' on' : ''}">
+      <button class="drVmain" type="button" data-act="pickvenue" data-id="${x.id}" aria-label="${escH(x.name)} 열기">
+        <span class="th"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>
+        <span class="vm"><b>${escH(x.name)}</b><span>${regionName(regionsOf(x)[0])} · ${typeLabels(x)}</span></span>
+      </button>
+      ${favStarBtn(x.id, 'drFav', x.name)}
+    </div>`;
   body.innerHTML = `
+    ${favs.length ? `<h3>★ 자주 가는 거점</h3>
+    <div class="drVenues">${favs.map(row).join('')}</div>` : ''}
     <h3>지역</h3>
     ${regs.map((r) => `<button class="drItem ${state.region === r.id ? 'on' : ''}" type="button" data-act="region" data-r="${r.id}">
       <span class="di">${r.id === 'all' ? '◎' : '⌖'}</span>
@@ -1849,13 +2008,14 @@ function renderDrawer() {
       <span class="dt">${t.name}</span><span class="dc">${cntT(t.id)}곳</span></button>`).join('')}
     <h3>${regionName(state.region)} · ${typeName(state.type)} (${list.length})</h3>
     <div class="drVenues">
-      ${list.map((x) => `<button class="drV" type="button" data-act="pickvenue" data-id="${x.id}">
-        <span class="th"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>
-        <span class="vm"><b>${x.name}</b><span>${regionName(regionsOf(x)[0])} · ${typeLabels(x)}</span></span>
-        <span class="dc">›</span>
-      </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
+      ${list.map(row).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
     </div>
     <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. KOPIS 공연목록·전국 공영주차장(표준데이터)·기상청 단기예보·관광공사 축제·서울 실시간 주차대수가 연동되어 있습니다. 서울 실시간은 연결된 주차장만 빈자리 대수로 보여 주고, 미연결은 '실시간 미제공'으로 표시합니다.</p>
+    <div class="drLegal">
+      <button type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
+      <span>·</span>
+      <button type="button" data-act="legal" data-doc="terms">이용약관</button>
+    </div>
     ${contactBlock('in-dr')}
   `;
 }
@@ -1943,14 +2103,19 @@ function openSheet() {
     <p>${v.sources}</p>
     <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
     <p>지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
-    <p>거점 사진: 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0) — Wikimedia Commons · 나머지 거점은 Google Maps 장소 사진.</p>
+    <p>거점 사진(모두 Wikimedia Commons, 재사용 허용 라이선스): 올림픽공원 © Silas Low (CC BY-SA 4.0) · 잠실종합운동장 © Seoul Institute (CC BY 4.0) · 고척스카이돔 © redlegsfan21 (CC BY-SA 2.0) · 코엑스 퍼블릭 도메인 · 더현대 서울 © kallerna (CC BY-SA 4.0) · 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0).</p>
 
     <h3>알려진 제한</h3>
     <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 
-    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v6.2 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+    <h3>약관 · 정책</h3>
+    <p><button class="legalBtn" type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
+       <button class="legalBtn" type="button" data-act="legal" data-doc="terms">이용약관</button></p>
+    <p>주차각은 회원가입이 없고, 위치는 브라우저에서만 쓰며 서버에 저장하지 않습니다. 즐겨찾기는 이 기기의 저장소(localStorage)에만 남습니다. 주차 요금·혼잡도는 <b>참고용</b>이며 현장 안내가 우선합니다.</p>
+
+    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 ${VERSION} · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
   $('#sheetWrap').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -2005,6 +2170,31 @@ function runAction(act, el) {
   if (act === 'filter') {
     state.mapFilter = el.dataset.f; state.mapPin = null; state.mapFresh = true;
     render(null); return;
+  }
+  if (act === 'infosheet') { openSheet(); return; }
+  if (act === 'legal') { openLegal(el.dataset.doc === 'terms' ? 'terms' : 'privacy'); return; }
+  if (act === 'fav') { toggleFav(el.dataset.id); return; }
+  if (act === 'mapclose') {
+    if (navStack.length) go(navStack.pop()); else go('home');
+    return;
+  }
+  if (act === 'mapfold') {
+    state.mapTools = !state.mapTools;
+    const t = $('.mapTop');
+    if (t) t.classList.toggle('toolsOff', !state.mapTools);
+    syncMapInsets();
+    return;
+  }
+  if (act === 'cardtoggle') {
+    state.mapCardOpen = !state.mapCardOpen;
+    const c = $('#pinCard');
+    if (c) {
+      c.classList.toggle('open', state.mapCardOpen);
+      const b = $('.pcSlim', c);
+      if (b) b.setAttribute('aria-expanded', String(state.mapCardOpen));
+    }
+    syncMapInsets();
+    return;
   }
   if (act === 'drawer') { openDrawer(); return; }
   if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
@@ -2062,9 +2252,12 @@ function renderKeepScroll() {
 /* 지도 핀 선택 — 지도와 아래 카드만 다시 그립니다 */
 function selectPin(pin) {
   state.mapPin = pin || null;
-  const v = mven(venue());
+  state.mapCardOpen = !!pin;          /* 핀을 고르면 그 주차장 상세를 펼칩니다 */
   const card = $('#pinCard');
-  if (card) card.innerHTML = pinCardHTML(venue(), currentPin(venue()));
+  if (card) {
+    card.innerHTML = cardHTML(venue());
+    card.classList.toggle('open', state.mapCardOpen);
+  }
   syncMapInsets();
   renderMapOnly();
   KM.focusPin($('#mapStage'), pin || null);
@@ -2082,7 +2275,11 @@ function boot() {
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
   $('#liveChip').addEventListener('click', () => loadLive());
   $('#infoBtn').addEventListener('click', openSheet);
-  $('#sheetWrap').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  $('#sheetWrap').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { closeSheet(); return; }
+    const act = e.target.closest('[data-act]');
+    if (act) { runAction(act.dataset.act, act); return; }
+  });
   $('#drawer').addEventListener('click', (e) => {
     if (e.target.closest('[data-dclose]')) { closeDrawer(); return; }
     const el = e.target.closest('[data-act]');
@@ -2093,7 +2290,25 @@ function boot() {
     if (e.key === 'Escape') {
       if (!$('#sheetWrap').hidden) closeSheet();
       if (!$('#drawer').hidden) closeDrawer();
+      if (state.route === 'map' && $('#sheetWrap').hidden && $('#drawer').hidden) {
+        if (navStack.length) go(navStack.pop()); else go('home');
+      }
     }
+  });
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.navBtn');
+    if (!a) return;
+    /* 앱 스킴이 실패한 브라우저(웹·앱 없는 기기)에서는 카카오맵 길찾기 웹으로 안전하게 넘깁니다.
+       visibilitychange 로 확인하지 않고, 잠깐 떠났다 돌아오면(스킴 성공) 취소하는 방식입니다. */
+    if (!a.dataset.fallback) return;
+    const url = a.dataset.fallback;
+    const timer = setTimeout(() => { window.location.href = url; }, 450);
+    const cancel = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
+    const onVis = () => { if (document.visibilityState === 'hidden' || document.visibilityState === 'visible') cancel(); };
+    document.addEventListener('visibilitychange', onVis, { once: true });
+    window.addEventListener('pagehide', cancel, { once: true });
+    window.addEventListener('blur', cancel, { once: true });
   });
 
   /* 문의 이메일 복사 — 미니앱·https 어디서나 동작하도록 대체 경로 포함 */

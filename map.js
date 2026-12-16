@@ -124,6 +124,11 @@ function baseLayers(v, H) {
   const pr = projection(v, H);
   const geo = (typeof GEO !== 'undefined' && GEO.venues[v.id]) ? GEO.venues[v.id] : null;
   const names = (typeof GEO !== 'undefined' && GEO.names) || [];
+  /* core 를 실제 건물 위치로 보정한 거점은 OSM 밑그림도 같은 미터만큼 같이 옮깁니다.
+     (GEO 는 예전 core 기준으로 투영된 값이라 그대로 두면 도로·공원이 핀과 어긋납니다) */
+  const gs = v.geoShift || { dx: 0, dy: 0 };
+  const gx = (x) => x - gs.dx;
+  const gy = (y) => y - gs.dy;
   const cx = MAPW / 2, cy = H / 2;
   const out = [];
   const labels = [];
@@ -135,7 +140,7 @@ function baseLayers(v, H) {
     const px = (arr) => {
       let s = '';
       for (let i = 0; i < arr.length; i += 2) {
-        const q = pr.xyM({ x: arr[i], y: arr[i + 1] });
+        const q = pr.xyM({ x: gx(arr[i]), y: gy(arr[i + 1]) });
         s += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
       }
       return s + 'Z';
@@ -149,7 +154,7 @@ function baseLayers(v, H) {
       const nm = names[g[1]];
       if (nm && nm.length >= 3 && g[2] > 24000) {
         const c = centroid(g[3]);
-        areaLabels.push({ t: nm, ...pr.xyM(c), s: 'park', a: g[2] });
+        areaLabels.push({ t: nm, ...pr.xyM({ x: gx(c.x), y: gy(c.y) }), s: 'park', a: g[2] });
       }
     });
 
@@ -159,7 +164,7 @@ function baseLayers(v, H) {
       const nm = names[w[0]];
       if (nm && w[1] > 3000) {
         const c = centroid(w[2]);
-        areaLabels.push({ t: nm, ...pr.xyM(c), s: 'water', a: w[1] });
+        areaLabels.push({ t: nm, ...pr.xyM({ x: gx(c.x), y: gy(c.y) }), s: 'water', a: w[1] });
       }
     });
 
@@ -168,13 +173,13 @@ function baseLayers(v, H) {
       const p = s[1];
       let d = '';
       for (let i = 0; i < p.length; i += 2) {
-        const q = pr.xyM({ x: p[i], y: p[i + 1] });
+        const q = pr.xyM({ x: gx(p[i]), y: gy(p[i + 1]) });
         d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
       }
       out.push(`<path d="${d}" fill="none" stroke="#AFD2EA" stroke-width="3.2" stroke-linecap="round" opacity=".85"/>`);
       const nm = names[s[0]];
       if (nm && p.length > 12) {
-        const mid = pr.xyM({ x: p[Math.floor(p.length / 4) * 2], y: p[Math.floor(p.length / 4) * 2 + 1] });
+        const mid = pr.xyM({ x: gx(p[Math.floor(p.length / 4) * 2]), y: gy(p[Math.floor(p.length / 4) * 2 + 1]) });
         areaLabels.push({ t: nm, x: mid.x, y: mid.y, s: 'stream', a: 0 });
       }
     });
@@ -184,7 +189,7 @@ function baseLayers(v, H) {
       const p = r[0];
       let d = '';
       for (let i = 0; i < p.length; i += 2) {
-        const q = pr.xyM({ x: p[i], y: p[i + 1] });
+        const q = pr.xyM({ x: gx(p[i]), y: gy(p[i + 1]) });
         d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
       }
       out.push(`<path d="${d}" fill="none" stroke="#B9C2CC" stroke-width="1.6" stroke-dasharray="7 4" opacity=".8"/>`);
@@ -205,7 +210,7 @@ function baseLayers(v, H) {
         const pp = [];
         let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
         for (let i = 0; i < p.length; i += 2) {
-          const q = pr.xyM({ x: p[i], y: p[i + 1] });
+          const q = pr.xyM({ x: gx(p[i]), y: gy(p[i + 1]) });
           d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
           pp.push(q.x, q.y);
           minx = Math.min(minx, q.x); maxx = Math.max(maxx, q.x);

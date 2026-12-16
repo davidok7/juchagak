@@ -160,13 +160,14 @@ var KM = (function () {
 
     var inst = {
       el: el, map: map, v: v, o: o, stage: !!o.safeTop || !!o.safeBottom,
-      overlays: [], shapes: [], level0: map.getLevel(), sig: sigOf(v, o),
+      overlays: [], shapes: [], pills: [], level0: map.getLevel(), sig: sigOf(v, o),
       w0: el.clientWidth, h0: el.clientHeight, tiles: false
     };
     lives.set(el, inst);
 
     draw(inst);
     fit(inst);
+    layout(inst);
 
     /* 타일이 실제로 그려졌는지 확인 — 폴백 SVG를 언제 걷을지 결정합니다 */
     function live() {
@@ -190,11 +191,13 @@ var KM = (function () {
       if (!el.isConnected) return;
       collapse(inst);
       syncPct(inst);
+      layout(inst);
     }, 1200);
     try {
       kakao.maps.event.addListener(map, 'idle', function () {
         collapse(inst);
         syncPct(inst);
+        layout(inst);
       });
     } catch (e) { /* noop */ }
   }
@@ -208,7 +211,7 @@ var KM = (function () {
   function clear(inst) {
     inst.overlays.forEach(function (c) { try { c.setMap(null); } catch (e) { /* noop */ } });
     inst.shapes.forEach(function (s) { try { s.setMap(null); } catch (e) { /* noop */ } });
-    inst.overlays = []; inst.shapes = [];
+    inst.overlays = []; inst.shapes = []; inst.pills = [];
   }
 
   function addOverlay(inst, lat, lng, contentEl, opt) {
@@ -304,6 +307,7 @@ var KM = (function () {
         + '<i class="n">3</i><b>' + esc(walkTxt) + '</b><em>' + esc(core.label) + '</em></span>'
         + '<i class="tip"></i></div>');
       addOverlay(inst, core.lat + dLat * 0.5, core.lng, p3, { xAnchor: 0, yAnchor: 0, zIndex: 4 });
+      inst.pills.push({ node: p3, latlng: new kakao.maps.LatLng(core.lat + dLat * 0.5, core.lng), kind: 'dest' });
     }
 
     /* 5. 보조 핀 — 주차장(여유 초록·혼잡 노랑·만차 빨강) · 입구(회색) · 우회(파랑) */
@@ -370,7 +374,54 @@ var KM = (function () {
       + '<span class="pill"><i class="n">' + n + '</i><b>' + esc(pin.label) + '</b><em>' + esc(sub) + '</em></span>'
       + '<i class="tip"></i></div>');
     node.style.setProperty('--c', color);
-    addOverlay(inst, pin.lat, pin.lng, node, { yAnchor: 1, zIndex: 5 });
+    addOverlay(inst, pin.lat, pin.lng, node, { xAnchor: 0, yAnchor: 0, zIndex: 5 });
+    inst.pills.push({ node: node, latlng: new kakao.maps.LatLng(pin.lat, pin.lng), kind: 'pin' });
+  }
+
+  /* ------------------------------------- 추천 배지(①②③) 겹침 정리
+     배지는 핀 위에 고정 폭으로 떠 있어서, 핀이 가까운 거점(잠실·고척·여의도 등)에서는
+     화면에서 서로 겹칩니다. 그래서 지도 좌표를 화면 픽셀로 바꿔 놓고,
+     겹치지 않는 자리(위→옆→아래)를 골라 translate 로 밀어냅니다. */
+  function layout(inst) {
+    if (!inst || !inst.pills || !inst.pills.length || inst.o.mini) return;
+    var proj;
+    try { proj = inst.map.getProjection(); } catch (e) { return; }
+    if (!proj || !proj.containerPointFromCoords) return;
+    var W = inst.el.clientWidth || 360, H = inst.el.clientHeight || 600;
+    var topSafe = num(inst.o.safeTop, 0) + 4;
+    var placed = [];
+    inst.pills.forEach(function (it) {
+      var node = it.node;
+      if (!node || !node.isConnected) return;
+      var w = node.offsetWidth || 110, h = node.offsetHeight || 34;
+      var p = proj.containerPointFromCoords(it.latlng);
+      var cands = it.kind === 'dest'
+        ? [[0, 0], [10, -h / 2], [-w - 10, -h / 2], [0, 10], [-w, 10], [10, 12], [0, -h - 8], [10, -h - 8]]
+        : [[-w / 2, -h - 12], [10, -h / 2], [-w - 10, -h / 2], [-w / 2, 14],
+           [-w / 2, -h - 34], [12, -h - 26], [-w - 12, -h - 26], [-w / 2, 34]];
+      var best = cands[0], bestScore = Infinity;
+      for (var i = 0; i < cands.length; i++) {
+        var dx = cands[i][0], dy = cands[i][1];
+        var r = { l: p.x + dx, t: p.y + dy, r: p.x + dx + w, b: p.y + dy + h };
+        var over = 0, out = 0;
+        for (var j = 0; j < placed.length; j++) {
+          var q = placed[j];
+          var ix = Math.min(r.r, q.r) - Math.max(r.l, q.l) + 4;
+          var iy = Math.min(r.b, q.b) - Math.max(r.t, q.t) + 4;
+          if (ix > 0 && iy > 0) over += ix * iy;
+        }
+        if (r.l < 6) out += (6 - r.l);
+        if (r.r > W - 6) out += (r.r - W + 6);
+        if (r.t < topSafe) out += (topSafe - r.t) * 3;
+        if (r.b > H - 8) out += (r.b - H + 8) * 3;
+        var score = over * 4 + out;
+        if (score < bestScore) { bestScore = score; best = cands[i]; }
+        if (score === 0) break;
+      }
+      node.style.transform = 'translate(' + Math.round(best[0]) + 'px,' + Math.round(best[1]) + 'px)';
+      node.classList.toggle('side', best[1] !== -h - 12 && it.kind !== 'dest');
+      placed.push({ l: p.x + best[0], t: p.y + best[1], r: p.x + best[0] + w, b: p.y + best[1] + h });
+    });
   }
 
   /* ------------------------------------------------ 화면 맞춤(핏)·줌 */
@@ -573,10 +624,12 @@ var KM = (function () {
       clear(inst);
       draw(inst);
       fit(inst);
+      layout(inst);
     } else if (inst.el.clientWidth !== inst.w0 || inst.el.clientHeight !== inst.h0) {
       inst.w0 = inst.el.clientWidth; inst.h0 = inst.el.clientHeight;
       try { inst.map.relayout(); } catch (e) { /* noop */ }
       fit(inst);
+      layout(inst);
     } else {
       /* 선택 핀만 바뀐 경우 — 클래스만 갈아 끼웁니다 */
       var act = o.active || null;
@@ -585,6 +638,7 @@ var KM = (function () {
       });
     }
     collapse(inst);
+    layout(inst);
     return true;
   }
 

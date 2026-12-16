@@ -1163,3 +1163,186 @@ a.cta.ghost{border:1px solid #E9EFF4}
 /* 추천 배지가 오른쪽 확대 버튼에 걸리면 핀 왼쪽으로 뒤집기 */
 .kb.flip{transform:translateX(-100%)}
 .kb.flip .tip{align-self:flex-end; margin-right:10px}
+
+/* =========================================================================
+   v6.4.4 — 풀스크린 지도 · 즐겨찾기(★) · 약관·방침 링크 · 제휴/프리미엄
+   ========================================================================= */
+
+/* [hidden] 이 display 규칙(.iconbtn{display:grid} 등)에 덮이지 않게 —
+   상세 화면에서 ☰ 와 ← 가 동시에 보이던 원인을 여기서 끊습니다. */
+[hidden]{display:none !important}
+
+/* ------------------------------------------------ 혼잡도 기준 표기 · 색 연동 */
+.vBasis{
+  display:inline-flex; align-items:center; height:18px; margin-left:7px; padding:0 7px;
+  border-radius:6px; background:var(--soft); color:var(--ink3);
+  font-style:normal; font-size:9.5px; font-weight:800; letter-spacing:-.01em; vertical-align:3px;
+}
+.b4h .b4basis{
+  margin-left:auto; font-style:normal; font-size:9.5px; font-weight:700; color:var(--ink3);
+  background:var(--soft); border-radius:5px; padding:1px 5px;
+}
+.b4[data-kind="busy"] .b4m{color:var(--busy,#C4453F)}
+
+/* --------------------------------------------------- 풀스크린 지도 모드 */
+.app.mapmode{background:#E7EDF1}
+.app.mapmode .bar,.app.mapmode .tabbar{display:none}
+.app.mapmode .scroll{padding:0}
+.mapPage .mapTop.mapFloat{
+  position:absolute; left:0; right:0; top:0; z-index:8;
+  display:flex; flex-direction:column; gap:6px;
+  padding:calc(8px + env(safe-area-inset-top)) 10px 10px;
+  background:none; pointer-events:none;
+}
+.mapTop.mapFloat > *{pointer-events:auto}
+.mfBar{display:flex; align-items:center; gap:6px}
+.mfBtn{
+  flex:0 0 auto; width:38px; height:38px; padding:0; border-radius:50%;
+  border:1px solid rgba(13,27,42,.07); background:rgba(255,255,255,.97); color:var(--ink);
+  box-shadow:0 2px 10px rgba(13,27,42,.15); display:grid; place-items:center; cursor:pointer;
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+}
+.mfBtn svg{width:18px; height:18px}
+.mfBtn:active{transform:scale(.95)}
+.mfBtn.mfStar{font-size:18px; line-height:1; color:#B9C5CF}
+.mfBtn.mfStar.on{color:#FFB020}
+.mfTitle{
+  flex:1 1 auto; min-width:0; height:38px; display:flex; align-items:center; gap:7px;
+  padding:0 12px; border-radius:19px; cursor:pointer;
+  border:1px solid rgba(13,27,42,.07); background:rgba(255,255,255,.97);
+  box-shadow:0 2px 10px rgba(13,27,42,.15);
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+}
+.mfTitle b{font-size:14px; font-weight:800; letter-spacing:-.04em; color:var(--ink); white-space:nowrap}
+.mfTitle span{font-size:10.5px; font-weight:600; color:var(--ink3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.mfTitle svg{width:14px; height:14px; margin-left:auto; color:var(--ink3); flex:0 0 auto}
+.mfTools{display:flex; flex-direction:column; gap:6px}
+.mapPage .mapTop .filters{
+  padding:0; gap:5px; overflow-x:auto; scrollbar-width:none; flex-wrap:nowrap;
+}
+.mapPage .mapTop .filters::-webkit-scrollbar{display:none}
+.mapPage .mapTop .filter{
+  flex:0 0 auto; height:30px; padding:0 12px; border-radius:999px;
+  border:1px solid rgba(13,27,42,.08); background:rgba(255,255,255,.97);
+  box-shadow:0 1px 7px rgba(13,27,42,.10);
+}
+.mapPage .mapTop .filter.mfFold{margin-left:auto; background:rgba(13,27,42,.80); color:#fff; border-color:transparent}
+.mapPage .mapTop .routeBar{margin:0; border-radius:13px; padding:6px 9px 6px 8px; box-shadow:0 3px 12px rgba(9,120,110,.22)}
+.mapPage .mapTop .routeBar .rb b{font-size:11px}
+.mapPage .mapTop .routeBar .rb em{font-size:9px}
+.mfReopen{
+  display:none; align-self:flex-start; align-items:center; gap:4px; height:30px; padding:0 12px 0 9px;
+  border-radius:15px; border:1px solid rgba(13,27,42,.07); background:rgba(255,255,255,.97);
+  box-shadow:0 2px 10px rgba(13,27,42,.15); font-family:var(--font);
+  font-size:11px; font-weight:800; color:var(--ink2); cursor:pointer;
+}
+.mfReopen svg{width:13px; height:13px}
+.mapTop.toolsOff .mfTools{display:none}
+.mapTop.toolsOff .mfReopen{display:inline-flex}
+
+/* 하단 카드: 접힌 요약 한 줄 + 펼친 상세 — 지도는 화면을 그대로 다 씁니다 */
+.mapPage .pinCard{
+  padding:0; border-radius:22px; overflow:hidden; display:flex; flex-direction:column;
+  max-height:calc(100% - 118px);
+}
+.pcSlim{
+  width:100%; display:grid; grid-template-columns:1fr auto; align-items:center;
+  column-gap:8px; row-gap:1px; padding:9px 10px 9px 14px;
+  border:0; background:transparent; cursor:pointer; text-align:left; font-family:var(--font);
+}
+.pcSlim .sTop{grid-column:1; grid-row:1; display:flex; align-items:center; gap:6px; min-width:0}
+.pcSlim .sTop b{font-size:13px; font-weight:800; letter-spacing:-.03em; color:var(--ink);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pcSlim .sTop .pcTag{flex:0 0 auto}
+.pcSlim .sMeta{grid-column:1; grid-row:2; font-size:10.5px; font-weight:600; color:var(--ink3);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pcSlim .sChev{
+  grid-column:2; grid-row:1 / span 2; width:24px; height:24px; border-radius:50%;
+  background:var(--soft); display:grid; place-items:center; color:var(--ink2);
+  transition:transform .2s;
+}
+.pcSlim .sChev svg{width:14px; height:14px}
+.pinCard.open .pcSlim .sChev{transform:rotate(180deg)}
+.pinCard.open .pcSlim .sMeta{display:none}
+.pinCard.open .pcSlim{padding:9px 10px 9px 14px; cursor:pointer}
+.pcBody{display:none; overflow-y:auto; padding:0 14px calc(12px + env(safe-area-inset-bottom))}
+.pinCard.open .pcBody{display:block; padding-top:2px}
+
+/* ------------------------------------------------------------- 즐겨찾기 ★ */
+.heroFav{
+  position:absolute; right:12px; top:10px; z-index:3; width:34px; height:34px; padding:0;
+  border:0; border-radius:50%; background:rgba(255,255,255,.93); color:#7C8B99;
+  font-size:16px; line-height:1; display:grid; place-items:center; cursor:pointer;
+  box-shadow:0 2px 8px rgba(13,27,42,.20);
+}
+.heroFav.on{color:#FFB020}
+.heroFav:active{transform:scale(.94)}
+.drV{display:flex; align-items:center; gap:4px; padding:5px 6px 5px 0; background:#fff}
+.drVmain{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:9px; padding:3px 0 3px 8px;
+  border:0; background:none; cursor:pointer; text-align:left; font-family:var(--font)}
+.drV.on{border:0; background:rgba(15,181,166,.09); border-radius:14px; outline:1px solid rgba(15,181,166,.35); outline-offset:-1px}
+.drV.on .vm b{color:var(--ink)}
+.drV.on .vm span{color:var(--ink3)}
+.drFav{
+  flex:0 0 auto; width:34px; height:34px; padding:0; border:0; border-radius:50%;
+  background:var(--soft); color:#C2CCD4; font-size:15px; line-height:1; cursor:pointer;
+}
+.drFav.on{color:#FFB020; background:rgba(255,176,32,.16)}
+
+.drLegal{display:flex; align-items:center; justify-content:center; gap:6px; margin:14px 0 2px}
+.drLegal button{
+  border:0; background:none; padding:4px 2px; font-family:var(--font); cursor:pointer;
+  font-size:11px; font-weight:700; color:var(--ink3); text-decoration:underline;
+}
+.drLegal span{font-size:11px; color:var(--ink3)}
+
+/* --------------------------------------------------------- 제휴 · 프리미엄 */
+.partner,.premium{
+  margin-top:12px; padding:13px 15px 14px; border-radius:20px; background:#fff;
+  border:1px solid var(--line); box-shadow:var(--shadow);
+}
+.premium{background:linear-gradient(160deg,#EEFAF8,#FFFFFF 62%); border-color:rgba(15,181,166,.26)}
+.ptTop{display:flex; align-items:center; gap:7px; margin-bottom:5px}
+.ptTop b{font-size:13px; font-weight:800; letter-spacing:-.03em; color:var(--ink)}
+.ptTag{
+  display:inline-flex; align-items:center; height:19px; padding:0 7px; border-radius:6px;
+  background:rgba(47,107,255,.12); color:#23408F; font-size:10px; font-weight:800;
+}
+.ptTag.beta{background:rgba(15,181,166,.15); color:#0B8C82}
+.partner p,.premium p{margin:0 0 9px; font-size:11.5px; line-height:1.62; color:var(--ink2); font-weight:500}
+.ptMail{
+  display:inline-flex; align-items:center; height:34px; padding:0 13px; border-radius:11px;
+  border:1px solid var(--line); background:var(--soft); color:var(--ink);
+  font-size:11.5px; font-weight:800; text-decoration:none;
+}
+.premium .ptMail{background:var(--brand); border-color:var(--brand); color:#fff}
+.partner.in-dr,.premium.in-dr{margin:10px 0 0; padding:11px 12px 12px; box-shadow:none}
+
+/* ------------------------------------------------------- 약관·방침 본문 */
+.legal{font-size:12.5px; line-height:1.72; color:var(--ink2); font-weight:500; word-break:keep-all}
+.legal h2{
+  margin:18px 0 6px; font-size:13px; font-weight:800; letter-spacing:-.03em; color:var(--ink);
+}
+.legal h2:first-child{margin-top:2px}
+.legal p{margin:0 0 6px}
+.legal ul{margin:0 0 8px; padding-left:16px}
+.legal li{margin:0 0 3px}
+.legal b{color:var(--ink); font-weight:800}
+.legal .meta{font-size:11px; color:var(--ink3); margin-bottom:10px}
+.legalBtn{
+  height:30px; padding:0 11px; margin-right:6px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line); background:var(--soft); color:var(--ink2);
+  font-family:var(--font); font-size:11px; font-weight:800;
+}
+.sheetFine{margin-top:10px; font-size:11px; line-height:1.55; color:var(--ink3)}
+.legalLink{color:#0B8C82; font-weight:700; text-decoration:underline}
+
+/* ---------------------------------------------------- 요금비교 기준 행 */
+.cmRank.main{width:auto; min-width:34px; height:20px; padding:0 7px; border-radius:99px;
+  font-size:9.5px; background:var(--ink); color:#fff}
+.cmpRow.main{grid-template-columns:auto minmax(0,1fr) auto}
+.cmBase{font-style:normal; font-size:9.5px; font-weight:800; color:var(--ink3)}
+.cmpRow.main{background:linear-gradient(90deg,rgba(15,181,166,.07),rgba(15,181,166,0) 62%)}
+
+/* --------------------------------------- 카카오 추천 배지 겹침 정리 보조 */
+.kb.side .tip{display:none}
