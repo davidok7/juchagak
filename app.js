@@ -763,7 +763,7 @@ function homeHTML(v) {
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
       <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
-      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210, wpx: viewWpx() - 40 })}
+      ${mapSVG(miniVenue(mv), { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210, wpx: viewWpx() - 40 })}
     </div>
     <div class="mpFoot">
       <div><b>주차장 안내 지도</b><span>도로·공원 위에 입구 → 추천 주차장 동선</span></div>
