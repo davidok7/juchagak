@@ -346,7 +346,7 @@ function breadHTML(v, date, big) {
     <div class="bc bFee"><span class="bk"><i class="n">①</i>금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
     <div class="bc bPath"><span class="bk"><i class="n">②</i>진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
     <div class="bc bSeat"><span class="bk"><i class="n">③</i>자리</span><b>${s.main}</b><i>${s.sub}</i></div>
-    <div class="bc bBusy"><span class="bk"><i class="n">④</i>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%</i></div>
+    <div class="bc bBusy"><span class="bk"><i class="n">④</i>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%</i></div>
   </div>`;
 }
 
@@ -892,7 +892,7 @@ function venueHTML(v) {
       ${st.live ? `<div class="seatBar"><i style="width:${Math.max(4, 100 - st.pct)}%;--c:${toneColor(s.tone)}"></i></div>` : ''}
     </div>
     <div class="b4" data-kind="busy">
-      <div class="b4h"><i class="n">④</i>붐빔</div>
+      <div class="b4h"><i class="n">④</i>혼잡도</div>
       <div class="b4m">${st.blocked ? '주차 불가' : st.level.label}</div>
       <p class="b4s">${st.blocked ? '행사일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}</p>
       <div class="light big" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
@@ -1146,10 +1146,10 @@ function pinBodyHTML(v, p, isDefault) {
       <div><span>금액</span><b>${(mv.price || {}).main || v.fee}</b></div>
       <div><span>진입</span><b>${p.gate === p.label ? p.label + ' 진입' : p.gate + ' → ' + p.label}</b></div>
       <div><span>자리</span><b style="${st.live && isRec ? '' : 'font-size:11px;color:var(--ink3)'}">${seatCell}</b></div>
-      <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
+      <div><span>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
     </div>
     ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
-    <p class="pcNote">${p.note}${st.live ? '' : ' · 빈자리는 실시간 미제공이라 붐빔 예측으로만 보여드립니다.'}</p>
+    <p class="pcNote">${p.note}${st.live ? '' : ' · 빈자리는 실시간 미제공이라 혼잡도 예측으로만 보여드립니다.'}</p>
     ${navButtons(navName, p.lat, p.lng, { mini: true })}`;
 }
 
@@ -1847,7 +1847,7 @@ function openSheet() {
     <h3>이 화면의 숫자</h3>
     <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
-    <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 붐빔(혼잡도 %)은 예측 모델 값입니다.</p>
+    <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 혼잡도(%)는 예측 모델 값입니다.</p>
 
     <h3>지도</h3>
     <p>지도 타일·도로·건물·지하철역은 <b>카카오맵(JavaScript SDK)</b>이 그립니다. 그 위에 우리 추천 동선(청록 실선: 입구→추천 주차장, 파란 점선: 주차장→도착지)과 핀(여유 초록·혼잡 노랑·만차 빨강·우회 파랑)을 얹었습니다. 확대(＋)·축소(−)·⌖(추천 동선으로 돌아오기)와 손가락 확대·이동을 쓸 수 있습니다.</p>
