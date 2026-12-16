@@ -398,55 +398,40 @@ var KM = (function () {
     return pts;
   }
 
-  function fit(inst) {
+  function fit(inst, ptsOverride) {
     var map = inst.map, elm = inst.el, o = inst.o;
-    var pts = pointsFor(inst);
+    var pts = ptsOverride && ptsOverride.length ? ptsOverride : pointsFor(inst);
     var lats = pts.map(function (p) { return p[0]; });
     var lngs = pts.map(function (p) { return p[1]; });
-    var sw = new kakao.maps.LatLng(Math.min.apply(null, lats), Math.min.apply(null, lngs));
-    var ne = new kakao.maps.LatLng(Math.max.apply(null, lats), Math.max.apply(null, lngs));
-    var b = new kakao.maps.LatLngBounds(sw, ne);
+    var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+    var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
 
     var W = elm.clientWidth || 360, H = elm.clientHeight || 420;
     var top = o.mini ? 10 : num(o.safeTop, 0) + 14;
     var bottom = o.mini ? 10 : num(o.safeBottom, 0) + 18;
-    var side = o.mini ? 12 : 26;
+    var side = o.mini ? 12 : 20;
     var availW = Math.max(70, W - side * 2);
     var availH = Math.max(70, H - top - bottom);
 
-    map.setBounds(b);
-    for (var i = 0; i < 8; i++) {
-      var bw = boxOf(b, map);
-      if (!bw) break;
-      var ratio = Math.max(bw.w / availW, bw.h / availH);
-      var lv = map.getLevel();
-      var next = lv;
-      if (ratio > 1.14) next = Math.min(13, lv + 1);
-      else if (ratio < 0.88) next = Math.max(1, lv - 1);
-      if (next === lv) break;
-      map.setLevel(next);
-    }
-    /* 상단 오버레이·하단 카드가 가리는 만큼 지도를 밀어 내용을 가운데 띠에 앉힙니다 */
-    var bw2 = boxOf(b, map);
-    if (bw2) {
-      var cx = (bw2.x1 + bw2.x2) / 2, cy = (bw2.y1 + bw2.y2) / 2;
-      var tx = side + availW / 2, ty = top + availH / 2;
-      var dx = Math.round(cx - tx), dy = Math.round(cy - ty);
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        try { map.panBy(dx, dy); } catch (e) { /* noop */ }
-      }
-    }
-    inst.level0 = map.getLevel();
-    syncPct(inst);
-  }
+    var lat0 = (minLat + maxLat) / 2, lng0 = (minLng + maxLng) / 2;
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    var wM = Math.max(60, (maxLng - minLng) * kx);
+    var hM = Math.max(60, (maxLat - minLat) * ky);
 
-  function boxOf(b, map) {
-    try {
-      var pr = map.getProjection();
-      var p1 = pr.containerPointFromCoords(b.getSouthWest());
-      var p2 = pr.containerPointFromCoords(b.getNorthEast());
-      return { x1: Math.min(p1.x, p2.x), x2: Math.max(p1.x, p2.x), y1: Math.min(p1.y, p2.y), y2: Math.max(p1.y, p2.y), w: Math.abs(p2.x - p1.x), h: Math.abs(p2.y - p1.y) };
-    } catch (e) { return null; }
+    /* 카카오 줌 레벨의 실제 축척: level n ≈ 0.25m/px × 2^(n-1) (실측) */
+    var need = Math.max(wM / availW, hM / availH);
+    var lv = Math.round(Math.log(need / 0.25) / Math.LN2) + 1;
+    lv = Math.max(3, Math.min(11, lv));
+    map.setLevel(lv);
+
+    /* 상단 오버레이·하단 카드가 가리는 만큼 중심을 밀어 내용을 가운데 띠에 앉힙니다 */
+    var mpp = 0.25 * Math.pow(2, lv - 1);
+    var tx = side + availW / 2, ty = top + availH / 2;
+    var cLat = lat0 + (H / 2 - ty) * mpp / ky;
+    var cLng = lng0 + (W / 2 - tx) * mpp / kx;
+    map.setCenter(new kakao.maps.LatLng(cLat, cLng));
+    inst.level0 = lv;
+    syncPct(inst);
   }
 
   function syncPct(inst) {
@@ -482,22 +467,10 @@ var KM = (function () {
       (inst.v.pins || []).forEach(function (p) { pts.push([p.lat, p.lng]); });
       (inst.v.alts || []).forEach(function (a) { pts.push([a.lat, a.lng]); });
       pts.push([inst.v.core.lat, inst.v.core.lng]);
-      fitPoints(inst, pts);
+      fit(inst, pts);
     } else { fit(inst); return true; }
     syncPct(inst);
     return true;
-  }
-
-  function fitPoints(inst, pts) {
-    var map = inst.map;
-    var lats = pts.map(function (p) { return p[0]; }), lngs = pts.map(function (p) { return p[1]; });
-    var b = new kakao.maps.LatLngBounds(
-      new kakao.maps.LatLng(Math.min.apply(null, lats), Math.min.apply(null, lngs)),
-      new kakao.maps.LatLng(Math.max.apply(null, lats), Math.max.apply(null, lngs))
-    );
-    map.setBounds(b);
-    inst.level0 = map.getLevel();
-    syncPct(inst);
   }
 
   /* 선택한 핀이 하단 카드에 가리지 않게 살짝 올려 줍니다 */
