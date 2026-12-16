@@ -177,14 +177,20 @@ var KM = (function () {
     try {
       kakao.maps.event.addListener(map, 'tilesloaded', live);
     } catch (e) { /* noop */ }
+    /* 타일 이미지가 보이는 즉시 SVG 폴백을 걷습니다(깜빡임 방지).
+       tilesloaded 이벤트를 놓치는 경우(캐시 타일)에도 이 검사가 잡습니다. */
+    var tries = 0;
+    var poll = setInterval(function () {
+      tries++;
+      if (!el.isConnected || inst.tiles) { clearInterval(poll); return; }
+      if (canvas.querySelectorAll('img').length) { live(); clearInterval(poll); return; }
+      if (tries > 60) clearInterval(poll);
+    }, 100);
     setTimeout(function () {
       if (!el.isConnected) return;
-      /* 타일 이미지가 하나라도 있으면 정상 렌더로 봅니다.
-         아직이면 SVG 폴백을 그대로 두고, 타일이 뜨는 순간(tilesloaded) 걷습니다. */
-      if (canvas.querySelectorAll('img').length) live();
       collapse(inst);
       syncPct(inst);
-    }, 2600);
+    }, 1200);
     try {
       kakao.maps.event.addListener(map, 'idle', function () {
         collapse(inst);
