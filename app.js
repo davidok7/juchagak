@@ -386,6 +386,13 @@ function normalizeWeather(raw) {
 
 let retryTimer = null;
 
+/* 서울 실시간 주차대수 결과를 상태에 반영 (via: 'proxy' | 'static' | 'backend') */
+function applySeoulLive(j, via) {
+  state.seoul = { status: 'on', rows: j.rows, count: j.rows.length, fetched_at: j.fetched_at || '', via };
+  const p = PUBLIC_SOURCES.find((x) => x.id === 'seoul-parking');
+  if (p) p.status = 'on';
+}
+
 async function loadLive(isRetry = false) {
   const chip = $('#liveChip');
   if (chip) chip.classList.add('spin');
@@ -436,26 +443,45 @@ async function loadLive(isRetry = false) {
     } catch (e) { /* 실패 → 예측치로 */ }
   }
 
-  /* 서울 실시간 주차대수 — 백엔드가 없거나(GitHub Pages) 백엔드가 'blocked'면
-     data.js 의 프록시 주소로 직접 받아옵니다. 프록시가 없으면 아무 일도 일어나지 않습니다. */
-  if ((!state.seoul || state.seoul.status !== 'on') && LIVE_ENDPOINTS.seoulProxy) {
-    try {
-      const base = String(LIVE_ENDPOINTS.seoulProxy).replace(/\/+$/, '');
-      const url = /\.json$/.test(base) ? base : base + '/seoul-parking?start=1&end=1000&compact=1';
-      const r = await fetch(url, { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        if (j && j.status === 'on' && Array.isArray(j.rows)) {
-          state.seoul = { status: 'on', rows: j.rows, count: j.rows.length, fetched_at: j.fetched_at || '', via: 'proxy' };
-          if (Array.isArray(j.rows) && j.rows.length) {
-            const p = PUBLIC_SOURCES.find((x) => x.id === 'seoul-parking');
-            if (p) p.status = 'on';
+  /* 서울 실시간 주차대수 — 백엔드가 없거나(GitHub Pages) 백엔드가 'blocked'/'key'면
+     ① data.js 의 프록시 주소(Cloud Run 등) → ② 노트북 PC 러너(JuchagakSeoulSync)가 5분마다 커밋하는
+     data/seoul_parking_live.json(GitHub Pages 에서는 https://davidok7.github.io/juchagak/data/seoul_parking_live.json)
+     → ③ raw.githubusercontent.com 순서로 시도합니다. 모두 없으면 추정치로 표시됩니다. */
+  if (!state.seoul || state.seoul.status !== 'on') {
+    let seoulGot = false;
+    if (LIVE_ENDPOINTS.seoulProxy) {
+      try {
+        const base = String(LIVE_ENDPOINTS.seoulProxy).replace(/\/+$/, '');
+        const url = /\.json$/.test(base) ? base : base + '/seoul-parking?start=1&end=1000&compact=1';
+        const r = await fetch(url, { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (j && j.status === 'on' && Array.isArray(j.rows) && j.rows.length) {
+            applySeoulLive(j, 'proxy');
+            seoulGot = true;
+          } else if (j && !state.seoul) {
+            state.seoul = { status: j.status || 'error', error: j.error || j.code || '', via: 'proxy' };
           }
-        } else if (j) {
-          state.seoul = { status: j.status || 'error', error: j.error || j.code || '', via: 'proxy' };
         }
+      } catch (e) { /* 프록시 미설정·차단 — 다음 소스로 */ }
+    }
+    if (!seoulGot) {
+      const statics = [LIVE_ENDPOINTS.seoulLive, LIVE_ENDPOINTS.seoulLiveRaw].filter(Boolean);
+      for (const src of statics) {
+        try {
+          const s = String(src);
+          const url = s + (s.includes('?') ? '&' : '?') + 't=' + Date.now();
+          const r = await fetch(url, { cache: 'no-store' });
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (j && j.status === 'on' && Array.isArray(j.rows) && j.rows.length) {
+            applySeoulLive(j, 'static');
+            seoulGot = true;
+            break;
+          }
+        } catch (e) { /* 이 소스 없음·차단 — 다음 소스로 */ }
       }
-    } catch (e) { /* 프록시 미설정·차단 — 무시하고 추정치로 */ }
+    }
   }
 
   const gotWx = !!weather || !!(state.kma && state.kma.hours), gotPark = parking != null;
@@ -1257,8 +1283,9 @@ function seoulLiveHTML(v) {
   const rows = seoulLiveRows(v);
   if (!rows.length) return '';
   const upd = seoulUpdatedLabel(rows);
+  const viaNote = (state.seoul && state.seoul.via === 'static') ? ' · 노트북 PC 러너 5분 갱신' : '';
   return `<div class="seoulLive">
-    <div class="slHead"><b>서울 실시간 주차대수 ${rows.length}곳</b><span>${upd ? upd + ' 갱신 · ' : ''}서울 열린데이터광장</span></div>
+    <div class="slHead"><b>서울 실시간 주차대수 ${rows.length}곳</b><span>${upd ? upd + ' 갱신 · ' : ''}서울 열린데이터광장${viaNote}</span></div>
     <div class="slList">${rows.map((r) => {
       const pct = r.pct != null ? r.pct : Math.round((r.occupied / r.total) * 100);
       const lv = pct <= 60 ? LEVELS[0] : pct <= 80 ? LEVELS[1] : pct <= 92 ? LEVELS[2] : LEVELS[3];
@@ -1597,7 +1624,7 @@ function openSheet() {
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
     <div class="kv"><span>공공 API 데이터</span><span>주변 공영주차장 ${counts.national_lots || 0}곳 · KOPIS 공연 ${counts.kopis_events || 0}건(공연 ${counts.kopis_performances || 0}개) · 관광공사 축제 ${counts.festivals || 0}건${seoulSt === 'on' ? ` · 서울 실시간 주차장 ${counts.seoul_live || 0}곳` : ''}</span></div>
     <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
-      ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}${state.seoul.via === 'proxy' ? ' · Cloud Run 프록시 경유' : ' · 미니앱 백엔드 경유'}`
+      ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}${state.seoul.via === 'proxy' ? ' · 프록시 경유' : state.seoul.via === 'static' ? ' · 노트북 PC 러너(5분 주기) 경유' : ' · 미니앱 백엔드 경유'}`
       : stLabel[seoulSt] || seoulSt}${seoulSt !== 'on' && state.seoul && state.seoul.error ? ` (${escH(String(state.seoul.error).slice(0, 80))})` : ''}</span></div>
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
@@ -1609,7 +1636,7 @@ function openSheet() {
       </div>`).join('')}
     </div>
     <p style="margin-top:8px">${seoulSt === 'blocked'
-      ? '서울 열린데이터광장 실시간 API는 포트 8088로만 열려 있고 미니앱 백엔드·작업 셸은 이 포트 아웃바운드가 막혀 있어(Connection refused) 직접 부르지 못합니다. <b>Cloud Run 프록시</b>(SEOUL_PROXY_URL)를 거치면 같은 어댑터가 그대로 실시간 대수를 받아 옵니다.'
+      ? '서울 열린데이터광장 실시간 API는 포트 8088로만 열려 있고 미니앱 백엔드·작업 셸은 이 포트 아웃바운드가 막혀 있어(Connection refused) 직접 부르지 못합니다. 노트북 PC 러너가 5분마다 받아 커밋하는 <b>data/seoul_parking_live.json</b> 을 읽거나 <b>Cloud Run 프록시</b>(SEOUL_PROXY_URL)를 거치면 같은 어댑터가 그대로 실시간 대수를 받아 옵니다.'
       : seoulSt === 'on' ? '서울 열린데이터광장 실시간 주차대수가 연결됐습니다. 이름·주소가 맞는 공영주차장은 카드의 빈자리가 <b>실시간 대수</b>로 바뀝니다.'
       : '연결된 API에서 받은 값은 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
 

@@ -49,6 +49,7 @@
 | `app.js` | 실시간 연동 · 혼잡 예측 · 신호등 판정 · 해시 라우터 · 섹터 필터 · 지도 제스처 · 렌더 |
 | `assets/` | 거점 사진 8장(1200×760) + 썸네일 8장(260×260) |
 | `deploy/cloudrun/` | 서울 8088 프록시(Cloud Run) 소스·배포 절차·시험 |
+| `deploy/pc-runner/` | 노트북 PC 러너(작업 스케줄러) 서울 실시간 5분 동기화 `sync_seoul.py`·설치 안내 — `data/seoul_parking_live.json` 발행 |
 | `app.py` | (미니앱 백엔드) 실시간 프록시 + 공공 API 어댑터 |
 
 ## 지도는 어떻게 그리나
@@ -106,7 +107,7 @@
 | `DATA_GO_KR_API_KEY` | 전국주차장정보 표준데이터 | `https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api` (JSON) | 거점 반경 1.5km 공영주차장을 우회·카페 탭에 카드로 표시 |
 | `DATA_GO_KR_API_KEY` | 기상청 단기예보 조회서비스 | `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst` (nx=60, ny=127) | ⓘ 시트 기상청 단기예보 행, Open-Meteo 실패 시 대체 |
 | `DATA_GO_KR_API_KEY` | 한국관광공사 KorService2 | `https://apis.data.go.kr/B551011/KorService2/searchFestival2` | 거점 반경 3km 축제·행사를 상세 화면에 표시 |
-| `SEOUL_API_KEY` | 서울 열린데이터광장 GetParkingInfo | `http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/` (프록시 경유 시 `{SEOUL_PROXY_URL}/seoul-parking?start=1&end=1000`) | 공영주차장 실시간 대수(매칭 시 실시간 빈자리로 대체) — **8088 직접은 차단, Cloud Run 프록시로 연결** |
+| `SEOUL_API_KEY` | 서울 열린데이터광장 GetParkingInfo | `http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/` (프록시 경유 시 `{SEOUL_PROXY_URL}/seoul-parking?start=1&end=1000`) | 공영주차장 실시간 대수(매칭 시 실시간 빈자리로 대체) — **8088 직접은 차단. 노트북 PC 러너가 5분마다 발행하는 `data/seoul_parking_live.json` 또는 Cloud Run 프록시로 연결** |
 
 - 모든 응답은 `api/live` 하나로 합쳐지고, 소스별 상태는 `sources` 배열로 내려줍니다.
 - 키는 환경변수 또는 미니앱 데이터 디렉터리의 `keys.json`(0600, git 밖)에서만 읽고 어떤 응답에도 싣지 않습니다.
@@ -135,6 +136,20 @@ SEOUL_PROXY_URL=https://juchagak-seoul-proxy-xxxx-du.a.run.app
 - 프록시가 없거나 응답이 없으면 지금처럼 `blocked`/`error`로 표시되고 빈자리는 추정 %로 나옵니다.
 - GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → Open-Meteo·KSPONCO 직접 호출로 동작합니다.
 
+### 노트북 PC 러너 경로 (2026-12-16 구축) — `data/seoul_parking_live.json`
+
+사용자 노트북(`고현석북프로360`, Windows)에서는 8088 아웃바운드가 열려 있습니다(실측 HTTP 200).
+노트북의 **Windows 작업 스케줄러 `JuchagakSeoulSync`** 가 5분마다 `sync_seoul.py` 를 돌려
+`davidok7/juchagak` 의 **`data/seoul_parking_live.json`** 을 갱신·커밋합니다(Cloud Run·Actions 시크릿 불필요).
+
+- 소스·절차: `deploy/pc-runner/` (`sync_seoul.py`, `README.md`)
+- 키 파일: 노트북 `C:\pickle-pc-runner\work\seoul_key.txt` 한 줄(비었거나 20자 미만이면 조용히 대기, exit 0)
+- 주소: GitHub Pages `https://davidok7.github.io/juchagak/data/seoul_parking_live.json` · raw `https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json`
+- 프론트엔드 `app.js` 는 백엔드가 없거나 `blocked`/`key`일 때 ① `LIVE_ENDPOINTS.seoulProxy` → ② `LIVE_ENDPOINTS.seoulLive`(`data/seoul_parking_live.json` 상대 경로, GitHub Pages에서는 위 Pages 주소) → ③ `LIVE_ENDPOINTS.seoulLiveRaw`(raw 폴백) 순서로 읽습니다.
+- 미니앱 백엔드는 `.mini-apps/<id>/keys.json` 의 `SEOUL_PROXY_URL` 에 위 Pages `.json` 주소를 넣으면 `app.py` 가 그 파일을 그대로 읽습니다(`.json` 이면 프록시 경로 대신 정적 파일로 해석).
+- 파일 형식은 `deploy/github-actions/fetch_seoul.py`·프록시 `?compact=1` 과 같은 축약 형식입니다(`status`, `code`, `message`, `list_total_count`, `fetched_at`, `rows`).
+- 5분마다 커밋하므로 GitHub Pages 빌드가 밀릴 수 있습니다. 그래서 프론트는 Pages 파일이 404·빈 응답이면 raw 폴백을 씁니다.
+
 ## 실행
 
 ```bash
@@ -147,7 +162,7 @@ python3 -m http.server 8765   # http://localhost:8765 (정적 페이지만 — a
 
 ## 알려진 제한
 
-1. **서울 열린데이터광장 실시간 주차대수는 8088 포트 차단 때문에 Cloud Run 프록시를 거쳐야 합니다.** `deploy/cloudrun/`을 배포하고 `SEOUL_PROXY_URL`을 연결하면 켜지고, 없으면 추정 빈자리 %로 표시됩니다.
+1. **서울 열린데이터광장 실시간 주차대수는 8088 포트 차단 때문에 직접 부를 수 없습니다.** 노트북 PC 러너가 5분마다 커밋하는 `data/seoul_parking_live.json`(2026-12-16 구축, `deploy/pc-runner/`)을 읽거나 Cloud Run 프록시(`deploy/cloudrun/` 배포 후 `SEOUL_PROXY_URL`)를 연결하면 켜지고, 둘 다 없으면 추정 빈자리 %로 표시됩니다. 노트북 PC 러너는 노트북이 켜져 로그온된 동안만 돕니다.
 2. 잠실·고척·코엑스·여의도·예술의전당·벡스코·서울대공원은 실시간 주차 데이터를 공개하지 않아 예측으로 표시합니다.
 3. 지도 형상은 OpenStreetMap을 단순화한 것으로, 공사·통제로 실제와 다를 수 있습니다(현장 표지 우선).
 4. 행사 유입 차량(코엑스 전시·여의도 팝업·예술의전당 공연)은 주최 측 공개 자료가 없어 규모 기반 추정입니다. KOPIS 공연의 차량 수는 좌석 수 × 차량 점유 계수(0.22/2.8)로 추정합니다.

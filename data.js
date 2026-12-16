@@ -19,7 +19,12 @@ const LIVE_ENDPOINTS = {
      배포 후 나온 주소를 그대로 넣으면 GitHub Pages에서도 실시간 대수가 켜집니다.
      예: 'https://juchagak-seoul-proxy-abc123-du.a.run.app'
      (미니앱 화면은 이 값을 쓰지 않고 백엔드 api/live 를 씁니다) */
-  seoulProxy: ''
+  seoulProxy: '',
+  /* 노트북 PC 러너(JuchagakSeoulSync)가 5분마다 서울 열린데이터광장(8088)을 조회해
+     davidok7/juchagak 에 커밋하는 정적 JSON. 위 proxy 가 비어 있거나 실패하면 이 파일을 읽습니다.
+     GitHub Pages 에서는 https://davidok7.github.io/juchagak/data/seoul_parking_live.json 으로 풀립니다. */
+  seoulLive: 'data/seoul_parking_live.json',
+  seoulLiveRaw: 'https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json'
 };
 
 const WMO = {
@@ -535,6 +540,6 @@ const PUBLIC_SOURCES = [
   { id: 'kor-service2', name: '한국관광공사 국문 관광정보(KorService2)', status: 'key', env: 'DATA_GO_KR_API_KEY',
     scope: '전국', feeds: '거점 주변 축제·행사', note: '한국관광공사 국문 관광정보 서비스(KorService2)' },
   { id: 'seoul-parking', name: '서울 열린데이터광장 공영주차장 실시간', status: 'key', env: 'SEOUL_API_KEY',
-    scope: '서울', feeds: '공영주차장 실시간 주차대수', note: '서울 열린데이터광장 GetParkingInfo (8088 포트)' }
+    scope: '서울', feeds: '공영주차장 실시간 주차대수', note: '서울 열린데이터광장 GetParkingInfo (8088 포트) · 노트북 PC 러너가 5분마다 data/seoul_parking_live.json 발행' }
 ];
 
