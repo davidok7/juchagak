@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.5.0';
+const VERSION = 'v6.5.1';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -208,6 +208,53 @@ function hhmm(min) {
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const md = (d) => `${new Date(d + 'T00:00:00').getMonth() + 1}/${new Date(d + 'T00:00:00').getDate()}`;
 const dayOf = (d) => DAY_KO[new Date(d + 'T00:00:00').getDay()];
+
+/* v6.5.1 — 행사 일정은 앞으로 120일치를 받아 둡니다. 홈 날짜 레일은 7일만 보여 주니
+   그 너머(1월 이후)는 '📅 다른 날짜' 시트에서 고릅니다. */
+const DATE_SPAN_DAYS = 120;
+function dateSpanEnd() { return isoDate(new Date(Date.now() + DATE_SPAN_DAYS * 864e5)); }
+const monthOf = (d) => String(d).slice(0, 7);
+const monthLabel = (m) => `${Number(String(m).split('-')[1])}월`;
+/* 날짜별로 묶은 다가오는 행사(오늘~120일) — 일정이 있는 날만 나옵니다 */
+function upcomingDays(v) {
+  const today = isoDate(), end = dateSpanEnd();
+  const box = new Map();
+  allEvents(v).filter((e) => e.date >= today && e.date <= end).forEach((e) => {
+    if (!box.has(e.date)) box.set(e.date, []);
+    box.get(e.date).push(e);
+  });
+  return [...box.keys()].sort().map((date) => ({
+    date,
+    evs: box.get(date).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')))
+  }));
+}
+
+/* 우회 주차장 카드의 '운영' 칸 — "09:00~21:00 유료 (그 외 시간 무료)" 처럼 길어
+   칸에서 잘리지 않도록 시간 범위와 나머지 설명을 나눕니다(v6.5.1). */
+function hoursParts(h) {
+  const s = String(h || '').replace(/\s+/g, ' ').trim();
+  if (!s) return { main: '정보 없음', rest: '' };
+  const RANGE = /(\d{1,2}:\d{2})\s*[~∼\-]\s*(익일\s*)?(\d{1,2}:\d{2})/;
+  const parts = s.split('·').map((x) => x.trim()).filter(Boolean);
+  const hit = parts.findIndex((p) => RANGE.test(p));
+  if (hit >= 0) {
+    const m = parts[hit].match(RANGE);
+    const main = `${m[1]}~${m[2] ? '익일 ' : ''}${m[3]}`;
+    const others = parts.filter((_, i) => i !== hit);
+    /* 괄호는 문장을 끊지 않고 '·' 로 바꿔 읽히게: '유료 (그 외 시간 무료)' → '유료 · 그 외 시간 무료' */
+    const residue = parts[hit].replace(m[0], '').replace(/[()]/g, (c) => (c === '(' ? ' · ' : ' '))
+      .replace(/\s*·\s*(·\s*)+/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '').trim();
+    const rest = [...others, residue].filter(Boolean).join(' · ');
+    return { main, rest };
+  }
+  if (/24시간/.test(s)) {
+    const main = /무인/.test(s) ? '24시간 무인' : '24시간';
+    const rest = parts.filter((p) => !/^24시간/.test(p)).join(' · ');
+    return { main, rest };
+  }
+  if (/연중무휴|상시/.test(s)) return { main: '상시', rest: s.replace(/^(상시|연중무휴)\s*/, '') };
+  return { main: parts[0], rest: parts.slice(1).join(' · ') };
+}
 
 /* -------------------------------------------------------------- 거리/위치 */
 function haversine(a, b) {
@@ -907,7 +954,12 @@ function homeHTML(v) {
 
   <section class="when">
     <div class="secHead"><h2>언제 가나요?</h2>
-      <span class="secTag">${md(state.date)} ${dayOf(state.date)}요일${eventsOn(v, state.date).length ? ' · 행사' : ''}</span></div>
+      <span class="whenTools">
+        <span class="secTag">${md(state.date)} ${dayOf(state.date)}요일${eventsOn(v, state.date).length ? ' · 행사 ' + eventsOn(v, state.date).length : ''}</span>
+        <button class="dateJump" type="button" data-act="datepick" aria-label="다른 날짜 고르기 — 달력과 다가오는 행사에서 선택">
+          <span aria-hidden="true">📅</span> 다른 날짜
+        </button>
+      </span></div>
     <div class="rail dates" id="dateRail" role="group" aria-label="날짜 선택">${dateChips(v)}</div>
   </section>
 
@@ -956,7 +1008,7 @@ function homeHTML(v) {
     <button class="rowBtn" type="button" data-act="alt" data-i="0" aria-label="${nextAlt.name} 상세 보기">
       <span class="rank">1</span>
       <span class="rowMain"><b>${nextAlt.name}</b>
-        <em>${nextAlt.fee.replace(/\([^)]*\)/g, '').split('·')[0].trim()} · ${nextAlt.hours.split('·')[0].trim()}</em></span>
+        <em>${nextAlt.fee.replace(/\([^)]*\)/g, '').split('·')[0].trim()} · ${hoursParts(nextAlt.hours).main}</em></span>
       <span class="ar">›</span>
     </button>
     <button class="more" type="button" data-act="page" data-route="alts">우회 주차장 ${v.alts.length}곳 전체 보기</button>
@@ -1006,8 +1058,10 @@ function dateChips(v) {
   const tomorrow = isoDate(new Date(Date.now() + 864e5));
   const base = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
   const extra = [...new Set(allEvents(v).map((e) => e.date))]
-    .filter((d) => !base.includes(d) && d >= today).sort().slice(0, 3);
-  const days = [...base, ...extra];
+    .filter((d) => !base.includes(d) && d > base[base.length - 1]).sort().slice(0, 3);
+  /* '📅 다른 날짜'로 7일 너머를 골랐으면 그 칩도 레일에 끼워 넣어 지금 어디인지 보이게 */
+  const days = [...new Set([...base, ...extra, state.date])]
+    .filter((d) => d && d >= today).sort();
   return days.map((d) => {
     const hasEv = allEvents(v).some((e) => e.date === d);
     const dn = d === today ? '오늘·' + dayOf(d) : d === tomorrow ? '내일·' + dayOf(d) : dayOf(d);
@@ -1163,6 +1217,8 @@ function stripHTML(v) {
   </div>`;
 }
 
+/* 행사 줄 — 공연명이 'TAEYEON CO…' 처럼 잘리지 않게 두 줄까지 보여 주고,
+   [알림] 버튼은 폭을 고정해 둘째 줄(운영·회관)과 겹치지 않게 따로 앉힙니다. */
 function eventsHTML(v) {
   const evs = eventsOn(v, state.date);
   const anyK = allEvents(v).some((e) => e.src === 'KOPIS');
@@ -1174,19 +1230,27 @@ function eventsHTML(v) {
       return `<button class="evNext" type="button" data-act="date" data-d="${next.date}">
            <span class="tag2">다음 행사</span>
            <span class="t">${md(next.date)} ${dayOf(next.date)}</span>
-           <span class="n">${escH(next.title)}</span><span class="ar">›</span>
+           <span class="n" title="${escH(next.title)}">${escH(next.title)}</span><span class="ar">›</span>
          </button>
-         <p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>`;
+         <p class="evNone">이 날짜엔 행사가 없습니다 — <b>평시 혼잡 기준</b>으로 계산했어요.</p>
+         <p class="b4n">${(mven(v).evNote) || ''}${kNote}</p>`;
     }
-    return `<p class="evNone">${(mven(v).evNote) || '이 날짜엔 확인된 행사가 없어요'}</p>`;
+    /* 거점에 행사가 아예 없는 날 — 숫자가 '행사 없음' 때문에 빈 게 아님을 분명히 */
+    if (!allEvents(v).length) {
+      return `<p class="evNone"><b>현재 등록된 행사 없음</b> · 평시 혼잡 기준으로 계산했습니다.</p>
+        <p class="b4n">공연·전시·축제 일정이 아직 수집되지 않은 거점입니다. 행사가 잡히면 이 카드에 바로 표시됩니다.${kNote}</p>`;
+    }
+    return `<p class="evNone"><b>현재 등록된 행사 없음</b> · 평시 혼잡 기준으로 계산했습니다.</p>
+      <p class="b4n">앞으로 120일 안에 이 거점에서 잡힌 일정이 없어요. 새 일정이 올라오면 하루 두 번 자동으로 받아 반영합니다.${kNote}</p>`;
   }
   return evs.slice(0, 6).map((e, i) => `<div class="ev">
       <span class="t">${e.start}~${e.end}</span>
-      <span class="n">${escH(e.title)}</span>
-      <span class="h">${escH(e.hall)}${tag(e.src)}${e.timeEstimated ? ' · 운영시간 추정' : ''}</span>
+      <span class="n" title="${escH(e.title)}">${escH(e.title)}</span>
       <button class="evAl" type="button" data-act="alarm" data-d="${e.date}" data-i="${i}"
         aria-label="${escH(e.title)} 행사 전 출발 알림 받기">알림</button>
-    </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>`;
+      <span class="h">${escH(e.hall)}${tag(e.src)}${e.timeEstimated ? ' · 운영시간 추정' : ''}</span>
+    </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>
+    <p class="evHint">행사마다 [알림]을 누르면 <b>캘린더(.ics) 파일</b>이 저장됩니다 — 폰 캘린더에 넣으면 화면을 닫아도 하루 전·출발 시각에 알려 줍니다.</p>`;
 }
 
 /* ============================================================== 2단계 기능
@@ -1489,6 +1553,71 @@ function setHomeFromGeo(btn) {
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
 }
 
+/* v6.5.1 — '📅 다른 날짜' 시트: 달력(date input) + 다음 행사·월 바로가기 + 다가오는 행사 목록 */
+function openDatePick() {
+  const v = venue();
+  const today = isoDate();
+  const end = dateSpanEnd();
+  const days = upcomingDays(v);
+  const next = days.find((d) => d.date >= state.date) || days[0] || null;
+  const months = [];
+  days.forEach((d) => {
+    const m = monthOf(d.date);
+    let row = months.find((x) => x.m === m);
+    if (!row) months.push((row = { m, n: 0, first: d.date, dates: 0 }));
+    row.n += d.evs.length;
+    row.dates += 1;
+  });
+  const all = upcomingDaysCount(v);
+  const rows = days.slice(0, 28);
+  const inner = `
+    <div class="mdHead"><span class="mdTag">날짜</span><h2>언제 가세요?</h2></div>
+    <p class="mdLead"><b>${escH(v.name)}</b>의 행사 일정은 앞으로 <b>120일치(${md(end)}까지)</b>를 미리 받아 둡니다. 달력에서 직접 고르거나, 아래에서 다가오는 행사를 누르세요.</p>
+    <div class="dpRow">
+      <input class="dpDate" type="date" id="dpDate" value="${state.date}" min="${today}" max="${end}" aria-label="날짜 직접 선택">
+      <button class="cta dpGo" type="button" data-mact="date-go">이 날짜 보기</button>
+    </div>
+    <div class="dpQuick" role="group" aria-label="빠른 이동">
+      ${next ? `<button class="dpChip on" type="button" data-mact="date-jump" data-d="${next.date}">다음 행사 ${md(next.date)} ${dayOf(next.date)}</button>` : ''}
+      ${months.map((x) => `<button class="dpChip" type="button" data-mact="date-jump" data-d="${x.first}">${monthLabel(x.m)} <i>${x.n}건</i></button>`).join('')}
+    </div>
+    <div class="dpStat">${all ? `행사가 있는 날 <b>${days.length}일</b> · 일정 <b>${all}건</b> (오늘부터 ${DATE_SPAN_DAYS}일)` : `앞으로 ${DATE_SPAN_DAYS}일 안에 잡힌 행사가 없어요 — 평시 혼잡 기준으로 보여 드립니다.`}</div>
+    ${rows.length ? `<h3 class="dpH">다가오는 행사</h3>
+    <div class="dpList" role="list">${rows.map((d) => {
+    const e0 = d.evs[0];
+    const more = d.evs.length > 1 ? `외 ${d.evs.length - 1}건` : '';
+    const on = d.date === state.date;
+    return `<button class="dpItem${on ? ' on' : ''}" type="button" role="listitem" data-mact="date-jump" data-d="${d.date}" aria-label="${md(d.date)} ${dayOf(d.date)}요일 ${escH(e0.title)} 보기">
+        <span class="dpD"><b>${md(d.date)}</b><em>${dayOf(d.date)}</em></span>
+        <span class="dpT"><b>${escH(e0.title)}</b><em>${e0.start}${e0.end ? '~' + e0.end : ''}${e0.hall ? ' · ' + escH(e0.hall) : ''}${more ? ' · ' + more : ''}</em></span>
+        <span class="ar">›</span>
+      </button>`;
+  }).join('')}</div>
+    ${days.length > rows.length ? `<p class="mdFine">아래로 더 있습니다 — 달력에서 직접 고르거나 ${monthLabel(monthOf(days[rows.length].date))} 바로가기를 눌러 주세요.</p>` : ''}`
+    : `<p class="mdFine">이 거점은 공연·전시·축제 일정이 아직 수집되지 않았습니다. 행사가 잡히면 하루 두 번 자동으로 받아 반영합니다.</p>`}
+    <button class="more wide" type="button" data-mclose="1">닫기</button>`;
+  modalOpen('sheetish', inner, '다른 날짜 고르기');
+}
+function upcomingDaysCount(v) {
+  return upcomingDays(v).reduce((n, d) => n + d.evs.length, 0);
+}
+function jumpToDate(d) {
+  if (!d) return;
+  const today = isoDate(), end = dateSpanEnd();
+  if (d < today) { toast('지난 날짜예요 — 오늘 이후로 골라 주세요'); return; }
+  if (d > end) { toast(`일정은 앞으로 ${DATE_SPAN_DAYS}일치만 받아요`); return; }
+  state.date = d;
+  state.pickHour = null;
+  modalClose();
+  render(null);
+  const vw = $('#view');
+  if (vw) vw.scrollTop = 0;
+  /* 고른 날짜 칩이 레일 끝에 있어도 보이도록 가로로만 맞춥니다 */
+  const chip = document.querySelector(`#dateRail .date[data-d="${d}"]`);
+  if (chip) chip.scrollIntoView({ block: 'nearest', inline: 'center' });
+  toast(`${md(d)} ${dayOf(d)}요일로 이동 — ${eventsOn(venue(), d).length ? '행사 ' + eventsOn(venue(), d).length + '건' : '행사 없음'}`);
+}
+
 /* ② 알림 만들기 — 목록에서 고른 그 행사로 .ics 를 만듭니다 */
 function makeAlarm(dayStr, idx, wantNotify) {
   const v = venue();
@@ -1515,6 +1644,17 @@ function makeAlarm(dayStr, idx, wantNotify) {
   toast(ok ? '캘린더 파일을 저장했어요 — 열어서 추가해 주세요' : '저장이 막혔어요. 브라우저에서 다시 시도해 주세요');
 }
 
+/* 공식 슬로건 한 벌 — 첫 실행 안내 카드·ⓘ 정보 시트 상단·설명 문구가 같은 모양을 씁니다.
+   위 줄은 힘을 빼되 읽히는 중간 슬레이트(#56687A), 아래 메인은 검정에 가깝게 굵게. */
+const SLOGAN_EYE = '도착할 때 막히면 짜증 나니까';
+const SLOGAN_MAIN = '공연·핫플 갈 때, 주차장 뺑뺑이 3초 컷';
+function sloganHTML(cls) {
+  return `<div class="slogan ${cls || ''}">
+    <p class="sloganEye">${escH(SLOGAN_EYE)}</p>
+    <p class="sloganMain">${escH(SLOGAN_MAIN)}</p>
+  </div>`;
+}
+
 /* ① 첫 실행 1회 권한 안내 */
 function introSeen() {
   try { return !!localStorage.getItem(INTRO_KEY); } catch (e) { return true; }
@@ -1525,6 +1665,7 @@ function markIntro() {
 function maybeIntro() {
   if (introSeen()) return false;
   const inner = `
+    ${sloganHTML()}
     <div class="mdHead"><span class="mdTag">처음 오셨네요</span><h2>권한 2가지만 여쭤볼게요</h2></div>
     <ul class="mdList">
       <li><b>위치</b> — <span>'현 위치로 설정'을 누를 때만</span>, 앱을 쓰는 동안에만 확인합니다. 이동 시간·출발 시각 계산에만 쓰고 저장하지 않습니다.</li>
@@ -2205,7 +2346,7 @@ function pubAltsHTML(v) {
     const w = walkMin(v, a);
     const seat = altSeatHTML(a);
     const feeShort = String(a.fee || '').split('·')[0].trim() || '유료';
-    const hoursShort = String(a.hours || '정보 없음').split('·')[0].trim();
+    const hp = hoursParts(a.hours);
     return `<article class="altCard pubCard">
       <div class="altTop">
         <span class="rank">P</span>
@@ -2216,8 +2357,9 @@ function pubAltsHTML(v) {
         <div><span>금액</span><b>${escH(feeShort)}</b></div>
         <div><span>총 대수</span><b>${a.cap ? a.cap.toLocaleString() + '대' : '미공개'}</b></div>
         <div><span>${seat.label}</span><b style="color:${seat.color}">${seat.text}</b></div>
-        <div><span>운영</span><b>${escH(hoursShort)}</b></div>
+        <div><span>운영</span><b title="${escH(a.hours || '')}">${escH(hp.main)}</b></div>
       </div>
+      ${hp.rest ? `<p class="altHours">${escH(hp.rest)}</p>` : ''}
       ${seat.live
         ? `<div class="altBarWrap"><span class="altBar"><i style="width:${seat.pct}%;--c:${toneColor(seat.tone)}"></i></span><em>공영 · 서울 실시간</em></div>`
         : `<div class="altBarWrap"><span class="altEst">${seat.sub || '평시 추정'} · 실시간 미연결</span><em>공영 · 공공데이터</em></div>`}
@@ -2262,6 +2404,7 @@ function altsHTML(v) {
     const w = walkMin(v, a);
     const seat = altSeatHTML(a);
     const fee = a.fee.replace(/\([^)]*\)/g, '').split('·')[0].trim();
+    const hp = hoursParts(a.hours);
     return `<article class="altCard">
       <button class="altTop" type="button" data-act="alt" data-i="${i}" aria-label="${a.name} 상세 보기">
         <span class="rank">${i + 1}</span>
@@ -2272,8 +2415,9 @@ function altsHTML(v) {
         <div><span>금액</span><b>${fee}</b></div>
         <div><span>총 대수</span><b>${a.cap ? a.cap.toLocaleString() + '대' : '미공개'}</b></div>
         <div><span>${seat.label}</span><b style="color:${seat.color}">${seat.text}</b></div>
-        <div><span>운영</span><b>${a.hours.split('·')[0].trim()}</b></div>
+        <div><span>운영</span><b title="${escH(a.hours)}">${escH(hp.main)}</b></div>
       </div>
+      ${hp.rest ? `<p class="altHours">${escH(hp.rest)}</p>` : ''}
       ${seat.live
         ? `<div class="altBarWrap"><span class="altBar"><i style="width:${seat.pct}%;--c:${toneColor(seat.tone)}"></i></span><em>${a.kind}</em></div>`
         : `<div class="altBarWrap"><span class="altEst">${seat.sub || '평시 추정'} · 실시간 미연결</span><em>${a.kind}</em></div>`}
@@ -2654,6 +2798,7 @@ function openSheet() {
   const stLabel = { on: '연결됨', key: '키 필요', blocked: '8088 차단', error: '오류', loading: '확인 중' };
 
   $('#sheetBody').innerHTML = `
+    ${sloganHTML('inSheet')}
     <h3>이 화면의 숫자</h3>
     <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
@@ -2753,6 +2898,7 @@ function runAction(act, el) {
     closeDrawer(); render(null); return;
   }
   if (act === 'date') { state.date = el.dataset.d; state.pickHour = null; render(null); return; }
+  if (act === 'datepick') { openDatePick(); return; }
   if (act === 'page') { go(el.dataset.route); return; }
   if (act === 'resetfilter') { state.region = 'all'; state.type = 'all'; render(null); return; }
   if (act === 'alt') { go('alt/' + el.dataset.i); return; }
@@ -2919,6 +3065,8 @@ function boot() {
       return;
     }
     if (k === 'intro-later') { markIntro(); modalClose(); return; }
+    if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
+    if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
     if (k === 'promo-hide') { markPromo(false, true); modalClose(); return; }
   });
 

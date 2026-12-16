@@ -416,13 +416,26 @@ var KM = (function () {
         if (r.r > W - 6) out += (r.r - W + 6);
         if (r.t < topSafe) out += (topSafe - r.t) * 3;
         if (r.b > H - 8) out += (r.b - H + 8) * 3;
+        /* 확대·축소 버튼과 범례 자리에는 앉히지 않습니다(v6.5.1) */
+        if (!(r.r < W - 56 || r.b < H - 150 || r.t > H - 8)) out += 600;
+        if (!(r.b < H - 34)) out += 600;
         var score = over * 4 + out;
         if (score < bestScore) { bestScore = score; best = cands[i]; }
         if (score === 0) break;
       }
-      node.style.transform = 'translate(' + Math.round(best[0]) + 'px,' + Math.round(best[1]) + 'px)';
+      /* 후보가 모두 화면 밖이라도 잘려 보이지 않도록 보이는 자리로 누릅니다.
+         우측 끝에 붙은 주차장이 낼던 '우회' 라벨 잘림이 이 경우였습니다. */
+      var dx = best[0], dy = best[1];
+      var minL = 6, maxR = W - 6, minT = topSafe, maxB = H - 8;
+      var left = p.x + dx, top = p.y + dy;
+      if (left + w > maxR) left = maxR - w;
+      if (left < minL) left = minL;
+      if (top < minT) top = minT;
+      if (top + h > maxB) top = Math.max(minT, maxB - h);
+      dx = left - p.x; dy = top - p.y;
+      node.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
       node.classList.toggle('side', best[1] !== -h - 12 && it.kind !== 'dest');
-      placed.push({ l: p.x + best[0], t: p.y + best[1], r: p.x + best[0] + w, b: p.y + best[1] + h });
+      placed.push({ l: left, t: top, r: left + w, b: top + h });
     });
   }
 
