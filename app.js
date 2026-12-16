@@ -1436,6 +1436,54 @@ function closeSheet() {
 }
 
 /* ------------------------------------------------------------- 이벤트 바인딩 */
+/* 공통 액션 — 화면(#view)과 드로어 어느 쪽에서 눌러도 같게 동작 */
+function runAction(act, el) {
+  if (act === 'venue' || act === 'pickvenue') {
+    const id = el.dataset.id;
+    state.venId = id;
+    if (act === 'pickvenue') closeDrawer();
+    if (state.route === 'venue' || state.route === 'alt') { state.pickHour = null; render(null); return; }
+    state.pickHour = null; state.mapPin = null; state.zoom = 1; state.mx = null; state.my = null;
+    render(null);
+    const vw = $('#view'); if (vw) vw.scrollTop = 0;
+    return;
+  }
+  if (act === 'region') {
+    state.region = el.dataset.r;
+    const list = filteredVenues();
+    if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
+    closeDrawer(); render(null); return;
+  }
+  if (act === 'type') {
+    state.type = el.dataset.t;
+    const list = filteredVenues();
+    if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
+    closeDrawer(); render(null); return;
+  }
+  if (act === 'date') { state.date = el.dataset.d; state.pickHour = null; render(null); return; }
+  if (act === 'page') { go(el.dataset.route); return; }
+  if (act === 'resetfilter') { state.region = 'all'; state.type = 'all'; render(null); return; }
+  if (act === 'alt') { go('alt/' + el.dataset.i); return; }
+  if (act === 'alttab') { state.altTab = el.dataset.t; render(null); return; }
+  if (act === 'hour') {
+    const h = Number(el.dataset.h);
+    state.pickHour = state.pickHour === h ? null : h;
+    const box = el.closest('.barsBody');
+    if (box) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = stripHTML(venue());
+      box.replaceWith(tmp.firstElementChild);
+    }
+    return;
+  }
+  if (act === 'filter') { state.mapFilter = el.dataset.f; state.mapPin = null; render(null); return; }
+  if (act === 'drawer') { openDrawer(); return; }
+  if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
+  if (act === 'zoom') { zoomAction(el.dataset.z); return; }
+  if (act === 'calclot') { state.calcLot = el.dataset.lot; render(null); return; }
+  if (act === 'calch') { state.calcHours = Number(el.dataset.h); render(null); return; }
+}
+
 function bindPage() {
   const view = $('#view');
 
@@ -1453,62 +1501,7 @@ function bindPage() {
     }
     const el = e.target.closest('[data-act]');
     if (!el) return;
-    const act = el.dataset.act;
-
-    if (act === 'venue' || act === 'pickvenue') {
-      const id = el.dataset.id;
-      state.venId = id;
-      if (act === 'pickvenue') { closeDrawer(); }
-      if (state.route === 'venue' || state.route === 'alt') { state.pickHour = null; render(null); return; }
-      state.pickHour = null; state.mapPin = null; state.zoom = 1; state.mx = null; state.my = null;
-      render(null);
-      const vw = $('#view'); if (vw) vw.scrollTop = 0;
-      return;
-    }
-    if (act === 'region') {
-      state.region = el.dataset.r;
-      const list = filteredVenues();
-      if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
-      closeDrawer(); render(null); return;
-    }
-    if (act === 'type') {
-      state.type = el.dataset.t;
-      const list = filteredVenues();
-      if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
-      closeDrawer(); render(null); return;
-    }
-    if (act === 'date') {
-      state.date = el.dataset.d;
-      state.pickHour = null;
-      render(null);
-      return;
-    }
-    if (act === 'page') { go(el.dataset.route); return; }
-    if (act === 'resetfilter') { state.region = 'all'; state.type = 'all'; render(null); return; }
-    if (act === 'alt') { go('alt/' + el.dataset.i); return; }
-    if (act === 'alttab') { state.altTab = el.dataset.t; render(null); return; }
-    if (act === 'hour') {
-      const h = Number(el.dataset.h);
-      state.pickHour = state.pickHour === h ? null : h;
-      const box = el.closest('.barsBody');
-      if (box) {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = stripHTML(venue());
-        box.replaceWith(tmp.firstElementChild);
-      }
-      return;
-    }
-    if (act === 'filter') {
-      state.mapFilter = el.dataset.f;
-      state.mapPin = null;
-      render(null);
-      return;
-    }
-    if (act === 'drawer') { openDrawer(); return; }
-    if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
-    if (act === 'zoom') { zoomAction(el.dataset.z); return; }
-    if (act === 'calclot') { state.calcLot = el.dataset.lot; render(null); return; }
-    if (act === 'calch') { state.calcHours = Number(el.dataset.h); render(null); return; }
+    runAction(el.dataset.act, el);
   };
 
   view.onkeydown = (e) => {
@@ -1544,7 +1537,12 @@ function boot() {
   $('#liveChip').addEventListener('click', () => loadLive());
   $('#infoBtn').addEventListener('click', openSheet);
   $('#sheetWrap').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
-  $('#drawer').addEventListener('click', (e) => { if (e.target.closest('[data-dclose]')) closeDrawer(); });
+  $('#drawer').addEventListener('click', (e) => {
+    if (e.target.closest('[data-dclose]')) { closeDrawer(); return; }
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    runAction(el.dataset.act, el);
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!$('#sheetWrap').hidden) closeSheet();
