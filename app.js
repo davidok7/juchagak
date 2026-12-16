@@ -222,9 +222,8 @@ function eventStrip(v, date, ver) {
   const arrive = ver.arrive;
   const tone = (ver.tone === 'bad' || ver.tone === 'blocked' || ver.tone === 'warn') ? ' warn' : '';
   return `<div class="vEvent${tone}">
-    <span class="evK">${main.hall}</span>
-    <span class="evT">${main.title} <em>${main.start}~${main.end}</em>${extra > 0 ? ` <em>+${extra}</em>` : ''}</span>
-    ${arrive ? `<span class="evA">${hhmm(arrive)}까지 도착</span>` : '<span class="evA">우회 주차</span>'}
+    <div class="vE1"><span class="evK">${main.hall}</span><span class="evT">${main.title}${extra > 0 ? ` <em>+${extra}</em>` : ''}</span></div>
+    <div class="vE2"><b>${main.start}~${main.end}</b><span>${arrive ? hhmm(arrive) + '까지 도착 추천' : '우회 주차 권장'}</span></div>
   </div>`;
 }
 

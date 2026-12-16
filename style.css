@@ -571,7 +571,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
   scrollbar-width:none}
 .sectors::-webkit-scrollbar{display:none}
 .sector{
-  flex:0 0 auto; height:31px; padding:0 12px; border-radius:999px;
+  flex:0 0 auto; height:28px; padding:0 12px; border-radius:999px;
   border:1px solid var(--line); background:#fff;
   font-family:var(--font); font-size:11.5px; font-weight:600; color:var(--ink2);
   white-space:nowrap; cursor:pointer; transition:.15s;
@@ -579,7 +579,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .sector .n{font-size:10px; font-weight:600; color:var(--ink3); margin-left:3px}
 .sector.on{background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700}
 .sector.on .n{color:rgba(255,255,255,.6)}
-.sectorRow{display:flex; align-items:center; gap:7px; margin-top:2px}
+.sectorRow{display:flex; align-items:center; gap:7px; margin-top:1px}
 .sectorRow > b{flex:0 0 26px; font-size:10px; font-weight:700; color:var(--ink3); letter-spacing:.02em}
 
 /* ------------------------------------------------------------------ 날짜 칩 */
@@ -607,17 +607,21 @@ a.cta.ghost{border:1px solid #E9EFF4}
 
 /* ------------------------------------------------------- 결론 영역: 행사 줄 */
 .vEvent{
-  margin-top:9px; display:flex; align-items:center; gap:7px; min-width:0;
-  padding:8px 10px; border-radius:13px;
+  margin-top:9px; display:flex; flex-direction:column; gap:4px; min-width:0;
+  padding:9px 11px 10px; border-radius:13px;
   background:linear-gradient(100deg, rgba(47,107,255,.09), rgba(15,181,166,.09));
   border:1px solid rgba(47,107,255,.14);
 }
 .vEvent .evK{flex:0 0 auto; font-size:9.5px; font-weight:700; color:#23408F; background:#fff;
   border-radius:6px; padding:2px 5px; letter-spacing:-.01em}
+.vEvent .vE1{display:flex; align-items:center; gap:6px; min-width:0}
 .vEvent .evT{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:700; color:#16305C;
   letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .vEvent .evT em{font-style:normal; font-weight:600; color:#3A5378}
-.vEvent .evA{flex:0 0 auto; font-size:10.5px; font-weight:700; color:#0B8C82; white-space:nowrap}
+.vEvent .vE2{display:flex; align-items:center; gap:8px; font-size:11.5px; line-height:1.3}
+.vEvent .vE2 b{font-weight:700; color:#16305C; font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+.vEvent .vE2 span{font-weight:600; color:#0B8C82; font-variant-numeric:tabular-nums}
+.vEvent.warn .vE2 span{color:#B26A00}
 .vEvent.warn{background:linear-gradient(100deg, rgba(255,176,32,.14), rgba(255,77,79,.10));
   border-color:rgba(255,176,32,.28)}
 .vEvent.warn .evK{color:#8A5200}
