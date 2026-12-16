@@ -22,14 +22,21 @@
 > 이미 연결돼 있습니다. 실행 비용은 무료 한도(월 200만 요청·18만 vCPU초) 안에서 사실상 0원입니다.
 > 요청은 3분 캐시로 묶이므로 하루 수백 건 수준입니다.
 
-## 2. 붙여넣기 (한 블록)
+## 2. 붙여넣기 (두 번)
 
-아래 블록을 Cloud Shell에 통째로 붙여넣으면 됩니다. 인증키는 스크립트가 화면에 보이지 않게
-직접 물어봅니다(붙여넣고 Enter).
+**① 먼저 한 줄** — 인증키를 화면에 보이지 않게 입력합니다(붙여넣고 Enter).
+한 블록에 `read`를 섞으면 붙여넣은 다음 줄을 비밀번호로 먹어버리기 때문에 반드시 따로 합니다.
+
+```bash
+read -rsp "서울 열린데이터광장 인증키: " SEOUL_KEY; echo " → 저장됨(${#SEOUL_KEY}자)"
+```
+
+**② 이어서 아래 블록 전체** — 배포·확인까지 한 번에 진행합니다.
 
 ```bash
 # ── 주차각 서울 주차대수 프록시 (Cloud Run) ──────────────────────────────
 set -e
+[ -n "$SEOUL_KEY" ] || { echo "먼저 위 한 줄로 인증키를 넣어 주세요"; exit 1; }
 PROJECT_ID="$(gcloud config get-value project 2>/dev/null | head -1)"
 if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "(unset)" ]; then
   echo "프로젝트를 고르세요:"; gcloud projects list --format='value(projectId)'
@@ -38,8 +45,6 @@ fi
 echo "프로젝트: $PROJECT_ID   리전: asia-northeast3(서울)"
 gcloud config set project "$PROJECT_ID" -q
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com -q
-
-read -rsp "서울 열린데이터광장 인증키(SEOUL_API_KEY): " SEOUL_KEY; echo
 
 mkdir -p ~/juchagak-proxy && cd ~/juchagak-proxy
 BASE=https://raw.githubusercontent.com/davidok7/juchagak/main/deploy/cloudrun
