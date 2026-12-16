@@ -1609,13 +1609,13 @@ function calcHTML(v) {
   const hoursLabel = state.calcHours < 1 ? '30분' : state.calcHours + '시간';
   const freeNote = (mine.free && mine.rule.freeDeduct) ? ` · 최초 ${mine.free}분 무료` : '';
   const rawHasFree = mine.rule.raw.includes('최초 ' + mine.free + '분 무료');
-  const weekendNote = mine.mult > 1 ? ' · 주말 1.5배 적용' : '';
+  const weekendNote = (mine.mult > 1 && !mine.rule.raw.includes('1.5배')) ? ' · 주말 1.5배 적용' : '';
 
   const flatRow = disc && disc.status === 'flat' ? `
     <div style="margin-top:13px"><span class="calcLabel">관람객 정액 할인권</span></div>
     <div class="flatRow">
       <button class="flatBtn ${!flatOn ? 'on' : ''}" type="button" data-act="calcflat" data-k="none">일반 시간제</button>
-      ${disc.options.map((o) => `<button class="flatBtn ${flatOn && state.calcFlat === o.key ? 'on' : ''}" type="button" data-act="calcflat" data-k="${o.key}">${o.label} ${o.hours}시간 ${(o.won).toLocaleString()}원</button>`).join('')}
+      ${disc.options.map((o) => `<button class="flatBtn ${flatOn && state.calcFlat === o.key ? 'on' : ''}" type="button" data-act="calcflat" data-k="${o.key}">${o.label} ${o.hours}시간 ${((isWeekendDate(state.date) && o.weekendWon != null) ? o.weekendWon : o.won).toLocaleString()}원</button>`).join('')}
     </div>
     <p class="calcHint">${disc.status === 'flat' ? (sel.inPark ? disc.note : '우회 주차장은 정액 할인 대상이 아닙니다 · 공식 주차장에서만 적용됩니다.') : ''}</p>` : disc ? `
     <div style="margin-top:13px"><span class="calcLabel">관람객 정액 할인권</span></div>
