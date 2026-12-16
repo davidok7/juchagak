@@ -1733,7 +1733,7 @@ function calcHTML(v) {
       flatInfo = flatFee(v, r, minutes, flat);
       won = flatInfo.won; isFlat = true;
     }
-    return { ...r, won, rule, free, isFlat, flatInfo };
+    return { ...r, won, rule, free, mult: f.mult, isFlat, flatInfo };
   }).sort((a, b) => a.won - b.won);
 
   const mainRow = rows.find((r) => r.kind === 'main') || rows[0];
@@ -1746,8 +1746,9 @@ function calcHTML(v) {
 
   const conditionsOf = (r) => {
     const bits = [];
-    bits.push(String(r.rule.raw || '').replace(/·/g, '·'));
-    if (r.free && r.rule.freeDeduct) bits.push('최초 ' + r.free + '분 무료');
+    const raw = String(r.rule.raw || '').trim();
+    bits.push(raw);
+    if (r.free && r.rule.freeDeduct && !/무료/.test(raw)) bits.push('최초 ' + r.free + '분 무료');
     if (r.isFlat && r.flatInfo) bits.push(r.flatInfo.extra ? '정액 초과 ' + fmtWon(r.flatInfo.extra) : '정액권 적용');
     if (r.mult > 1) bits.push('주말 1.5배');
     if (!r.isFlat && r.rule.cap != null && r.won >= r.rule.cap) bits.push('1일 상한 적용');

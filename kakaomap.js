@@ -407,9 +407,9 @@ var KM = (function () {
     var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
 
     var W = elm.clientWidth || 360, H = elm.clientHeight || 420;
-    var top = o.mini ? 8 : num(o.safeTop, 0) + 14;
-    var bottom = o.mini ? 8 : num(o.safeBottom, 0) + 18;
-    var side = o.mini ? 10 : 20;
+    var top = o.mini ? 42 : num(o.safeTop, 0) + 14;
+    var bottom = o.mini ? 22 : num(o.safeBottom, 0) + 18;
+    var side = o.mini ? 56 : 20;
     var availW = Math.max(60, W - side * 2);
     var availH = Math.max(60, H - top - bottom);
 
