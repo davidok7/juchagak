@@ -60,6 +60,13 @@ SEOUL_BASE = "http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/"
 #   SEOUL_PROXY_URL = "https://juchagak-seoul-proxy-xxx-du.a.run.app"  → {URL}/seoul-parking?start=1&end=1000
 #   SEOUL_PROXY_URL = "https://.../seoul-parking.json"               → 그 파일을 그대로
 SEOUL_PROXY = (os.environ.get("SEOUL_PROXY_URL") or os.environ.get("SEOUL_PROXY") or "").rstrip("/")
+# 프록시가 잠깐 느리거나(캐시 MISS 때 상류 서울 API가 ~5초) 실패하면
+# 노트북 PC 러너(JuchagakSeoulSync)가 5분마다 갱신하는 정적 JSON으로 폴백합니다.
+SEOUL_PROXY_TIMEOUT = 5.8
+SEOUL_STATIC_FALLBACKS = (
+    "https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json",
+    "https://davidok7.github.io/juchagak/data/seoul_parking_live.json",
+)
 NATIONAL_API = "https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api"
 KOPIS_BASE = "https://www.kopis.or.kr/openApi/restful"
 KMA_API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
@@ -329,8 +336,20 @@ def _seoul_from_compact(raw):
     return {"list_total_count": raw.get("list_total_count"), "rows": rows}
 
 
+def _seoul_from_proxy_raw(raw):
+    """프록시(또는 정적 JSON) 응답 → 앱 공통 형태"""
+    if isinstance(raw, dict) and "GetParkingInfo" in raw:
+        return _seoul_from_raw(raw.get("GetParkingInfo") or {})
+    if isinstance(raw, dict) and isinstance(raw.get("rows"), list):
+        if raw.get("status") not in (None, "on"):
+            raise RuntimeError(f"proxy {raw.get('status')}: {raw.get('error') or raw.get('code') or ''}"[:160])
+        return _seoul_from_compact(raw)
+    raise RuntimeError("proxy 응답 형태를 해석할 수 없음")
+
+
 def _fetch_seoul():
-    """프록시가 설정돼 있으면 프록시로, 없으면 8088 직접(차단 환경에서는 실패)."""
+    """프록시가 설정돼 있으면 프록시로, 없으면 8088 직접(차단 환경에서는 실패).
+    프록시가 느리거나 잠깐 실패하면 노트북이 5분마다 갱신하는 정적 JSON으로 폴백한다."""
     if SEOUL_PROXY:
         if SEOUL_PROXY.endswith(".json"):
             url = SEOUL_PROXY
@@ -338,14 +357,18 @@ def _fetch_seoul():
             url = f"{SEOUL_PROXY}?start=1&end=1000"
         else:
             url = f"{SEOUL_PROXY}/seoul-parking?start=1&end=1000"
-        raw = _get_json(url, timeout=6.0)
-        if isinstance(raw, dict) and "GetParkingInfo" in raw:
-            return _seoul_from_raw(raw.get("GetParkingInfo") or {})
-        if isinstance(raw, dict) and isinstance(raw.get("rows"), list):
-            if raw.get("status") not in (None, "on"):
-                raise RuntimeError(f"proxy {raw.get('status')}: {raw.get('error') or raw.get('code') or ''}"[:160])
-            return _seoul_from_compact(raw)
-        raise RuntimeError("proxy 응답 형태를 해석할 수 없음")
+        try:
+            return _seoul_from_proxy_raw(_get_json(url, timeout=SEOUL_PROXY_TIMEOUT))
+        except Exception as e:  # noqa: BLE001 — 타임아웃·일시 오류 → 정적 JSON 폴백
+            last = e
+            for alt in SEOUL_STATIC_FALLBACKS:
+                try:
+                    raw = _get_json(alt, timeout=1.2)
+                    if isinstance(raw, dict) and raw.get("status") == "on" and raw.get("rows"):
+                        return _seoul_from_compact(raw)
+                except Exception:  # noqa: BLE001
+                    continue
+            raise last
     if not KEYS["seoul"]:
         raise RuntimeError("SEOUL_API_KEY missing")
     url = SEOUL_BASE.format(key=urllib.parse.quote(KEYS["seoul"], safe=""))
@@ -1036,7 +1059,7 @@ def live():
         "kopis": lambda: src_kopis(budget=5.0),
         "festivals": src_festivals,
     }
-    res = _run_parallel(tasks, 7.5)
+    res = _run_parallel(tasks, 8.4)
 
     wrec = res.get("weather") or _read_json("openmeteo.json") or {}
     krec = res.get("ksponco") or _read_json("ksponco.json") or {}

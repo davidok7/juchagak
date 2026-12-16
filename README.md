@@ -143,7 +143,7 @@ SEOUL_PROXY_URL=https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.ap
 
 (base 주소 `https://…run.app` 든 엔드포인트 `…/seoul-parking` 이든 둘 다 받습니다 — `app.py`·`app.js` 가 `?start=1&end=1000` 을 알맞게 붙입니다.)
 
-- `app.py`는 `SEOUL_PROXY_URL`이 있으면 그 주소로, 없으면 8088 직접 호출을 시도합니다. 프록시가 있으면 서울 인증키가 없어도 `sources.seoul-parking.status = "on"`입니다.
+- `app.py`는 `SEOUL_PROXY_URL`이 있으면 그 주소로, 없으면 8088 직접 호출을 시도합니다. 프록시가 있으면 서울 인증키가 없어도 `sources.seoul-parking.status = "on"`입니다. 프록시가 5.8초 안에 응답하지 않거나(캐시 MISS 때 상류 서울 API가 ~5초) 일시 오류면 노트북이 5분마다 갱신하는 `data/seoul_parking_live.json`(raw → Pages)으로 폴백합니다(api/live 병렬 예산 8.4초 · 미니앱 요청 한도 10초 안).
 - GitHub Pages는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy`에 같은 주소를 넣으면 브라우저가 프록시를 직접 호출합니다(백엔드 없어도 실시간 대수 표시). **2026-12-16 현재 위 Cloud Run 엔드포인트로 설정돼 있어 24시간 무중단 실시간 대수**를 받고, 프록시가 실패하면 `data/seoul_parking_live.json`(노트북 5분 갱신) → raw 순으로 폴백합니다.
 - 프록시가 없거나 응답이 없으면 지금처럼 `blocked`/`error`로 표시되고 빈자리는 추정 %로 나옵니다.
 - GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → Open-Meteo·KSPONCO 직접 호출로 동작합니다.

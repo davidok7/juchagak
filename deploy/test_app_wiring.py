@@ -97,6 +97,9 @@ def main():
     check("source status on (no seoul key)", entry["status"] == "on", json.dumps(entry, ensure_ascii=False))
 
     # 프록시 장애 → error(차단 아님)로 표시되고 화면은 계속 동작
+    # (이 시험에서는 실네트워크 정적 JSON 폴백을 끈다 — 폴백은 따로 시험)
+    saved_fallbacks = A.SEOUL_STATIC_FALLBACKS
+    A.SEOUL_STATIC_FALLBACKS = ()
     STATE["mode"] = "fail"
     A._write_json("seoul.json", {})
     rec = A._cached("seoul.json", 0, A._fetch_seoul, retry_fail=0)
@@ -104,6 +107,7 @@ def main():
     srcs2 = A._payload_sources({"ok": True, "data": {}}, {"ok": True, "data": 1}, rec,
                                {"ok": False}, {"ok": False}, {"ok": False}, {"ok": False})
     check("source status error", [s for s in srcs2 if s["id"] == "seoul-parking"][0]["status"] == "error")
+    A.SEOUL_STATIC_FALLBACKS = saved_fallbacks
 
     # 매칭(전국 표준데이터 × 실시간)이 이름으로 붙는지
     lots = [{"id": "x", "name": "세종로 공영주차장", "se": "공영", "cap": 1260,
