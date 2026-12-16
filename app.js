@@ -327,7 +327,8 @@ async function loadEventsLive() {
     } catch (e) { /* 다음 경로로 */ }
   }
   const p = PUBLIC_SOURCES.find((x) => x.id === 'events-live');
-  if (p && !state.eventsLive) p.status = 'error';
+  /* 미니앱은 바깥 주소를 못 읽지만 백엔드(api/live)가 직접 수집해 주므로 그때는 연결됨으로 둡니다 */
+  if (p && !state.eventsLive) p.status = state.kopis ? 'on' : 'error';
   return false;
 }
 
@@ -2705,7 +2706,7 @@ function openSheet() {
     <p>거점 사진(모두 Wikimedia Commons, 재사용 허용 라이선스): 올림픽공원 © Silas Low (CC BY-SA 4.0) · 잠실종합운동장 © Seoul Institute (CC BY 4.0) · 고척스카이돔 © redlegsfan21 (CC BY-SA 2.0) · 코엑스 퍼블릭 도메인 · 더현대 서울 © kallerna (CC BY-SA 4.0) · 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0).</p>
 
     <h3>알려진 제한</h3>
-    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. <b>행사 일정은 공연(KOPIS)·전시(AKEI)·축제(관광공사)를 매일 새로 받아 앞으로 120일치를 보여 줍니다.</b> 프로스포츠 경기 일정은 공개 API 가 없어 아직 반영 전이고, 서울시 주차요금 인상안(2026-11-26 입법예고)도 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 

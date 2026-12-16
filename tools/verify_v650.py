@@ -164,6 +164,8 @@ def main():
         box = stage.bounding_box()
         vb0 = page.evaluate("() => { const s=document.querySelector('#mapStage > svg'); return s && s.getAttribute('viewBox'); }")
         mode = page.evaluate("() => { const k=document.querySelector('#mapStage .kmap'); return k ? (k.dataset.live==='1' ? 'kakao' : 'kakao-loading') : 'svg'; }")
+        def pg_center():
+            return page.evaluate("() => { try { const d = KM.debug(); return JSON.stringify(d[0].center); } catch (e) { return ''; } }")
         def touch_drag(dx, dy, steps=10):
             cdp = ctx.new_cdp_session(page)
             cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -186,7 +188,16 @@ def main():
             ok("터치 한 손가락 드래그로 지도 이동(SVG 폴백)", moved >= 1, vbs)
             shot("07_map_after_drag")
         else:
-            ok("지도 모드", True, mode + " (카카오맵 — 이동은 카카오맵 자체 처리, 이 기기에서는 SDK 미로딩)")
+            # 카카오맵: KM.debug() 의 center 가 바뀌는지로 끌기를 확인합니다
+            def kc():
+                return pg_center()
+            before = kc()
+            touch_drag(-110, -70)
+            after1 = kc()
+            touch_drag(140, 100)
+            after2 = kc()
+            ok("터치 한 손가락 드래그로 지도 이동(카카오맵)", len({before, after1, after2}) >= 2, [before, after1, after2])
+            shot("07_map_after_drag")
         ok("지도 모드 기록", True, mode)
         shot("07_map")
 
