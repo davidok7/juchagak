@@ -381,6 +381,8 @@ function mapSVG(v, opts) {
     if (o.safeTop != null) {
       mark({ l: vx, t: vy, r: vx + vw, b: vy + (o.safeTop + 4) * inv });                  /* 상단 컨트롤 오버레이 */
       mark({ l: vx, t: vy + (o.safeTop + 4) * inv, r: vx + 34 * inv, b: vy + (o.safeTop + 42) * inv }); /* 북쪽 화살표 */
+      /* '지도 밖' 칩 자리(최대 폭) — 핀 수는 뒤에서 세지만 추천 배지가 이 자리를 먼저 차지하지 않게 미리 비워 둡니다 */
+      mark({ l: vx, t: vy + (o.safeTop + 44) * inv, r: vx + 172 * inv, b: vy + (o.safeTop + 70) * inv });
     }
     if (o.safeBottom != null) {
       mark({ l: vx, t: vy + vh - (o.safeBottom + 50) * inv, r: vx + vw, b: vy + vh });     /* 핀 카드 + 범례 */
