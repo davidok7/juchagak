@@ -390,16 +390,18 @@ function mapSVG(v, opts) {
           L${(mx2 - dx * cs + dy * cs * 0.7).toFixed(1)} ${(my2 - dy * cs - dx * cs * 0.7).toFixed(1)}"
           fill="none" stroke="#0EA79A" stroke-width="${2 * zs}" stroke-linecap="round" stroke-linejoin="round"/>`);
       });
-      /* '진입 동선' 라벨 */
-      const lw = labelW('진입 동선', 8.4) + 12;
-      const lx = clampN(midx + nx * (22 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
-      const ly = clampN(midy + ny * (22 / zs), 16, H - 8);
-      out.push(`<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
-        <rect x="${(-lw / 2).toFixed(1)}" y="${(-7.6 / zs).toFixed(1)}" width="${lw.toFixed(1)}" height="${15 / zs}"
-          rx="${7.5 / zs}" fill="#FFFFFF" stroke="#0EA79A" stroke-width="${1.2 / zs}"/>
-        <text x="0" y="${(3 / zs).toFixed(1)}" text-anchor="middle" font-size="${8.4 / zs}" font-weight="700"
-          fill="#0B8C82" style="letter-spacing:-.02em">진입 동선</text></g>`);
-      placed.push({ l: lx - lw / 2, r: lx + lw / 2, t: ly - 9, b: ly + 9 });
+      /* '진입 동선' 라벨 — 동선이 짧으면 생략(핀·배지와 겹치지 않게) */
+      if (len >= 118) {
+        const lw = labelW('진입 동선', 8.4) + 12;
+        const lx = clampN(midx + nx * (22 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
+        const ly = clampN(midy + ny * (22 / zs), 16, H - 8);
+        out.push(`<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
+          <rect x="${(-lw / 2).toFixed(1)}" y="${(-7.6 / zs).toFixed(1)}" width="${lw.toFixed(1)}" height="${15 / zs}"
+            rx="${7.5 / zs}" fill="#FFFFFF" stroke="#0EA79A" stroke-width="${1.2 / zs}"/>
+          <text x="0" y="${(3 / zs).toFixed(1)}" text-anchor="middle" font-size="${8.4 / zs}" font-weight="700"
+            fill="#0B8C82" style="letter-spacing:-.02em">진입 동선</text></g>`);
+        placed.push({ l: lx - lw / 2, r: lx + lw / 2, t: ly - 9, b: ly + 9 });
+      }
     }
   }
 
@@ -513,8 +515,8 @@ function mapSVG(v, opts) {
       <circle r="${8.4 / zs}" fill="#0EA79A" stroke="#FFFFFF" stroke-width="${2 / zs}"/>
       <text y="${3.4 / zs}" text-anchor="middle" font-size="${9.6 / zs}" font-weight="700" fill="#FFFFFF">${n}</text>
     </g>`;
-    if (a) { const q = pr.xy(a.lat, a.lng); out.push(badge({ x: q.x - 13 / zs, y: q.y - 13 / zs }, '1')); }
-    if (b) { const q = pr.xy(b.lat, b.lng); out.push(badge({ x: q.x + 13 / zs, y: q.y - 13 / zs }, '2')); }
+    if (a) { const q = pr.xy(a.lat, a.lng); out.push(badge({ x: q.x - 9 / zs, y: q.y + 13 / zs }, '1')); }
+    if (b) { const q = pr.xy(b.lat, b.lng); out.push(badge({ x: q.x + 9 / zs, y: q.y + 13 / zs }, '2')); }
   }
 
   /* 9. 북쪽 화살표 (좌상단 — 확대 배지와 겹치지 않게) */

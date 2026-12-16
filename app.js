@@ -834,19 +834,21 @@ function mapPageHTML(v) {
       ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect })}
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
-      <div class="mapOverlay">
-        <div class="legend" aria-hidden="true">
-          <div><span class="lgDot" style="background:#16C47F"></span>공식 P<span style="margin-left:5px"><span class="lgDot" style="background:#FFB020"></span></span>혼잡<span style="margin-left:5px"><span class="lgDot" style="background:#FF4D4F"></span></span>만차</div>
-          <div><span class="lgGate"></span>진입 입구<span style="margin-left:6px"><span class="lgDash"></span></span>우회 주차</div>
-          <div><span class="lgRoute"></span>추천 진입 동선</div>
-        </div>
+      <div class="legendBar" aria-hidden="true">
+        <span><i class="lgDot" style="background:#16C47F"></i>공식P</span>
+        <span><i class="lgDot" style="background:#FFB020"></i>혼잡</span>
+        <span><i class="lgDot" style="background:#FF4D4F"></i>만차</span>
+        <span><i class="lgDash"></i>우회</span>
+        <span><i class="lgGate"></i>입구</span>
+        <span><i class="lgRoute"></i>진입 동선</span>
+        <span class="attr">© OpenStreetMap</span>
       </div>
       <div class="zoomCtl">
         <button type="button" data-act="zoom" data-z="in" aria-label="지도 확대">＋</button>
         <button type="button" data-act="zoom" data-z="out" aria-label="지도 축소">−</button>
         <button type="button" data-act="zoom" data-z="reset" aria-label="지도 원래대로">⌖</button>
       </div>
-      <div class="mapAttr">© OpenStreetMap</div>
+      <div class="mapAttr"></div>
     </div>
 
     <div class="pinCard" id="pinCard">${pinCardHTML(v, pin)}</div>

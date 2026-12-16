@@ -843,3 +843,19 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .rail, .sectors, .calcLotRow, .filters, .drBody{scrollbar-width:none; -ms-overflow-style:none}
 .rail::-webkit-scrollbar, .sectors::-webkit-scrollbar, .calcLotRow::-webkit-scrollbar,
 .filters::-webkit-scrollbar, .drBody::-webkit-scrollbar{display:none; width:0; height:0}
+
+/* 지도 하단 범례 띠 (지도를 가리지 않게) */
+.legendBar{position:absolute; left:0; right:0; bottom:0; z-index:4;
+  display:flex; align-items:center; gap:9px; padding:6px 9px;
+  background:rgba(255,255,255,.9); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  border-top:1px solid rgba(232,238,243,.95);
+  font-size:8.5px; font-weight:600; color:var(--ink2); white-space:nowrap;
+  pointer-events:none; overflow:hidden}
+.legendBar span{display:inline-flex; align-items:center; gap:3px}
+.legendBar .lgDot{width:7px; height:7px; box-shadow:0 0 0 1px #fff}
+.legendBar .lgDash{width:10px; border-top:2px dashed #2F6BFF}
+.legendBar .lgRoute{width:10px; border-top:2.5px solid #0EA79A}
+.legendBar .lgGate{width:7px; height:7px; border-radius:2px; background:#1D2B3A}
+.legendBar .attr{margin-left:auto; font-size:7.5px; color:#9AA8B4; font-weight:500}
+.zoomCtl{bottom:34px}
+.mapAttr{display:none}
