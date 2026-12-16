@@ -1255,13 +1255,15 @@ function bindMapGestures() {
       wy: c.y + (my - (r.top + r.height / 2)) / sc
     };
     mode = 'pinch'; moved = true; multiAt = Date.now();
+    pts.forEach((_, id) => { try { stage.setPointerCapture(id); } catch (err) { /* noop */ } });
   };
 
   stage.addEventListener('pointerdown', (e) => {
     if (e.target.closest && e.target.closest('.zoomCtl')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!svgNow()) return;
-    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    /* 포인터 캡처는 '끌기'가 시작된 뒤에만 겁니다.
+       (탭 즉시 캡처하면 지도 안의 버튼(지도 밖 칩 등)에 click이 닿지 않습니다) */
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     stage.classList.add('grabbing');
     if (pts.size === 1) startPan(e);
@@ -1274,7 +1276,10 @@ function bindMapGestures() {
     const r = box();
     if (mode === 'pan') {
       const dx = e.clientX - g0.x, dy = e.clientY - g0.y;
-      if (!moved && Math.hypot(dx, dy) > 4) moved = true;
+      if (!moved && Math.hypot(dx, dy) > 4) {
+        moved = true;
+        try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+      }
       if (!moved) return;
       state.zoom = g0.z;
       state.mx = g0.cx - dx / g0.sc;
