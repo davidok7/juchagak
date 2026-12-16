@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.1';
+const VERSION = 'v6.6.2';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -29,6 +29,7 @@ const SHARE_APP_URL = 'https://davidok7.github.io/juchagak/';
 const SHARE_DOWNLOAD_URL = SHARE_APP_URL;   /* 스토어 링크가 생기면 이 상수만 교체 */
 const NAV_GUIDE_SKIP_KEY = 'juchagak.navguide.skip.v1';
 const NAV_AWAY_KEY = 'juchagak.navaway.v1';
+const RC_DISMISS_KEY = 'juchagak.returncue.dismissed.v1';
 const LAST_NAV_KEY = 'juchagak.lastnav.v1';
 const DETOUR_KEY = 'juchagak.detour.v1';
 const BLOCKED_KEY = 'juchagak.blocked.v1';
@@ -67,7 +68,7 @@ const state = {
   extra: 0,
   kopis: null, pubAlts: null, festivals: null, facilities: null, kma: null, seoul: null, counts: null,
   /* v6.5 — 자동 갱신 행사 일정·팝업 슬롯 */
-  eventsLive: null, eventsLiveAt: null, eventsLiveSrc: '',
+  eventsLive: null, eventsLiveAt: null, eventsLiveSrc: '', eventsLiveCounts: null,
   promo: null, home: null, travelOverride: null,
   /* v6.6 — 오늘의 우회 전환·막힘 제보·익명 카운트·내비 복귀 안내 */
   detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
@@ -147,8 +148,7 @@ function openLegal(doc) {
       (typeof window.initialData === 'undefined')
         ? ` · <a class="legalLink" href="${doc}.html" target="_blank" rel="noopener">웹에서 크게 보기</a>` : ''}</p>
     <p class="sheetFine">시행일 ${(window.LEGAL && window.LEGAL.updated) || '2026-12-17'}</p>`;
-  $('#sheetWrap').hidden = false;
-  document.body.style.overflow = 'hidden';
+  showSheetOverlay('legal');
   const body = $('#sheetBody');
   if (body) body.scrollTop = 0;
 }
@@ -336,6 +336,7 @@ async function loadEventsLive() {
       state.eventsLive = j.venues;
       state.eventsLiveAt = j.generated_at || '';
       state.eventsLiveSrc = src === EVENTS_LIVE.local ? 'Pages JSON' : 'raw.githubusercontent';
+      if (j.counts && typeof j.counts === 'object') state.eventsLiveCounts = j.counts;
       if (j.festivals && typeof j.festivals === 'object') state.festivals = j.festivals;
       if (j.facilities && typeof j.facilities === 'object' && !state.facilities) state.facilities = j.facilities;
       const p = PUBLIC_SOURCES.find((x) => x.id === 'events-live');
@@ -421,13 +422,18 @@ function levelWord(lv) { return lv && lv.k === 1 ? '한산' : (lv ? lv.label : '
 function basisLabel(ver) {
   return ver.basis === 'now' ? '지금 실시간 기준' : ver.basis === 'pred' ? '지금 예측 기준' : '도착 기준';
 }
+/* 실시간 주차대수가 연결되지 않은 거점에서도 실망하지 않도록 — 이 카드가 어떤 기준으로 안내하는지 한 줄로 밝힙니다. */
+function liveFallbackNote(st) {
+  if (st.live) return '';
+  return '<p class="vFallback">실시간 미제공 구역이지만 행사 시간대 기준 추천 동선을 안내합니다</p>';
+}
 function liveStampText() {
   const at = state.live && state.live.at;
   if (!at) return '';
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
-/* 주차 '대수'를 빈자리로 오인하지 않도록 주차된 대수 / 전체 면수 · 잔여 면수를 함께 적습니다.
-   실시간 값이 연결되지 않았으면 같은 형식 뒤에 (예측)을 붙입니다. */
+/* 주차 '대수'를 빈자리로 오인하지 않도록 주차된 대수 / 전체 대수 · 빈자리 대수를 함께 적습니다.
+   빈자리 부분은 굵게 강조하고, 실시간 값이 연결되지 않았으면 같은 형식 뒤에 (예측)을 붙입니다. */
 function nowParkingMeta(v, st) {
   const cap = Number(v.capacity) || 0;
   if (!cap) return '';
@@ -436,12 +442,12 @@ function nowParkingMeta(v, st) {
     const pct = clamp(Math.round(parked / cap * 100), 0, 100);
     const remain = Math.max(0, cap - parked);
     const stamp = liveStampText();
-    return `현재 주차 ${parked.toLocaleString()} / ${cap.toLocaleString()}면 (${pct}%) · 잔여 약 ${remain.toLocaleString()}면${stamp ? ` · ${stamp} 기준` : ''}`;
+    return `현재 주차 ${parked.toLocaleString()} / ${cap.toLocaleString()}대 (${pct}%) · <strong>빈자리 약 ${remain.toLocaleString()}대</strong>${stamp ? ` · ${stamp} 기준` : ''}`;
   }
   const pct = clamp(Math.round(st.pct), 0, 100);
   const parked = Math.round(cap * pct / 100);
   const remain = Math.max(0, cap - parked);
-  return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}면 (${pct}%) · 잔여 약 ${remain.toLocaleString()}면 (예측)`;
+  return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}대 (${pct}%) · <strong>빈자리 약 ${remain.toLocaleString()}대</strong> (예측)`;
 }
 
 function computeVerdict(v, date) {
@@ -796,7 +802,7 @@ function anonCommit(key) {
 /* 누적 클릭 수는 시간창·중복 방지가 없는 집계라 사람 수로 읽히는 문구를 쓰지 않습니다.
    우회 전환이 적용된 카드에는 사실 그대로 '입출구 분산 안내가 적용된 대체 주차장입니다'만 보여 줍니다. */
 const ANON_APPLIED_TEXT = '입출구 분산 안내가 적용된 대체 주차장입니다';
-const ANON_IDLE_TEXT = '익명 제보 · 분산 클릭만 집계해요';
+const ANON_IDLE_TEXT = '개인정보 없이 분산 안내만 집계해요';
 function anonBadgeText() { return ANON_APPLIED_TEXT; }
 function updateAnonBadges(venueId) {
   const list = document.querySelectorAll('[data-anon-venue]');
@@ -1027,6 +1033,7 @@ function launchNav(info) {
   safeJsonSet(NAV_AWAY_KEY, rec);
   state.navAway = rec;
   state.justReturned = false;
+  try { sessionStorage.removeItem(RC_DISMISS_KEY); } catch (e) { /* noop */ }
   const appKey = info.app || navAppKey(info.label, info.href);
   if (appKey) {
     state.lastNav = { app: appKey, at: Date.now(), date: isoDate() };
@@ -1062,12 +1069,24 @@ function clearNavAway() {
   state.justReturned = false;
   updateReturnCue();
 }
+/* 복귀 배너는 1회성 — ×로 닫은 그 내비 건은 이 세션 동안 다시 띄우지 않습니다. */
+function isRcDismissed(na) {
+  if (!na) return false;
+  try {
+    const d = JSON.parse(sessionStorage.getItem(RC_DISMISS_KEY) || 'null');
+    return !!(d && d.venueId === na.venueId && Number(d.at) === Number(na.at));
+  } catch (e) { return false; }
+}
+function markRcDismissed(na) {
+  if (!na) return;
+  try { sessionStorage.setItem(RC_DISMISS_KEY, JSON.stringify({ venueId: na.venueId, at: na.at })); } catch (e) { /* noop */ }
+}
 function updateReturnCue() {
   const box = $('#returnCue');
   if (!box) return;
   const na = currentNavAway();
   const v = venue();
-  const show = !!(na && state.justReturned && na.venueId === v.id && (state.route === 'home' || state.route === 'venue'));
+  const show = !!(na && !isRcDismissed(na) && state.justReturned && na.venueId === v.id && (state.route === 'home' || state.route === 'venue'));
   if (!show) {
     box.hidden = true; box.innerHTML = ''; document.body.classList.remove('hasReturnCue');
     return;
@@ -1075,9 +1094,9 @@ function updateReturnCue() {
   box.hidden = false;
   document.body.classList.add('hasReturnCue');
   box.innerHTML = `<div class="rcCard" role="region" aria-label="내비에서 돌아오셨나요">
-    <button class="rcX" type="button" data-rcc="dismiss" aria-label="복귀 안내 닫기">×</button>
-    <p class="rcKicker">🚘 내비에서 돌아오셨나요?</p>
-    <p class="rcSub">현재 안내: ${escH(na.entry || '')} · 막히면 아래 버튼 하나로 우회해요</p>
+    <button class="rcX" type="button" data-rcc="dismiss" aria-label="복귀 안내 닫기 — 다시 띄우지 않아요" title="닫기 (다시 띄우지 않아요)">×</button>
+    <p class="rcKicker">🚘 내비에서 돌아오셨나요? <em class="rcOnce">1회성 안내 · 닫으면 다시 안 떠요</em></p>
+    <p class="rcSub">현재 안내: ${escH(na.entry || '')}</p>
     <button class="jamBig" type="button" data-rcc="now">${JAM_BTN_HTML}</button>
   </div>`;
 }
@@ -1222,7 +1241,7 @@ function fitSharePreview() {
   const ta = $('#sharePreview');
   if (!ta) return;
   ta.style.height = 'auto';
-  const h = Math.min(260, Math.max(80, ta.scrollHeight + 2));
+  const h = Math.min(290, Math.max(80, ta.scrollHeight + 2));
   ta.style.height = h + 'px';
 }
 function openShareFallback(info) {
@@ -1450,7 +1469,7 @@ function renderLiveChips() {
   chip.classList.remove('on', 'fail');
   if (hasWx && at) {
     chip.classList.add('on');
-    txt.textContent = `실시간 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    txt.textContent = `방금 확인 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   } else {
     chip.classList.add('fail');
     txt.textContent = '예측 기준';
@@ -1486,12 +1505,15 @@ function onRoute() {
   render(dir);
   const view = $('#view');
   if (view) view.scrollTop = 0;
+  markRouteEntry();
+  maybeArmHomeGuard();
 }
 
 /* ------------------------------------------------------------------- 렌더 */
 function render(dir) {
   const view = $('#view');
   if (!view) return;
+  renderLiveChips();
   const v = venue();
   let html = '';
   if (state.route === 'home') html = homeHTML(v);
@@ -1597,7 +1619,7 @@ function homeHTML(v) {
   return `
   ${filterBar(list)}
 
-  <section class="pick" style="margin-top:6px">
+  <section class="pick" style="margin-top:2px">
     <div class="secHead"><h2>어디 가나요?</h2>
       <span class="secTag">좌우로 넘겨 보세요</span></div>
     <div class="rail" id="venueRail" role="group" aria-label="거점 선택">${venueChips(list, v)}</div>
@@ -1616,7 +1638,7 @@ function homeHTML(v) {
     <div class="rail dates" id="dateRail" role="group" aria-label="날짜 선택">${dateChips(v)}</div>
   </section>
 
-  <article class="heroCard" data-tone="${ver.tone}">
+  <article class="heroCard${st.live ? '' : ' noLive'}" data-tone="${ver.tone}">
     <div class="heroPhoto" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
       <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
       <div class="shade"></div>
@@ -1636,6 +1658,7 @@ function homeHTML(v) {
           <p class="vMeta">${ver.meta}</p>
         </div>
       </div>
+      ${liveFallbackNote(st)}
       ${blockedNowHTML(v, true)}
       ${eventStrip(v, state.date, ver)}
       <div class="heroCta">
@@ -1758,6 +1781,7 @@ function venueHTML(v) {
         <p class="vMeta">${ver.meta}</p>
       </div>
     </div>
+    ${liveFallbackNote(st)}
     ${eventStrip(v, state.date, ver)}
   </section>
 
@@ -2085,9 +2109,88 @@ function scheduleNotify(title, body, atMs) {
   return true;
 }
 
+/* ------------------------------------------- 오버레이 히스토리 (폰 뒤로가기 대응)
+   모달·바텀시트·드로어를 열 때 history.pushState 로 1칸 쌓고, popstate 가 오면
+   가장 위에 열린 오버레이 하나만 닫습니다. UI(×·닫기)로 닫을 때는 history.back() 으로
+   그 칸을 조용히 되돌려(popstate 무시) 히스토리가 꼬이지 않게 합니다. */
+const overlayStack = [];   /* [{ key: 'modal'|'sheet'|'drawer', id }] — 열린 순서 */
+let overlaySilentPops = 0; /* UI 닫기로 생긴 history.back() — popstate에서 1회 무시 */
+let leavingApp = false;    /* '네, 닫어 주세요'로 앱을 나가는 중 — 가드 재장전 금지 */
+
+function historyPushOverlay(key, id) {
+  overlayStack.push({ key: key, id: id });
+  try { history.pushState({ hg: 'overlay', key: key, id: id }, ''); } catch (e) { /* 히스토리 막힌 환경 */ }
+}
+function historyReplaceOverlay(key, id) {
+  const top = overlayStack[overlayStack.length - 1];
+  if (!top || top.key !== key) return false;
+  top.id = id;
+  try { history.replaceState({ hg: 'overlay', key: key, id: id }, ''); } catch (e) { /* noop */ }
+  return true;
+}
+function historyPopOverlay(key) {
+  let idx = -1;
+  for (let i = overlayStack.length - 1; i >= 0; i--) {
+    if (overlayStack[i].key === key) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  const wasTop = idx === overlayStack.length - 1;
+  overlayStack.splice(idx, 1);
+  if (!wasTop) return;
+  overlaySilentPops++;
+  try { history.back(); } catch (e) { overlaySilentPops = Math.max(0, overlaySilentPops - 1); }
+}
+/* DOM만 닫기 — popstate 가 이미 히스토리를 되돌린 경우 */
+function closeOverlayDom(key) {
+  if (key === 'modal') removeModalDom();
+  else if (key === 'sheet') hideSheetDom();
+  else if (key === 'drawer') hideDrawerDom();
+}
+
+/* 홈 기본 화면 가드 — 뒤로가기 1회는 앱 밖으로 나가지 않고 '앱을 닫을까요?' 확인을 띄웁니다 */
+function pushHomeGuard() {
+  try { history.pushState({ hg: 'guard' }, ''); } catch (e) { /* noop */ }
+}
+function markRouteEntry() {
+  try {
+    const st = history.state;
+    if (!st || (st.hg !== 'guard' && st.hg !== 'overlay')) history.replaceState({ hg: 'route' }, '', location.href);
+  } catch (e) { /* noop */ }
+}
+function maybeArmHomeGuard() {
+  if (state.route !== 'home') return;
+  if (history.state && history.state.hg === 'guard') return;
+  pushHomeGuard();
+}
+function onOverlayPopState() {
+  if (overlaySilentPops > 0) { overlaySilentPops--; return; }
+  if (leavingApp) return;
+  /* location.hash 변경(라우트 이동)도 popstate 를 함께 발생시킵니다 — 이때 새 항목 state 는 null.
+     우리가 state(hg)를 심어 둔 항목(가드·오버레이·라우트)으로 돌아온 경우만 처리합니다. */
+  if (!history.state || !history.state.hg) return;
+  if (overlayStack.length) {
+    /* 가장 위에 열린 오버레이 하나만 닫고 현재 화면·라우트는 그대로 둡니다 */
+    const rec = overlayStack.pop();
+    closeOverlayDom(rec.key);
+    return;
+  }
+  /* 홈에서 가드가 소비되면 곧바로 다시 걸고 종료 확인을 띄웁니다.
+     (다른 화면에서 가드 항목으로 되돌아온 경우는 history.state.hg==='guard' 이므로 제외) */
+  if (state.route === 'home' && !(history.state && history.state.hg === 'guard')) {
+    pushHomeGuard();
+    openExitConfirm();
+  }
+}
+
 /* 초대형 모달 한 벌 — 첫 실행 안내와 팝업 슬롯이 같은 틀을 쏩니다 */
+function removeModalDom() {
+  const w = $('#modalWrap');
+  if (w) w.remove();
+  if ($('#sheetWrap').hidden && $('#drawer').hidden) document.body.style.overflow = '';
+}
 function modalOpen(cls, inner, label) {
-  modalClose();
+  const had = !!$('#modalWrap');
+  if (had) removeModalDom();   /* 다른 모달로 교체 — 히스토리 칸은 그대로 재사용 */
   const w = document.createElement('div');
   w.className = 'modalWrap';
   w.id = 'modalWrap';
@@ -2095,12 +2198,48 @@ function modalOpen(cls, inner, label) {
     <section class="modalBox ${cls || ''}" role="dialog" aria-modal="true" aria-label="${escH(label || '안내')}">${inner}</section>`;
   document.body.appendChild(w);
   document.body.style.overflow = 'hidden';
+  if (had && historyReplaceOverlay('modal', cls || 'modal')) return w;
+  historyPushOverlay('modal', cls || 'modal');
   return w;
 }
 function modalClose() {
   const w = $('#modalWrap');
-  if (w) w.remove();
-  document.body.style.overflow = '';
+  if (!w) return;
+  removeModalDom();
+  historyPopOverlay('modal');
+}
+
+/* 홈에서 뒤로가기 — 앱 닫기 확인 */
+function openExitConfirm() {
+  modalOpen('exitModal', `
+    <div class="mdHead"><span class="mdTag">나가기</span><h2>앱을 닫을까요?</h2></div>
+    <p class="mdLead">지금 보시던 주차 안내 화면에서 나가게 됩니다.</p>
+    <div class="ngAct">
+      <button class="cta wide" type="button" data-mact="exit-yes">네, 닫어 주세요</button>
+      <button class="cta ghost wide" type="button" data-mact="exit-no">아니요, 계속 보기</button>
+    </div>
+  `, '앱 닫기 확인');
+}
+function closeExitAndLeave() {
+  modalClose();   /* 확인 시트의 오버레이 칸을 되돌려 가드 위로 복귀 */
+  setTimeout(() => {
+    try { window.close(); } catch (e) { /* noop */ }
+    setTimeout(() => {
+      try { if (window.closed) return; } catch (e) { /* noop */ }
+      /* 일반 탭은 window.close()가 막히므로 가드·홈 히스토리를 지나 이전 페이지로 나갑니다 */
+      leavingApp = true;
+      history.back();                        /* 가드 → 홈 라우트 항목 */
+      setTimeout(() => {
+        history.back();                      /* 홈 라우트 항목 → 이전 페이지(있으면) */
+        setTimeout(() => {
+          leavingApp = false;
+          /* 이전 페이지가 없어 아직 이 문서에 남아 있으면 가드를 다시 걸고 안내 */
+          pushHomeGuard();
+          toast('이 탭의 닫기(×) 버튼을 누르면 나갈 수 있어요');
+        }, 400);
+      }, 220);
+    }, 160);
+  }, 80);
 }
 
 /* 아주 짧은 안내 — 시스템 팝업이 없는 화면(미니앱)에서도 보이도록 화면 안 토스트로 알립니다 */
@@ -3421,19 +3560,70 @@ function renderDrawer() {
 function openDrawer() {
   const d = $('#drawer');
   if (!d) return;
+  const was = !d.hidden;
   renderDrawer();
   d.hidden = false;
   $('#menuBtn').setAttribute('aria-expanded', 'true');
+  if (was) historyReplaceOverlay('drawer', 'drawer');
+  else historyPushOverlay('drawer', 'drawer');
 }
-function closeDrawer() {
+function hideDrawerDom() {
   const d = $('#drawer');
   if (!d) return;
   d.hidden = true;
   $('#menuBtn').setAttribute('aria-expanded', 'false');
 }
+function closeDrawer() {
+  const d = $('#drawer');
+  if (!d || d.hidden) return;
+  hideDrawerDom();
+  historyPopOverlay('drawer');
+}
 
 /* ------------------------------------------------------------- 정보 시트 */
 const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개' };
+
+function showSheetOverlay(id) {
+  const wrap = $('#sheetWrap');
+  const was = !!(wrap && !wrap.hidden);
+  if (wrap) wrap.hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (was) historyReplaceOverlay('sheet', id || 'sheet');
+  else historyPushOverlay('sheet', id || 'sheet');
+}
+function hideSheetDom() {
+  const wrap = $('#sheetWrap');
+  if (wrap) wrap.hidden = true;
+  if (!$('#modalWrap')) document.body.style.overflow = '';
+}
+
+/* 정보 시트 — 공공 API 연동 현황을 사용자 문장으로 요약 (0건/대기 같은 디버그 표기 대신) */
+function publicApiSummary(pubs, seoulSt) {
+  const c = state.counts;
+  if (c) {
+    const bits = [];
+    const nl = Number(c.national_lots || 0);
+    const ke = Number(c.kopis_events || 0);
+    const kp = Number(c.kopis_performances || 0);
+    const fe = Number(c.festivals || 0);
+    if (nl > 0) bits.push(`주변 공영주차장 ${nl}곳`);
+    if (ke > 0) bits.push(`예정된 공연 ${ke}건${kp > 0 ? `(공연 ${kp}개)` : ''}`);
+    if (fe > 0) bits.push(`주변 축제 ${fe}건`);
+    if (seoulSt === 'on' && Number(c.seoul_live || 0) > 0) bits.push(`서울 실시간 주차장 ${c.seoul_live}곳`);
+    return bits.length ? bits.join(' · ') : '예정된 공연·축제 없음';
+  }
+  const ec = state.eventsLiveCounts;
+  const sumOf = (o) => (o && typeof o === 'object')
+    ? Object.values(o).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0) : null;
+  const bits = [];
+  if (pubs && pubs.length) bits.push(`주변 공영주차장 ${pubs.length}곳`);
+  const evN = ec && ec.events != null ? Number(ec.events) : sumOf(state.eventsLive);
+  const feN = ec && ec.festivals != null ? Number(ec.festivals) : sumOf(state.festivals);
+  if (evN != null && evN > 0) bits.push(`예정된 공연·전시 ${evN.toLocaleString()}건${ec && ec.performances ? `(공연 ${ec.performances}개)` : ''}`);
+  if (feN != null && feN > 0) bits.push(`축제 ${feN}건`);
+  if (bits.length) return bits.join(' · ');
+  return (evN == null && feN == null) ? '연동 정보 준비 중' : '예정된 공연·축제 없음';
+}
 
 function openSheet() {
   const v = venue();
@@ -3449,7 +3639,7 @@ function openSheet() {
   const facs = (state.facilities && state.facilities[v.id]) || [];
   const kopisEv = (state.kopis && state.kopis[v.id]) || [];
   const pubs = pubList(v);
-  const stLabel = { on: '연결됨', key: '연결 대기', blocked: '일시 지연', error: '일시 오류', loading: '확인 중' };
+  const stLabel = { on: '연결됨', key: '연동 준비 중', blocked: '일시 지연', error: '일시 오류', loading: '확인 중' };
 
   $('#sheetBody').innerHTML = `
     ${sloganHTML('inSheet')}
@@ -3463,11 +3653,11 @@ function openSheet() {
     <p>지도를 불러올 수 없는 환경에서는 간이 지도(OpenStreetMap 형상)로 자동 전환해 같은 동선·핀을 보여 줍니다.</p>
 
     <h3>지금 연결</h3>
-    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
-    <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '연결 대기'}</span></div>
+    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '날씨 정보 불러오는 중 · 가중 없이 예측'}</span></div>
+    <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '날씨 정보 불러오는 중'}</span></div>
     <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
-    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
-    <div class="kv"><span>공공 API 데이터</span><span>주변 공영주차장 ${counts.national_lots || 0}곳 · KOPIS 공연 ${counts.kopis_events || 0}건(공연 ${counts.kopis_performances || 0}개) · 관광공사 축제 ${counts.festivals || 0}건${seoulSt === 'on' ? ` · 서울 실시간 주차장 ${counts.seoul_live || 0}곳` : ''}</span></div>
+    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '실시간 주차 정보 불러오는 중 · 예측으로 표시'}</span></div>
+    <div class="kv"><span>공공 API 데이터</span><span>${publicApiSummary(pubs, seoulSt)}</span></div>
     <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
       ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}`
       : stLabel[seoulSt] || seoulSt}</span></div>
@@ -3515,12 +3705,13 @@ function openSheet() {
 
     <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 ${VERSION} · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
-  $('#sheetWrap').hidden = false;
-  document.body.style.overflow = 'hidden';
+  showSheetOverlay('info');
 }
 function closeSheet() {
-  $('#sheetWrap').hidden = true;
-  document.body.style.overflow = '';
+  const w = $('#sheetWrap');
+  if (!w || w.hidden) return;
+  hideSheetDom();
+  historyPopOverlay('sheet');
 }
 
 /* ------------------------------------------------------------- 이벤트 바인딩 */
@@ -3699,8 +3890,8 @@ function boot() {
   if (rcBox) rcBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-rcc]');
     if (!b) return;
-    if (b.dataset.rcc === 'dismiss') { clearNavAway(); return; }
-    if (b.dataset.rcc === 'now') { clearNavAway(); doBlockedNow(); return; }
+    if (b.dataset.rcc === 'dismiss') { markRcDismissed(currentNavAway()); clearNavAway(); return; }
+    if (b.dataset.rcc === 'now') { markRcDismissed(currentNavAway()); clearNavAway(); doBlockedNow(); return; }
   });
   $('#sheetWrap').addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) { closeSheet(); return; }
@@ -3737,6 +3928,8 @@ function boot() {
       return;
     }
     if (k === 'intro-later') { markIntro(); modalClose(); return; }
+    if (k === 'exit-no') { modalClose(); return; }            /* 가드 히스토리는 그대로 유지 */
+    if (k === 'exit-yes') { closeExitAndLeave(); return; }
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
     if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
     if (k === 'promo-hide') { markPromo(false, true); modalClose(); return; }
@@ -3811,8 +4004,9 @@ function boot() {
     go(t === 'home' ? 'home' : t);
   }));
 
-  if (!location.hash) history.replaceState(null, '', '#/home');
+  if (!location.hash) history.replaceState({ hg: 'route' }, '', '#/home');
   window.addEventListener('hashchange', onRoute);
+  window.addEventListener('popstate', onOverlayPopState);
   /* 창 크기·회전이 바뀌면 지도 비율과 라벨 자리를 다시 잡습니다 */
   let rzT = null;
   window.addEventListener('resize', () => {
