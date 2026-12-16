@@ -505,7 +505,19 @@ function mapSVG(v, opts) {
     }));
   });
 
-  /* 8. 북쪽 화살표 (좌상단 — 확대 배지와 겹치지 않게) */
+  /* 8. 동선 STEP 배지 (1 입구 → 2 주차) */
+  if (route && o.filter !== 'alt') {
+    const a = (v.pins || []).find((p) => p.id === route.from);
+    const b = (v.pins || []).find((p) => p.id === route.to);
+    const badge = (pt, n) => `<g transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})" aria-hidden="true">
+      <circle r="${8.4 / zs}" fill="#0EA79A" stroke="#FFFFFF" stroke-width="${2 / zs}"/>
+      <text y="${3.4 / zs}" text-anchor="middle" font-size="${9.6 / zs}" font-weight="700" fill="#FFFFFF">${n}</text>
+    </g>`;
+    if (a) { const q = pr.xy(a.lat, a.lng); out.push(badge({ x: q.x - 13 / zs, y: q.y - 13 / zs }, '1')); }
+    if (b) { const q = pr.xy(b.lat, b.lng); out.push(badge({ x: q.x + 13 / zs, y: q.y - 13 / zs }, '2')); }
+  }
+
+  /* 9. 북쪽 화살표 (좌상단 — 확대 배지와 겹치지 않게) */
   if (!o.mini) {
     const nx2 = vx + 20 / zs, ny2 = vy + 21 / zs;
     out.push(`<g transform="translate(${nx2.toFixed(1)},${ny2.toFixed(1)})">

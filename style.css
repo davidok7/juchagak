@@ -828,3 +828,13 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .bizBtn.ok{background:rgba(22,196,127,.14); border-color:rgba(22,196,127,.35); color:#0E9C68}
 .biz.drawer{margin:16px 0 0; box-shadow:none}
 .biz.sheet{margin:18px 0 0; box-shadow:none; background:var(--soft); border-color:#E9EFF4}
+
+/* 지도 핀 카드 — 지도에 공간을 더 주기 위한 밀도 조정 */
+.pinCard{padding:12px 15px calc(13px + env(safe-area-inset-bottom)); min-height:0}
+.pc4{margin-top:8px; gap:6px 10px}
+.pcNote{margin-top:7px; -webkit-line-clamp:1}
+.pcSteps{margin-top:7px}
+.pcAct{margin-top:9px}
+.pcAct .cta{height:36px}
+.mapTop .rail.mini{scrollbar-width:none}
+.mapTop .rail.mini::-webkit-scrollbar{display:none}

@@ -1243,14 +1243,14 @@ function lotOptions(v) {
   const mv = mven(v);
   const opts = [];
   const officialFee = [mv.price?.main, mv.price?.sub].filter(Boolean).join(' · ') || v.fee;
-  const gates = (mv.pins || []).filter((p) => p.kind === 'lot');
-  if (gates.length) {
-    gates.forEach((p) => opts.push({
-      id: 'off:' + p.id, name: (p.label ? p.label + ' · ' : '') + '공식 주차장', kind: 'official', fee: officialFee
-    }));
-  } else {
-    opts.push({ id: 'off:main', name: '공식 주차장', kind: 'official', fee: officialFee });
-  }
+  const lots = (mv.pins || []).filter((p) => p.kind === 'lot');
+  const recId = (mv.route || {}).to;
+  const rec = lots.find((p) => p.id === recId) || lots[0];
+  opts.push({
+    id: 'off:main',
+    name: '공식 주차장' + (rec ? ' · ' + rec.label : ''),
+    kind: 'official', fee: officialFee
+  });
   (v.alts || []).forEach((a, i) => opts.push({
     id: 'alt:' + i, name: '우회 · ' + a.name, kind: 'alt', fee: a.fee, idx: i
   }));
@@ -1296,7 +1296,7 @@ function calcHTML(v) {
     <div class="calcResult">
       <div class="crK">${state.calcHours < 1 ? '30분' : state.calcHours + '시간'} 기준 추정 요금 · ${mine.kind === 'alt' ? '우회' : '공식'}</div>
       <div class="crV">${fmtWon(mine.won)}</div>
-      <div class="crS">${mine.rule.raw.replace(/·/g, ' · ')}${mine.rule.cap ? ' · 상한 적용' : ''}</div>
+      <div class="crS">${mine.rule.raw.replace(/·/g, ' · ')}${mine.rule.cap != null && mine.won >= mine.rule.cap ? ' · 1일 상한 적용' : ''}</div>
     </div>
     ${diff > 0 ? `<div class="saveRow"><b>${fmtWon(diff)} 절약</b><span>${best.name} 이용 시</span></div>`
       : `<div class="saveRow"><b>이 거점 최저가</b><span>지금 고른 주차장이 가장 쌉니다</span></div>`}
@@ -1307,7 +1307,7 @@ function calcHTML(v) {
     <div class="cmpTable">
       ${rows.map((r) => `<button class="cmp ${mine.id === r.id ? 'on' : ''}" type="button" data-act="calclot" data-lot="${r.id}">
         <span class="cn">${r.name}</span>
-        ${r.id === best.id && rows.length > 1 ? '<span class="cz">최저</span>' : (r.won > mine.won ? '<span class="cz up">+ ' + Math.round((r.won - best.won)).toLocaleString() + '</span>' : '')}
+        ${r.id === best.id && rows.length > 1 ? '<span class="cz">최저</span>' : (r.won > best.won ? '<span class="cz up">+' + (r.won - best.won).toLocaleString() + '원</span>' : '')}
         <span class="ct">${fmtWon(r.won)}</span>
       </button>`).join('')}
     </div>
