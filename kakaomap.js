@@ -179,9 +179,9 @@ var KM = (function () {
     } catch (e) { /* noop */ }
     setTimeout(function () {
       if (!el.isConnected) return;
-      /* 타일 이미지가 하나라도 있으면 정상 렌더로 봅니다 */
+      /* 타일 이미지가 하나라도 있으면 정상 렌더로 봅니다.
+         아직이면 SVG 폴백을 그대로 두고, 타일이 뜨는 순간(tilesloaded) 걷습니다. */
       if (canvas.querySelectorAll('img').length) live();
-      else if (!inst.tiles) el.dataset.fail = '1';   /* SVG 폴백이 계속 보입니다 */
       collapse(inst);
       syncPct(inst);
     }, 2600);

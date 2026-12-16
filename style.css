@@ -1080,7 +1080,6 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .kmapSvg{position:absolute; inset:0; z-index:2}
 .kmapSvg svg{width:100%; height:100%; display:block}
 .kmap[data-live="1"] .kmapSvg{display:none}
-.kmap[data-fail="1"] .kmapCanvas{opacity:0; pointer-events:none}
 
 /* 지도 위 핀 — 보조 핀(작은 점 + 이름), 추천 배지(①②③) */
 .kpn{position:relative; width:15px; height:15px; cursor:pointer; outline:none}
