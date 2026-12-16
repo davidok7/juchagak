@@ -2,7 +2,7 @@
    주차각 v6.0 · app.js
    - 홈(섹터 필터 · 날짜 · 신호등 결론 + 행사 시간 · 4요소) → 상세 슬라이드 전환
    - 주차지도(도로·공원·동선·핀·범례, 확대/이동/핀치) → 핀 카드
-   - 우회·카페, 요금계산기 탭
+   - 우회·카페, 요금비교 탭
    - ☰ 드로어: 지역별 · 종류별 섹터
    ========================================================================= */
 
@@ -55,7 +55,7 @@ const ROUTES = {
   home:  { title: '주차각', root: true },
   map:   { title: '주차장 지도', root: true },
   alts:  { title: '우회·카페', root: true },
-  calc:  { title: '요금계산기', root: true },
+  calc:  { title: '요금비교', root: true },
   venue: { title: '상세' },
   alt:   { title: '우회 주차장' }
 };
@@ -1619,7 +1619,7 @@ function altDetailHTML(v, i) {
   `;
 }
 
-/* ------------------------------------------------------------- 요금계산기 */
+/* ------------------------------------------------------------- 요금비교 */
 /* 같은 공원(거점) 안 주차장은 같은 요금·같은 무료 시간을 씁니다.
    올림픽공원처럼 "공원 모든 문 공통 최초 10분 무료"인 곳은 P2·P3·P4·남3문 모두 같게 적용됩니다. */
 function parkFreeMinutes(v) {
@@ -1689,42 +1689,80 @@ function flatFee(v, o, minutes, flat) {
   return { won: base + extra, extra, base, limit, weekend };
 }
 
+/* 요금비교 — 본 주차장 + 주변 우회 2~3곳을 같은 시간으로 한 표에서 비교합니다.
+   요금은 운영기관 공개 문구(parseFee·feeFor)만 읽어 계산하고, 확인되지 않은 금액은 만들지 않습니다. */
+function calcRows(v) {
+  const mv = mven(v);
+  const recId = (mv.route || {}).to;
+  const lots = (mv.pins || []).filter((p) => p.kind === 'lot');
+  const mainPin = lots.find((p) => p.id === recId) || lots[0] || null;
+  const parkFee = [mv.price?.main, mv.price?.sub].filter(Boolean).join(' · ') || v.fee;
+  const parkFree = parkFreeMinutes(v);
+  const rows = [];
+  if (mainPin) {
+    rows.push({
+      key: 'lot:' + mainPin.id, kind: 'main', pin: mainPin.id, altIdx: null, data: mainPin,
+      name: mainPin.name, short: /^P\d/.test(mainPin.label) ? mainPin.label : mainPin.label,
+      type: 'official', fee: parkFee, freeMin: parkFree, inPark: true, cap: mainPin.cap
+    });
+  }
+  const alts = v.alts || [];
+  const outer = alts.map((a, i) => ({ a, i })).filter((x) => !x.a.inPark);
+  const inner = alts.map((a, i) => ({ a, i })).filter((x) => x.a.inPark);
+  const push = (x, type) => rows.push({
+    key: 'alt:' + x.i, kind: 'alt', altIdx: x.i, pin: 'alt' + x.i, data: x.a,
+    name: x.a.name, short: x.a.name.replace(/\([^)]*\)/g, '').trim(),
+    type, fee: x.a.fee, freeMin: x.a.freeMin || 0, inPark: !!x.a.inPark, cap: x.a.cap
+  });
+  outer.slice(0, 3).forEach((x) => push(x, 'alt'));
+  if (outer.length < 2) inner.slice(0, 2 - outer.length).forEach((x) => push(x, 'samepark'));
+  return rows;
+}
+
 function calcHTML(v) {
-  const opts = lotOptions(v);
-  const sel = opts.find((o) => o.id === state.calcLot) || opts[0];
-  const minutes = state.calcHours * 60;
+  const rows0 = calcRows(v);
+  const minutes = Math.round(state.calcHours * 60);
   const disc = v.discount || null;
-  const flatOn = !!(disc && disc.status === 'flat' && sel.inPark && state.calcFlat !== 'none');
+  const flatOn = !!(disc && disc.status === 'flat' && state.calcFlat !== 'none');
   const flat = flatOn ? disc.options.find((x) => x.key === state.calcFlat) : null;
 
-  const rows = opts.map((o) => {
-    const f = feeOf(v, o, minutes);
-    return { ...o, rule: f.rule, won: f.won, free: f.free, mult: f.mult };
+  const rows = rows0.map((r) => {
+    const f = feeOf(v, r, minutes);
+    let won = f.won, rule = f.rule, free = f.free, isFlat = false, flatInfo = null;
+    if (flat && r.kind === 'main') {
+      flatInfo = flatFee(v, r, minutes, flat);
+      won = flatInfo.won; isFlat = true;
+    }
+    return { ...r, won, rule, free, isFlat, flatInfo };
   }).sort((a, b) => a.won - b.won);
-  const mine = rows.find((r) => r.id === sel.id) || rows[0];
+
+  const mainRow = rows.find((r) => r.kind === 'main') || rows[0];
   const best = rows[0];
-  const mineFlat = flat ? flatFee(v, mine, minutes, flat) : null;
-  const myWon = mineFlat ? mineFlat.won : mine.won;
-  const diff = myWon - best.won;
-  const mv = mven(v);
-  const cap = capText((mv.price || {}).sub || v.fee);
-  const hoursLabel = state.calcHours < 1 ? '30분' : state.calcHours + '시간';
-  const freeNote = (mine.free && mine.rule.freeDeduct) ? ` · 최초 ${mine.free}분 무료` : '';
-  const rawHasFree = mine.rule.raw.includes('최초 ' + mine.free + '분 무료');
-  const weekendNote = (mine.mult > 1 && !mine.rule.raw.includes('1.5배')) ? ' · 주말 1.5배 적용' : '';
+  const mainWon = mainRow ? mainRow.won : 0;
+  const save = Math.max(0, mainWon - best.won);
+  const hoursLabel = minutes < 60 ? minutes + '분' : (minutes % 60 === 0 ? (minutes / 60) + '시간' : Math.floor(minutes / 60) + '시간 ' + (minutes % 60) + '분');
+  const quick = [1, 2, 3, 5];
+  const wm = (r) => (r.kind === 'alt' && r.data ? walkMin(v, r.data) : null);
+
+  const conditionsOf = (r) => {
+    const bits = [];
+    bits.push(String(r.rule.raw || '').replace(/·/g, '·'));
+    if (r.free && r.rule.freeDeduct) bits.push('최초 ' + r.free + '분 무료');
+    if (r.isFlat && r.flatInfo) bits.push(r.flatInfo.extra ? '정액 초과 ' + fmtWon(r.flatInfo.extra) : '정액권 적용');
+    if (r.mult > 1) bits.push('주말 1.5배');
+    if (!r.isFlat && r.rule.cap != null && r.won >= r.rule.cap) bits.push('1일 상한 적용');
+    return bits.filter(Boolean).join(' · ');
+  };
 
   const flatRow = disc && disc.status === 'flat' ? `
-    <div style="margin-top:13px"><span class="calcLabel">관람객 정액 할인권</span></div>
+    <div class="calcLabel" style="margin-top:14px">관람객 정액 할인권</div>
     <div class="flatRow">
       <button class="flatBtn ${!flatOn ? 'on' : ''}" type="button" data-act="calcflat" data-k="none">일반 시간제</button>
       ${disc.options.map((o) => `<button class="flatBtn ${flatOn && state.calcFlat === o.key ? 'on' : ''}" type="button" data-act="calcflat" data-k="${o.key}">${o.label} ${o.hours}시간 ${((isWeekendDate(state.date) && o.weekendWon != null) ? o.weekendWon : o.won).toLocaleString()}원</button>`).join('')}
     </div>
-    <p class="calcHint">${disc.status === 'flat' ? (sel.inPark ? disc.note : '우회 주차장은 정액 할인 대상이 아닙니다 · 공식 주차장에서만 적용됩니다.') : ''}</p>` : disc ? `
-    <div style="margin-top:13px"><span class="calcLabel">관람객 정액 할인권</span></div>
-    <div class="flatNone"><b>${disc.title}</b><span>${disc.note}</span></div>
-    <p class="calcHint">출처: ${disc.src}</p>` : `
-    <div style="margin-top:13px"><span class="calcLabel">관람객 정액 할인권</span></div>
-    <div class="flatNone"><b>공연·매장 할인 별도 확인</b><span>이 거점은 공식 정액권이 확인되지 않아 금액을 계산하지 않습니다. 현장 안내를 확인하세요.</span></div>`;
+    <p class="calcHint">${disc.note}</p>` : `
+    <div class="calcLabel" style="margin-top:14px">관람객 정액 할인권</div>
+    <div class="flatNone"><b>${disc ? disc.title : '공연·매장 할인 별도 확인'}</b><span>${disc ? disc.note : '이 거점은 공식 정액권이 확인되지 않아 금액을 계산하지 않습니다. 현장 안내를 확인하세요.'}</span></div>`;
 
   return `
   <div class="calcTop">
@@ -1738,42 +1776,52 @@ function calcHTML(v) {
   </div>
 
   <div class="calcCard">
-    <span class="calcLabel">주차장 (공식 · 같은 공원 · 우회)</span>
-    <div class="calcLotRow">
-      ${opts.map((o) => `<button class="calcLot ${mine.id === o.id ? 'on' : ''}" type="button" data-act="calclot" data-lot="${o.id}">
-        ${o.short}</button>`).join('')}
-    </div>
-    <div style="margin-top:13px"><span class="calcLabel">머무는 시간</span></div>
-    <div class="hoursRow">
-      ${[1, 2, 3, 4, 6, 8, 12].concat([0.5]).sort((a, b) => a - b).map((h) => `<button class="hBtn ${state.calcHours === h ? 'on' : ''}" type="button" data-act="calch" data-h="${h}">
-        ${h < 1 ? '30분' : h + '시간'}</button>`).join('')}
+    <div class="cardTop" style="margin-bottom:9px"><b>머무는 시간</b><span>${v.name} · ${md(state.date)} ${dayOf(state.date)}</span></div>
+    <div class="timeRow">
+      ${quick.map((h) => `<button class="tQuick ${minutes === h * 60 ? 'on' : ''}" type="button" data-act="calch" data-h="${h}">${h}시간</button>`).join('')}
+      <div class="tStep">
+        <button type="button" data-act="calcstep" data-d="-0.5" aria-label="30분 줄이기">−</button>
+        <b>${hoursLabel}</b>
+        <button type="button" data-act="calcstep" data-d="0.5" aria-label="30분 늘리기">＋</button>
+      </div>
     </div>
     ${flatRow}
-    <div class="calcResult">
-      <div class="crK">${hoursLabel} 기준 · <b>${mine.short}</b> · ${lotType(mine)}${flat ? ` · ${flat.label} 정액` : ''}</div>
-      <div class="crV">${fmtWon(myWon)}</div>
-      <div class="crS">${flat ? `정액 ${flat.hours}시간 ${fmtWon(mineFlat.base)}${mineFlat.extra ? ` + 초과 ${fmtWon(mineFlat.extra)}` : ''}` : mine.rule.raw.replace(/·/g, ' · ')}${flat || rawHasFree ? '' : freeNote}${flat ? '' : weekendNote}${!flat && mine.rule.cap != null && mine.won >= mine.rule.cap ? ' · 1일 상한 적용' : ''}</div>
-      <div class="crS" style="opacity:.75">${mine.name}</div>
-    </div>
-    ${diff > 0 ? `<div class="saveRow"><b>${fmtWon(diff)} 차이</b><span>${best.name} 이용 시</span></div>`
-      : `<div class="saveRow"><b>이 거점 최저가</b><span>지금 고른 주차장이 가장 쌉니다</span></div>`}
   </div>
 
-  <div class="calcCard">
-    <div class="cardTop" style="margin-bottom:8px"><b>같은 시간, 전체 비교</b><span>${cap || '상한 없음'}</span></div>
-    <div class="cmpTable">
-      ${rows.map((r) => `<button class="cmp ${mine.id === r.id ? 'on' : ''}" type="button" data-act="calclot" data-lot="${r.id}">
-        <span class="cn">${r.short}<i class="ctp">${lotType(r)}</i></span>
-        ${r.id === best.id && rows.length > 1 ? '<span class="cz">최저</span>' : (r.won > best.won ? '<span class="cz up">+' + (r.won - best.won).toLocaleString() + '원</span>' : '')}
-        <span class="ct">${fmtWon(r.won)}</span>
-      </button>`).join('')}
+  <div class="calcCard cmpCard">
+    <div class="cardTop" style="margin-bottom:6px"><b>주차장별 요금 비교</b><span>${minutes < 60 ? minutes + '분' : hoursLabel} 기준 · ${rows.length}곳</span></div>
+    <p class="cmpLead">${best ? (save > 0
+      ? `가장 싼 곳은 <b>${escH(best.short)}</b> ${fmtWon(best.won)} · 본 주차장보다 <b>${fmtWon(save)}</b> 절약`
+      : `지금은 <b>본 주차장</b>이 가장 쌉니다 (${fmtWon(best.won)})`) : '비교할 주차장이 없습니다.'}</p>
+    <div class="cmpList">
+      ${rows.map((r, i) => {
+        const walk = wm(r);
+        const isBest = r === best;
+        const diff = r.won - best.won;
+        const act = r.kind === 'alt' ? `data-act="alt" data-i="${r.altIdx}"` : `data-act="calcpin" data-pin="${r.pin || ''}"`;
+        return `<button class="cmpRow${isBest ? ' best' : ''}${r.kind === 'main' ? ' main' : ''}" type="button" ${act}
+          aria-label="${escH(r.name)} ${hoursLabel} ${fmtWon(r.won)}${isBest ? ' 최저가' : ''}">
+          <span class="cmRank">${i + 1}</span>
+          <span class="cmBody">
+            <span class="cmTop"><b>${escH(r.short)}</b><i class="cmTag ${r.kind === 'main' ? 'main' : ''}">${r.kind === 'main' ? '본 주차장' : lotType(r)}</i></span>
+            <span class="cmSub">${escH(conditionsOf(r))}</span>
+            <span class="cmNote">${walk && walk.min != null ? '도보 ' + walk.min + '분 · ' : ''}${r.cap ? '총 ' + r.cap.toLocaleString() + '대' : '규모 미공개'}${r.kind === 'alt' ? ' · ' + escH(r.type === 'samepark' ? '같은 공원' : '주변 우회') : ''}</span>
+          </span>
+          <span class="cmRight">
+            <b>${fmtWon(r.won)}</b>
+            ${isBest ? `<em class="cmBadge">최저가</em>` : ''}
+            ${isBest && save > 0 ? `<em class="cmSave">${fmtWon(save)} 절약</em>` : ''}
+            ${!isBest ? `<em class="cmDiff">+${fmtWon(diff)}</em>` : ''}
+          </span>
+        </button>`;
+      }).join('')}
     </div>
-    <p class="b4n" style="margin-top:9px">요금은 운영기관 공개 문구로만 계산합니다. 같은 공원 안 다른 문·우회 주차장도 각자 공개된 요금 문구와 무료 시간으로 계산했고, 정액권은 확인된 거점의 공식 주차장에만 적용합니다.</p>
+    <p class="b4n" style="margin-top:10px">행을 누르면 그 주차장의 지도·길안내로 넘어갑니다. 요금은 운영기관 공개 문구(무료 시간·1일 상한·주말 할증)만 읽어 계산하며, 확인되지 않은 금액은 만들지 않습니다.</p>
   </div>
 
-  ${(mv.check || []).length ? `<div class="calcCard">
+  ${(mven(v).check || []).length ? `<div class="calcCard">
     <div class="cardTop" style="margin-bottom:8px"><b>출차 공략</b><span>${v.name}</span></div>
-    <ul class="checkList">${mv.check.map((c) => `<li><span class="ck">✓</span><span>${c}</span></li>`).join('')}</ul>
+    <ul class="checkList">${mven(v).check.map((c) => `<li><span class="ck">✓</span><span>${c}</span></li>`).join('')}</ul>
   </div>` : ''}
 
   <p class="footNote">출처: ${v.sources}</p>
@@ -1960,9 +2008,15 @@ function runAction(act, el) {
   if (act === 'drawer') { openDrawer(); return; }
   if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
   if (act === 'zoom') { zoomAction(el.dataset.z); return; }
-  if (act === 'calclot') { state.calcLot = el.dataset.lot; render(null); return; }
-  if (act === 'calch') { state.calcHours = Number(el.dataset.h); render(null); return; }
-  if (act === 'calcflat') { state.calcFlat = el.dataset.k; render(null); return; }
+  if (act === 'calclot') { state.calcLot = el.dataset.lot; renderKeepScroll(); return; }
+  if (act === 'calch') { state.calcHours = Number(el.dataset.h); renderKeepScroll(); return; }
+  if (act === 'calcstep') {
+    const d = Number(el.dataset.d) || 0;
+    state.calcHours = Math.min(12, Math.max(0.5, Math.round(((state.calcHours || 1) + d) * 2) / 2));
+    renderKeepScroll(); return;
+  }
+  if (act === 'calcflat') { state.calcFlat = el.dataset.k; renderKeepScroll(); return; }
+  if (act === 'calcpin') { state.mapPin = el.dataset.pin || null; go('map'); return; }
 }
 
 function bindPage() {
@@ -1994,6 +2048,14 @@ function bindPage() {
     e.preventDefault();
     el.click();
   };
+}
+
+/* 요금비교에서 시간·옵션만 바꿀 때 스크롤 위치를 지킵니다 */
+function renderKeepScroll() {
+  const view = $('#view');
+  const top = view ? view.scrollTop : 0;
+  render(null);
+  if (view) view.scrollTop = top;
 }
 
 /* 지도 핀 선택 — 지도와 아래 카드만 다시 그립니다 */
