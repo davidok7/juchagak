@@ -899,3 +899,52 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .slBar i{position:absolute; inset:0 auto 0 0; border-radius:99px; background:var(--c,var(--brand))}
 .slCap{font-size:10px; font-weight:700; color:var(--ink3)}
 .slNote{margin:9px 0 0; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.5}
+
+/* =========================================================================
+   v6.0 — 실측/예측 정합 · 미연결 주차장 정직 표기 · 요금계산기 정액권 · 3대 내비
+   ========================================================================= */
+
+/* 홈 상단 필터 한 줄 (☰ 드로어와 중복 제거) */
+.filterBar{display:flex; align-items:center; gap:8px; margin:6px 0 0}
+.fbBtn{flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px;
+  border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink2);
+  font-family:var(--font); font-size:11.5px; font-weight:700; cursor:pointer; transition:.15s}
+.fbBtn svg{width:14px; height:14px}
+.fbBtn.on{border-color:var(--ink); background:var(--ink); color:#fff}
+.fbNow{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:700; color:var(--ink2);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fbN{flex:0 0 auto; font-size:11px; font-weight:700; color:var(--ink3); white-space:nowrap}
+.fbReset{flex:0 0 auto; border:0; background:none; padding:0 0 0 2px; color:var(--brand);
+  font-family:var(--font); font-size:11px; font-weight:800; cursor:pointer}
+
+/* 24시간 그래프 — 실측 막대 구분 + 보정 설명 */
+.bars .b.live{outline:2px solid rgba(13,27,42,.55); outline-offset:1px}
+.barNote{margin-top:4px; font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.45; word-break:keep-all}
+
+/* 실시간 미제공 표기 */
+.altEst{flex:1 1 auto; min-width:0; display:inline-block; font-size:10.5px; font-weight:700; color:var(--ink3);
+  background:var(--soft); border:1px dashed #DFE7ED; border-radius:8px; padding:4px 8px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.altAct2{display:flex; gap:8px; margin-top:10px}
+.altAct2 .cta{flex:1 1 auto}
+
+/* 3대 내비 (카드용 콤팩트) */
+.nav3.mini{gap:6px; margin-top:9px}
+.nav3.mini .navBtn{padding:8px 2px; border-radius:13px; font-size:10.5px; gap:4px}
+.nav3.mini .navBtn .ico{width:24px; height:24px}
+.nav3.mini .navBtn .ico svg{width:13px; height:13px}
+.ico.naver{background:#03C75A; color:#fff}
+
+/* 요금계산기 — 정액 할인권 */
+.flatRow{display:flex; gap:7px; overflow-x:auto; margin:7px 0 0; padding-bottom:2px}
+.flatBtn{flex:0 0 auto; height:34px; padding:0 12px; border-radius:11px; border:1px solid var(--line);
+  background:#fff; color:var(--ink2); font-family:var(--font); font-size:11.5px; font-weight:700;
+  white-space:nowrap; cursor:pointer; transition:.15s}
+.flatBtn.on{background:var(--ink); border-color:var(--ink); color:#fff}
+.flatNone{margin-top:7px; padding:10px 12px; border-radius:13px; background:var(--soft); border:1px dashed #DFE7ED}
+.flatNone b{display:block; font-size:12px; font-weight:800; letter-spacing:-.03em; color:var(--ink)}
+.flatNone span{display:block; margin-top:3px; font-size:11px; font-weight:600; color:var(--ink2); line-height:1.5; word-break:keep-all}
+.calcHint{margin-top:6px; font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
+.calcResult .crK b{color:#fff; font-weight:800}
+.cmp .cn .ctp{display:inline-block; margin-left:5px; font-style:normal; font-size:9.5px; font-weight:700;
+  color:var(--ink3); background:var(--soft); border-radius:5px; padding:1px 5px; vertical-align:1px}

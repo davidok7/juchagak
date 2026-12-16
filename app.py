@@ -1132,7 +1132,7 @@ def sources():
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v4.1", venues=8,
+    return jsonify(ok=True, app="juchagak", version="v6.0", venues=8,
                    apis=["ksponco", "openmeteo", "kopis", "data-go-kr", "kma", "kor-service2", "seoul-parking"])
 
 
