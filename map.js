@@ -604,7 +604,7 @@ function mapSVG(v, opts) {
   };
   /* '지도 밖' 칩 자리 — 오버레이 지도에서는 상단 컨트롤 바로 아래, 일반 지도에서는 하단 왼쪽 */
   const offChipPos = (b) => (o.safeTop != null
-    ? { x: vx + (9 + b.wPx / 2) * inv, y: vy + (o.safeTop + 10 + b.hPx / 2) * inv }
+    ? { x: vx + (9 + b.wPx / 2) * inv, y: vy + (o.safeTop + 46 + b.hPx / 2) * inv }
     : { x: vx + (9 + b.wPx / 2) * inv, y: vy + vh - (28 + 7 + b.hPx / 2) * inv });
   const outside = (q) => !inFrame(q.x, q.y, 2 * inv);
   const preOff = lots.filter((p) => outside(pr.xy(p.lat, p.lng))).length
