@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="주차각">
   <title>주차각</title>
   <rect width="1024" height="1024" rx="224" ry="224" fill="#0F172A"/>
-    <g transform="translate(-51.2 -51.2) scale(1.1)">
-    <path d="M 263 274 L 457 274 L 457 460" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M 626 252 L 626 500" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M 626 407 L 761 407" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
-    <path d="M 316 645 L 611 645 L 611 772" fill="none" stroke="#0FB5A6" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
+    <g transform="translate(-51.20 -51.20) scale(1.100)" stroke-linejoin="round">
+    <path d="M211.00 232.00 L211.00 232.00 A10.00 10.00 0 0 1 221.00 222.00 L506.00 222.00 A10.00 10.00 0 0 1 516.00 232.00 L516.00 535.00 A10.00 10.00 0 0 1 506.00 545.00 L422.00 545.00 A10.00 10.00 0 0 1 412.00 535.00 L412.00 336.00 A10.00 10.00 0 0 0 402.00 326.00 L221.00 326.00 A10.00 10.00 0 0 1 211.00 316.00 Z" fill="#FFFFFF"/>
+    <path d="M574.00 210.00 L574.00 210.00 A10.00 10.00 0 0 1 584.00 200.00 L668.00 200.00 A10.00 10.00 0 0 1 678.00 210.00 L678.00 542.00 A10.00 10.00 0 0 1 668.00 552.00 L584.00 552.00 A10.00 10.00 0 0 1 574.00 542.00 Z" fill="#FFFFFF"/>
+    <path d="M626.00 343.00 L626.00 343.00 A10.00 10.00 0 0 1 636.00 333.00 L803.00 333.00 A10.00 10.00 0 0 1 813.00 343.00 L813.00 427.00 A10.00 10.00 0 0 1 803.00 437.00 L636.00 437.00 A10.00 10.00 0 0 1 626.00 427.00 Z" fill="#FFFFFF"/>
+    <path d="M264.00 595.00 L264.00 595.00 A10.00 10.00 0 0 1 274.00 585.00 L668.00 585.00 A10.00 10.00 0 0 1 678.00 595.00 L678.00 814.00 A10.00 10.00 0 0 1 668.00 824.00 L584.00 824.00 A10.00 10.00 0 0 1 574.00 814.00 L574.00 699.00 A10.00 10.00 0 0 0 564.00 689.00 L274.00 689.00 A10.00 10.00 0 0 1 264.00 679.00 Z" fill="#0FB5A6"/>
     </g>
 </svg>
