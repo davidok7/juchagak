@@ -285,8 +285,8 @@ var KM = (function () {
       }));
     }
 
-    /* 3. 목적지 라벨(거점 이름) — 추천 배지 3과 겹치지 않게 아래쪽에 작게 */
-    if (!o.mini) {
+    /* 3. 목적지 이름표 — ③ 배지가 없을 때만(미니 지도·우회 필터) */
+    if (o.mini || !showRoute) {
       var destLabel = el('<div class="kdest"><span>' + esc(core.label) + '</span></div>');
       addOverlay(inst, core.lat - dLat * 0.62, core.lng, destLabel, { zIndex: 2 });
     }
@@ -415,8 +415,9 @@ var KM = (function () {
     var W = elm.clientWidth || 360, H = elm.clientHeight || 420;
     var top = o.mini ? 42 : num(o.safeTop, 0) + 14;
     var bottom = o.mini ? 22 : num(o.safeBottom, 0) + 18;
-    var side = o.mini ? 56 : 20;
-    var availW = Math.max(60, W - side * 2);
+    var sideL = o.mini ? 56 : 20;
+    var sideR = o.mini ? 56 : 56;        /* 오른쪽 확대·축소 버튼 자리 */
+    var availW = Math.max(60, W - sideL - sideR);
     var availH = Math.max(60, H - top - bottom);
 
     var lat0 = (minLat + maxLat) / 2, lng0 = (minLng + maxLng) / 2;
@@ -428,7 +429,7 @@ var KM = (function () {
     /* 상단 오버레이·하단 카드가 가리는 픽셀만큼 지리 범위를 여유로 두고,
        카카오 setBounds 가 배율·중심을 한 번에 잡게 합니다. */
     var padLatT = spanLat * top / availH, padLatB = spanLat * bottom / availH;
-    var padLngL = spanLng * side / availW, padLngR = spanLng * side / availW;
+    var padLngL = spanLng * sideL / availW, padLngR = spanLng * sideR / availW;
     var b = new kakao.maps.LatLngBounds(
       new kakao.maps.LatLng(lat0 - spanLat / 2 - padLatB, lng0 - spanLng / 2 - padLngL),
       new kakao.maps.LatLng(lat0 + spanLat / 2 + padLatT, lng0 + spanLng / 2 + padLngR)
@@ -504,6 +505,19 @@ var KM = (function () {
   function collapse(inst) {
     if (inst.o.mini) return;
     var elm = inst.el;
+    var box = elm.getBoundingClientRect();
+    var zc = document.querySelector('.mapPage .zoomCtl');
+    var zrect = zc ? zc.getBoundingClientRect() : null;
+
+    /* 추천 배지가 오른쪽 확대 버튼·화면 끝에 걸리면 핀 왼쪽으로 뒤집습니다 */
+    elm.querySelectorAll('.kb').forEach(function (b) {
+      b.classList.remove('flip');
+      var r = b.getBoundingClientRect();
+      if (!r.width) return;
+      var hitsZoom = zrect ? overlap(r, zrect) : false;
+      if ((hitsZoom || r.right > box.right - 6) && r.left > box.left + 40) b.classList.add('flip');
+    });
+
     var rects = [];
     var blockers = [];
     var ui = [document.querySelector('.mapPage .mapTop'), document.querySelector('.mapPage .pinCard')];
@@ -512,6 +526,8 @@ var KM = (function () {
       var r = u.getBoundingClientRect();
       if (r.height > 4) blockers.push(r);
     });
+    if (zrect) blockers.push(zrect);
+
     /* 추천 배지는 항상 1순위 — 자리를 먼저 차지합니다 */
     elm.querySelectorAll('.kb').forEach(function (b) {
       var r = b.getBoundingClientRect();
@@ -521,16 +537,17 @@ var KM = (function () {
     chips.forEach(function (c) {
       var t = c.querySelector('.t');
       if (t) t.style.visibility = '';
+      c.classList.remove('flip');
     });
     chips.forEach(function (c) {
       var t = c.querySelector('.t');
       if (!t) return;
       var r = t.getBoundingClientRect();
       if (!r.width) return;
+      if (r.right > box.right - 4) { c.classList.add('flip'); r = t.getBoundingClientRect(); }
       var hit = rects.some(function (q) { return overlap(q, r); })
         || blockers.some(function (q) { return overlap(q, r); })
-        || r.right > (elm.getBoundingClientRect().right - 4)
-        || r.left < (elm.getBoundingClientRect().left + 2);
+        || r.left < box.left + 2;
       if (hit) { t.style.visibility = 'hidden'; return; }
       rects.push(r);
     });

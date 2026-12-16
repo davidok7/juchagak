@@ -1160,3 +1160,6 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .cmSave{font-style:normal; font-size:8.5px; font-weight:700; color:#0E9C68;
   background:rgba(14,156,104,.12); border-radius:999px; padding:2px 6px; white-space:nowrap}
 .cmDiff{font-style:normal; font-size:9px; font-weight:700; color:#B26A00; font-variant-numeric:tabular-nums}
+/* 추천 배지가 오른쪽 확대 버튼에 걸리면 핀 왼쪽으로 뒤집기 */
+.kb.flip{transform:translateX(-100%)}
+.kb.flip .tip{align-self:flex-end; margin-right:10px}
