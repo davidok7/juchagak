@@ -195,6 +195,21 @@ def main():
            [c for c in cells if c["clipped"]])
         ok("운영시간 상세는 아래 줄로", page.locator(".altHours").count() >= 1,
            page.locator(".altHours").first.inner_text()[:70] if page.locator(".altHours").count() else "")
+        # 8거점 전체 운영 칸 — 어느 거점에서도 잘리지 않아야
+        bad_all = []
+        for vid in ("olpark", "jamsil", "gocheok", "coex", "yeouido", "sac", "bexco", "seoulgrand"):
+            page.evaluate("(id) => { state.venId = id; state.altTab = 'alts'; render(null); }", vid)
+            page.wait_for_timeout(700)
+            rows = page.evaluate("""() => [...document.querySelectorAll('.alt4 > div')]
+              .filter(d => d.querySelector('span').innerText === '운영')
+              .map(d => { const b = d.querySelector('b');
+                return {v: b.innerText, sw: b.scrollWidth, cw: b.clientWidth, sh: b.scrollHeight, ch: b.clientHeight}; })""")
+            for r in rows:
+                if r["sw"] > r["cw"] + 1 or r["sh"] > r["ch"] + 1:
+                    bad_all.append((vid, r))
+        ok("8거점 운영 칸 잘림 0", not bad_all, bad_all[:4])
+        page.evaluate("() => { state.venId = 'olpark'; render(null); }")
+        page.wait_for_timeout(600)
         page.screenshot(path=os.path.join(OUT, tag + "06_alts.png"))
 
         # 8) 지도 — 필터 칩·핀 라벨 경계

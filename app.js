@@ -235,25 +235,25 @@ function hoursParts(h) {
   const s = String(h || '').replace(/\s+/g, ' ').trim();
   if (!s) return { main: '정보 없음', rest: '' };
   const RANGE = /(\d{1,2}:\d{2})\s*[~∼\-]\s*(익일\s*)?(\d{1,2}:\d{2})/;
-  const parts = s.split('·').map((x) => x.trim()).filter(Boolean);
-  const hit = parts.findIndex((p) => RANGE.test(p));
-  if (hit >= 0) {
-    const m = parts[hit].match(RANGE);
-    const main = `${m[1]}~${m[2] ? '익일 ' : ''}${m[3]}`;
-    const others = parts.filter((_, i) => i !== hit);
-    /* 괄호는 문장을 끊지 않고 '·' 로 바꿔 읽히게: '유료 (그 외 시간 무료)' → '유료 · 그 외 시간 무료' */
-    const residue = parts[hit].replace(m[0], '').replace(/[()]/g, (c) => (c === '(' ? ' · ' : ' '))
-      .replace(/\s*·\s*(·\s*)+/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '').trim();
-    const rest = [...others, residue].filter(Boolean).join(' · ');
+  const m = s.match(RANGE);
+  if (m) {
+    const range = `${m[1]}~${m[2] ? '익일 ' : ''}${m[3]}`;
+    /* 시간 범위가 든 조각이 짧으면 그대로(평일 09:00~19:00), 길면 범위만 (09:00~21:00 유료 (그 외 …)) */
+    const clause = s.split(/ · /).find((p) => RANGE.test(p)) || '';
+    const main = clause && clause.length <= 16 ? clause : range;
+    const rest = (main === clause ? s.replace(clause, '') : s.replace(m[0], ''))
+      .replace(/\(\s*/g, ' · ').replace(/\s*\)/g, '')
+      .replace(/^[\s·]+|[\s·]+$/g, '').replace(/\s*·\s*(·\s*)+/g, ' · ').trim();
     return { main, rest };
   }
   if (/24시간/.test(s)) {
     const main = /무인/.test(s) ? '24시간 무인' : '24시간';
-    const rest = parts.filter((p) => !/^24시간/.test(p)).join(' · ');
+    const rest = s.replace(/^24시간\s*(무인|연중무휴)?\s*(·\s*)?/, '').trim();
     return { main, rest };
   }
   if (/연중무휴|상시/.test(s)) return { main: '상시', rest: s.replace(/^(상시|연중무휴)\s*/, '') };
-  return { main: parts[0], rest: parts.slice(1).join(' · ') };
+  const first = s.split(/ · /)[0];
+  return { main: first, rest: s.slice(first.length).replace(/^\s*·\s*/, '') };
 }
 
 /* -------------------------------------------------------------- 거리/위치 */
