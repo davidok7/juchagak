@@ -1383,7 +1383,7 @@ function modalClose() {
   document.body.style.overflow = '';
 }
 
-/* 아주 짧은 안내 — 미니앱은 alert() 가 없어 화면 안 토스트로만 알립니다 */
+/* 아주 짧은 안내 — 시스템 팝업이 없는 화면(미니앱)에서도 보이도록 화면 안 토스트로 알립니다 */
 function toast(msg) {
   const t = document.createElement('div');
   t.className = 'toast';

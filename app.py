@@ -1316,17 +1316,40 @@ def sources():
                            "national_meta": _read_json("nat_meta.json")})
 
 
-@app.get("/api/promo")
-def promo():
-    """팝업·프로모션 설정 (data/promo_config.json). 기본은 enabled:false 라 아무것도 뜨지 않습니다."""
+PROMO_LOCAL = os.path.join(BASE_DIR, "data", "promo_config.json")
+PROMO_REMOTE = "https://davidok7.github.io/juchagak/data/promo_config.json"
+_PROMO_CACHE = {"ts": 0.0, "cfg": None}
+
+
+def _promo_config():
+    """data/promo_config.json — 미니앱 폴더에는 data/*.json 이 실리지 않아
+    로컬 파일이 없거나 꺼져 있으면 저장소(Pages)의 같은 파일을 읽어 옵니다. 5분 캐시."""
+    now = time.time()
+    if _PROMO_CACHE["cfg"] is not None and now - _PROMO_CACHE["ts"] < 300:
+        return _PROMO_CACHE["cfg"]
     cfg = {}
     try:
-        with open(os.path.join(BASE_DIR, "data", "promo_config.json"), "r", encoding="utf-8") as f:
+        with open(PROMO_LOCAL, "r", encoding="utf-8") as f:
             j = json.load(f)
         if isinstance(j, dict):
             cfg = j
     except Exception:
         cfg = {}
+    if not cfg.get("enabled"):
+        try:
+            j = _get_json(PROMO_REMOTE, timeout=3.0)
+            if isinstance(j, dict) and j.get("enabled") is not None:
+                cfg = j
+        except Exception:
+            pass
+    _PROMO_CACHE.update(ts=now, cfg=cfg)
+    return cfg
+
+
+@app.get("/api/promo")
+def promo():
+    """팝업·프로모션 설정 (data/promo_config.json). 기본은 enabled:false 라 아무것도 뜨지 않습니다."""
+    cfg = _promo_config()
     safe = {k: v for k, v in cfg.items() if "key" not in k.lower() and "secret" not in k.lower()}
     safe.setdefault("enabled", False)
     return jsonify(safe)
