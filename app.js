@@ -44,7 +44,8 @@ const state = {
   altTab: 'alts',
   calcLot: null,
   calcHours: 2,
-  extra: 0
+  extra: 0,
+  kopis: null, pubAlts: null, festivals: null, facilities: null, kma: null, seoul: null, counts: null
 };
 
 const ROUTES = {
@@ -137,7 +138,27 @@ function parkedFraction(e, minute) {
   const d = cdf(DEPART, minute - toMin(e.end));
   return Math.max(0, a - d);
 }
-const eventsOn = (v, date) => (v.events || []).filter((e) => e.date === date);
+/* ------------------------------------------------- 공공 API 데이터 병합 */
+function escH(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function normTitle(s) { return String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, ''); }
+/* 정적 행사 + KOPIS 공연목록(중복 제외) */
+function allEvents(v) {
+  const base = v.events || [];
+  const kop = (state.kopis && state.kopis[v.id]) || [];
+  if (!kop.length) return base;
+  const extra = kop.filter((e) => !base.some((b) => {
+    if (b.date !== e.date) return false;
+    const diff = Math.abs(toMin(b.start || '00:00') - toMin(e.start || '00:00'));
+    if (diff > 90) return false;
+    const bn = normTitle(b.title), en = normTitle(e.title);
+    if (!bn || !en) return bn === en;
+    return bn.includes(en.slice(0, 8)) || en.includes(bn.slice(0, 8));
+  }));
+  return base.concat(extra);
+}
+function eventsOn(v, date) {
+  return allEvents(v).filter((e) => e.date === date).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+}
 
 function weatherFactor(hour, date) {
   const wx = state.wx;
@@ -321,6 +342,29 @@ function navButtons(name, lat, lng) {
 }
 
 /* --------------------------------------------------------------- 실시간 */
+function normalizeKmaWeather(kma) {
+  if (!kma || !kma.hours) return null;
+  const keys = Object.keys(kma.hours).sort();
+  if (!keys.length) return null;
+  const cur = kma.hours[kma.now_key] || kma.hours[keys[0]];
+  const code = cur.pty ? ((cur.pty === 2 || cur.pty === 6) ? 73 : (cur.pty === 3 ? 80 : 63)) : ({ 1: 0, 3: 2, 4: 3 }[cur.sky] ?? 2);
+  const wx = { temp: cur.tmp, code, precip: cur.pty ? 1 : 0, wind: cur.wsd || 0, pp: {}, rain: {}, snow: {}, kma: true };
+  keys.forEach((k) => {
+    const h = kma.hours[k];
+    wx.pp[k] = h.pop;
+    wx.rain[k] = (h.pty === 1 || h.pty === 3 || h.pty === 4 || h.pty === 5) ? 1 : 0;
+    wx.snow[k] = (h.pty === 2 || h.pty === 6 || h.pty === 7) ? 1 : 0;
+  });
+  return wx;
+}
+const SKY_KO = { 1: '맑음', 2: '구름 조금', 3: '구름 많음', 4: '흐림' };
+const PTY_KO = { 0: '', 1: '비', 2: '비/눈', 3: '눈', 4: '소나기', 5: '빗방울', 6: '빗방울눈날림', 7: '눈날림' };
+function kmaLabel(now) {
+  if (!now) return '–';
+  if (now.pty) return PTY_KO[now.pty] || '강수';
+  return SKY_KO[now.sky] || '–';
+}
+
 function normalizeWeather(raw) {
   if (!raw || !raw.current) return null;
   const wx = {
@@ -360,7 +404,14 @@ async function loadLive(isRetry = false) {
             if (p) p.status = s.status;
           });
         }
-        state.extra = Array.isArray(j.venues_extra) ? j.venues_extra.length : 0;
+        state.kopis = j.events_kopis || null;
+        state.pubAlts = j.alt_parking || null;
+        state.festivals = j.festivals || null;
+        state.facilities = j.kopis_facilities || null;
+        state.kma = j.kma || null;
+        state.seoul = j.seoul_parking || null;
+        state.counts = j.counts || null;
+        state.extra = j.counts ? (j.counts.national_lots || 0) : (Array.isArray(j.venues_extra) ? j.venues_extra.length : 0);
       }
     } catch (e) { /* 백엔드 없음 — 직접 호출 */ }
   }
@@ -383,12 +434,12 @@ async function loadLive(isRetry = false) {
     } catch (e) { /* 실패 → 예측치로 */ }
   }
 
-  const gotWx = !!weather, gotPark = parking != null;
+  const gotWx = !!weather || !!(state.kma && state.kma.hours), gotPark = parking != null;
   if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
   if (parking == null && state.live.parking != null) parking = state.live.parking;
 
   state.live = { weather, parking, at: (gotWx || gotPark) ? new Date() : (state.live.at || new Date()), mode };
-  state.wx = normalizeWeather(weather);
+  state.wx = normalizeWeather(weather) || normalizeKmaWeather(state.kma);
   if (chip) chip.classList.remove('spin');
   renderLiveChips();
   render(null);
@@ -405,15 +456,16 @@ function renderLiveChips() {
   const chip = $('#liveChip'), txt = $('#liveTxt'), wxChip = $('#wxChip');
   if (!chip) return;
   const { weather, at } = state.live;
+  const hasWx = !!(weather || state.wx);
   chip.classList.remove('on', 'fail');
-  if (weather && at) {
+  if (hasWx && at) {
     chip.classList.add('on');
     txt.textContent = `실시간 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   } else {
     chip.classList.add('fail');
     txt.textContent = '예측 기준';
   }
-  wxChip.textContent = weather ? `${Math.round(weather.current.temperature_2m)}°` : '–';
+  wxChip.textContent = weather ? `${Math.round(weather.current.temperature_2m)}°` : (state.wx && state.wx.temp != null ? `${Math.round(state.wx.temp)}°` : '–');
 }
 
 /* ------------------------------------------------------------------ 라우터 */
@@ -650,11 +702,11 @@ function dateChips(v) {
   const today = isoDate();
   const tomorrow = isoDate(new Date(Date.now() + 864e5));
   const base = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
-  const extra = [...new Set((v.events || []).map((e) => e.date))]
+  const extra = [...new Set(allEvents(v).map((e) => e.date))]
     .filter((d) => !base.includes(d) && d >= today).sort().slice(0, 3);
   const days = [...base, ...extra];
   return days.map((d) => {
-    const hasEv = (v.events || []).some((e) => e.date === d);
+    const hasEv = allEvents(v).some((e) => e.date === d);
     const dn = d === today ? '오늘·' + dayOf(d) : d === tomorrow ? '내일·' + dayOf(d) : dayOf(d);
     const on = d === state.date;
     return `<button class="date ${on ? 'on' : ''} ${hasEv ? 'ev' : ''}" type="button"
@@ -746,6 +798,12 @@ function venueHTML(v) {
     ${eventsHTML(v)}
   </section>
 
+  ${(state.festivals && (state.festivals[v.id] || []).length) ? `<section class="card">
+    <div class="cardTop"><b>주변 축제·행사</b><span>한국관광공사 KorService2</span></div>
+    ${state.festivals[v.id].slice(0, 4).map((f) => `<div class="ev"><span class="t">${md(f.start)}~${md(f.end)}</span><span class="n">${escH(f.title)}</span><span class="h">${(f.dist / 1000).toFixed(1)}km${f.addr ? ' · ' + escH(f.addr) : ''}</span></div>`).join('')}
+    <p class="b4n" style="margin-top:8px">출처: 한국관광공사 국문 관광정보 서비스(KorService2) · 거점 반경 3km</p>
+  </section>` : ''}
+
   ${(mv.check || []).length ? `<section class="card">
     <div class="cardTop"><b>입·출차 실전 체크</b><span>${v.name}</span></div>
     <ul class="checkList">${mv.check.map((c) => `<li><span class="ck">✓</span><span>${c}</span></li>`).join('')}</ul>
@@ -789,23 +847,25 @@ function stripHTML(v) {
 
 function eventsHTML(v) {
   const evs = eventsOn(v, state.date);
+  const anyK = allEvents(v).some((e) => e.src === 'KOPIS');
+  const kNote = anyK ? ' · 공연 일정 출처: 공연예술통합전산망(KOPIS) 제공 API 활용' : '';
   if (!evs.length) {
-    const next = (v.events || []).filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    const next = allEvents(v).filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
     if (next) {
       return `<button class="evNext" type="button" data-act="date" data-d="${next.date}">
            <span class="tag2">다음 행사</span>
            <span class="t">${md(next.date)} ${dayOf(next.date)}</span>
-           <span class="n">${next.title}</span><span class="ar">›</span>
+           <span class="n">${escH(next.title)}</span><span class="ar">›</span>
          </button>
-         <p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}</p>`;
+         <p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>`;
     }
     return `<p class="evNone">${(mven(v).evNote) || '이 날짜엔 확인된 행사가 없어요'}</p>`;
   }
   return evs.slice(0, 6).map((e) => `<div class="ev">
       <span class="t">${e.start}~${e.end}</span>
-      <span class="n">${e.title}</span>
-      <span class="h">${e.hall}</span>
-    </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}</p>`;
+      <span class="n">${escH(e.title)}</span>
+      <span class="h">${escH(e.hall)}${e.src === 'KOPIS' ? ' · KOPIS' : ''}</span>
+    </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>`;
 }
 
 /* --------------------------------------------------------------- 지도 페이지 */
@@ -1122,10 +1182,56 @@ function freeOf(v, a) {
   return clamp(Math.round((a.freeBase || 30) + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
 }
 
+/* 거점 주변 공영주차장 (공공데이터포털 전국주차장정보 표준데이터 + 서울 실시간 매칭) */
+function pubList(v) {
+  const raw = (state.pubAlts && state.pubAlts[v.id]) || [];
+  if (!raw.length) return [];
+  const names = (v.alts || []).map((a) => normTitle(a.name)).filter(Boolean);
+  return raw.filter((p) => {
+    const n = normTitle(p.name);
+    if (!n) return false;
+    return !names.some((x) => x.includes(n) || n.includes(x));
+  });
+}
+
+function pubAltsHTML(v) {
+  const pubs = pubList(v);
+  if (!pubs.length) return '';
+  const seoulOn = state.seoul && state.seoul.status === 'on';
+  return `<div class="pubHead"><b>주변 공영주차장 ${pubs.length}곳</b><span>공공데이터포털 전국주차장정보 표준데이터 · ${seoulOn ? '서울 실시간 주차대수 연결' : '실시간 대수: 8088 포트 차단으로 미연결(빈자리 %는 추정)'}</span></div>
+  ${pubs.map((a) => {
+    const w = walkMin(v, a);
+    const rp = a.realtime && a.realtime.pct != null;
+    const free = rp ? clamp(100 - a.realtime.pct, 0, 100) : freeOf(v, Object.assign({}, a, { freeBase: a.freeBase || 32 }));
+    const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
+    const feeShort = String(a.fee || '').split('·')[0].trim() || '유료';
+    const hoursShort = String(a.hours || '정보 없음').split('·')[0].trim();
+    return `<article class="altCard pubCard">
+      <div class="altTop">
+        <span class="rank">P</span>
+        <span class="altName">${escH(a.name)}</span>
+        <span class="altWalk">${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span>
+      </div>
+      <div class="alt4">
+        <div><span>금액</span><b>${escH(feeShort)}</b></div>
+        <div><span>면수</span><b>${a.cap ? a.cap.toLocaleString() + '면' : '미공개'}</b></div>
+        <div><span>${rp ? '실시간' : '빈자리'}</span><b style="color:${lv.color === 'var(--green)' ? '#0E9C68' : lv.color}">${rp ? (a.realtime.free.toLocaleString() + '면') : ('약 ' + free + '%')}</b></div>
+        <div><span>운영</span><b>${escH(hoursShort)}</b></div>
+      </div>
+      <div class="altBarWrap"><span class="altBar"><i style="width:${free}%;--c:${lv.color}"></i></span><em>${rp ? '공영 · 서울 실시간' : '공영 · 공공데이터'}</em></div>
+      <div class="altActions">
+        <a class="cta ghost" href="${navUrls(a.name, a.lat, a.lng).tmap}">티맵</a>
+        <a class="cta ghost" href="${navUrls(a.name, a.lat, a.lng).web}" target="_blank" rel="noopener">카카오맵</a>
+      </div>
+    </article>`;
+  }).join('')}`;
+}
+
 function altsHTML(v) {
   const alts = v.alts || [];
   const cafes = v.cafes || [];
   const isAlt = state.altTab !== 'cafe';
+  const pubs = pubList(v);
   const chips = filteredVenues();
   return `
   <div class="altsHead">
@@ -1138,13 +1244,13 @@ function altsHTML(v) {
       }).join('')}
     </div>
     <div class="filters" style="padding:4px 0 8px">
-      <button class="filter ${isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="alts">우회 주차장 ${alts.length}</button>
+      <button class="filter ${isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="alts">우회 주차장 ${alts.length + pubs.length}</button>
       <button class="filter ${!isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="cafe">주변 카페 ${cafes.length}</button>
     </div>
     <p class="altsLine">${v.name} · ${md(state.date)} ${dayOf(state.date)}요일 기준</p>
   </div>
 
-  ${isAlt ? (alts.length ? alts.map((a, i) => {
+  ${isAlt ? ((alts.length || pubs.length) ? (alts.length ? alts.map((a, i) => {
     const w = walkMin(v, a);
     const free = freeOf(v, a);
     const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
@@ -1167,7 +1273,7 @@ function altsHTML(v) {
         <a class="cta ghost" href="${navUrls(a.name, a.lat, a.lng).tmap}">티맵</a>
       </div>
     </article>`;
-  }).join('') : `<div class="emptyBox">${v.altPending || '이 거점의 우회 주차장은 아직 확인하지 못했습니다.'}</div>`) : (cafes.length ? cafes.map((c) => {
+  }).join('') : '') + pubAltsHTML(v) : `<div class="emptyBox">${v.altPending || '이 거점의 우회 주차장은 아직 확인하지 못했습니다.'}</div>`) : (cafes.length ? cafes.map((c) => {
     const w = walkMin(v, c);
     return `<article class="cafeCard">
       <div class="cafeTop"><b>${c.name}</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
@@ -1180,7 +1286,8 @@ function altsHTML(v) {
     </article>`;
   }).join('') : '<div class="emptyBox">이 거점 주변 카페는 아직 확인하지 못했습니다.</div>')}
 
-  <p class="footNote">빈자리 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님</p>
+  <p class="footNote">빈자리 %는 면수·요금·거리로 계산한 추정치예요 · 서울 실시간이 연결되면 실시간 대수로 바뀝니다</p>
+  <p class="footNote">공영주차장 목록: 공공데이터포털 전국주차장정보 표준데이터(2026-12 조회) · 실시간 대수: 서울 열린데이터광장</p>
   <p class="footNote">출처: ${v.sources}</p>
   `;
 }
@@ -1351,7 +1458,7 @@ function renderDrawer() {
         <span class="dc">›</span>
       </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
     </div>
-    <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. 공공 API 키가 들어오면 서울·전국 주차장과 공연 일정이 같은 섹터에 자동으로 더해집니다.</p>
+    <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. KOPIS 공연목록·전국 공영주차장(표준데이터)·기상청 단기예보·관광공사 축제가 미니앱 백엔드로 연동되어 있습니다. 서울 실시간 주차대수는 8088 포트 차단으로 미연결입니다.</p>
     ${contactBlock('in-dr')}
   `;
 }
@@ -1380,10 +1487,17 @@ function openSheet() {
   const evs = eventsOn(v, state.date);
   const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
   const mv = mven(v);
+  const kma = state.kma;
+  const counts = state.counts || {};
+  const seoulSt = (state.seoul && state.seoul.status) || 'loading';
+  const facs = (state.facilities && state.facilities[v.id]) || [];
+  const kopisEv = (state.kopis && state.kopis[v.id]) || [];
+  const pubs = pubList(v);
+  const stLabel = { on: '연결됨', key: '키 필요', blocked: '8088 차단', error: '오류', loading: '확인 중' };
 
   $('#sheetBody').innerHTML = `
     <h3>이 화면의 숫자</h3>
-    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo, 올림픽공원 주차대수 한국체육산업개발 공개 API.</p>
+    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
     <p><span class="tag guess">추정</span>우회 주차장 빈자리와 다른 거점의 잔여면수는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.</p>
 
@@ -1392,24 +1506,29 @@ function openSheet() {
 
     <h3>지금 연결</h3>
     <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
+    <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '연결 대기'}</span></div>
     <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
+    <div class="kv"><span>공공 API 데이터</span><span>주변 공영주차장 ${counts.national_lots || 0}곳 · KOPIS 공연 ${counts.kopis_events || 0}건(공연 ${counts.kopis_performances || 0}개) · 관광공사 축제 ${counts.festivals || 0}건${seoulSt === 'on' ? ` · 서울 실시간 주차장 ${counts.seoul_live || 0}곳` : ''}</span></div>
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
-    <h3>연동 가능 공공 API 현황</h3>
+    <h3>공공 API 연동 현황</h3>
     <div>
       ${PUBLIC_SOURCES.map((s) => `<div class="apiRow">
         <span class="an">${s.name}<span>${s.scope} · ${s.feeds}</span></span>
-        <span class="apiSt ${s.status}">${s.status === 'on' ? '연결됨' : '키 필요'}</span>
+        <span class="apiSt ${s.status}">${stLabel[s.status] || s.status}</span>
       </div>`).join('')}
     </div>
-    <p style="margin-top:8px">키가 들어오면 백엔드가 같은 규격으로 값을 채우고, 지역·종류 섹터에 자동으로 병합됩니다. 지금은 연결된 두 곳(날씨·올림픽공원 주차)만 실시간으로 표시합니다.${state.extra ? ` <b>공공 API에서 ${state.extra}곳을 받아 두었습니다.</b>` : ''}</p>
+    <p style="margin-top:8px">${seoulSt === 'blocked'
+      ? '서울 열린데이터광장 실시간 API는 이 실행 환경에서 <b>8088 포트 아웃바운드가 막혀</b>(Connection refused) 실시간 대수를 표시하지 못합니다. KOPIS 공연·전국 공영주차장·기상청 단기예보·관광공사 축제는 백엔드가 직접 받아 화면에 합칩니다.'
+      : '연결된 API에서 받은 값은 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
 
     <h3>${v.name}</h3>
     <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
     <div class="kv"><span>요금</span><span>${v.fee}</span></div>
     <div class="kv"><span>운영</span><span>${v.hours}</span></div>
-    <div class="kv"><span>행사</span><span>${evs.length ? evs.map((e) => `${e.start}~${e.end} ${e.title} (${e.hall})`).join(' / ') : '이 날짜에 확인된 행사 없음'}</span></div>
+    ${facs.length ? `<div class="kv"><span>KOPIS 시설</span><span>${facs.map((x) => `${escH(x.name)} · 주차장 ${x.parking === 'Y' ? '있음' : '없음/미표기'}${x.lat ? ` · 좌표 ${Number(x.lat).toFixed(4)}, ${Number(x.lng).toFixed(4)}` : ''}`).join(' / ')}</span></div>` : ''}
+    <div class="kv"><span>행사</span><span>${evs.length ? evs.map((e) => `${e.start}~${e.end} ${escH(e.title)} (${escH(e.hall)})`).join(' / ') : '이 날짜에 확인된 행사 없음'}</span></div>
     <div class="kv"><span>메모</span><span>${mv.evNote || '–'}</span></div>
 
     <h3>주차장 구역</h3>
@@ -1420,14 +1539,15 @@ function openSheet() {
 
     <h3>출처</h3>
     <p>${v.sources}</p>
+    <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
     <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
 
     <h3>알려진 제한</h3>
-    <p>서울시 공영주차장 실시간 잔여면수·전국 주차장 표준데이터·KOPIS 공연 일정은 인증키가 필요해 아직 붙이지 않았습니다. 올림픽공원 외 거점은 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+    <p>서울 열린데이터광장 공영주차장 실시간 대수는 미니앱 백엔드·셸 실행 환경에서 8088 포트 아웃바운드가 막혀(Connection refused) 아직 표시되지 않습니다. 8088이 열리는 서버리스 프록시를 두면 같은 어댑터로 바로 켜집니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 
-    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v4 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v4.1 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
   $('#sheetWrap').hidden = false;
   document.body.style.overflow = 'hidden';

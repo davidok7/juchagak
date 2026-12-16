@@ -799,6 +799,15 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .apiSt{flex:0 0 auto; font-size:9px; font-weight:700; border-radius:5px; padding:2px 5px; height:16px}
 .apiSt.on{background:rgba(22,196,127,.15); color:#0E9C68}
 .apiSt.key{background:rgba(255,176,32,.18); color:#8A5200}
+.apiSt.blocked{background:rgba(255,77,79,.14); color:#B3261E}
+.apiSt.error{background:rgba(255,77,79,.14); color:#B3261E}
+.apiSt.loading{background:rgba(120,130,140,.15); color:#4A5560}
+.pubHead{display:flex; flex-direction:column; gap:2px; margin:18px 2px 9px}
+.pubHead b{font-size:12.5px; font-weight:800; letter-spacing:-.02em; color:var(--ink)}
+.pubHead span{font-size:10px; font-weight:600; color:var(--ink3); line-height:1.45}
+.pubCard{background:#F8FBFD; border:1px solid #E3ECF3; box-shadow:none}
+.pubCard .altTop{cursor:default}
+.pubCard .rank{background:#E8F1FB; color:#23408F}
 
 /* 넓은 화면(폴드·태블릿) */
 @media (min-width:520px){

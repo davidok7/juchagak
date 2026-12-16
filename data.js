@@ -415,8 +415,8 @@ const VENUES = [
       sunday:   [5,4,4,3,4,5,8,11,17,23,29,35,41,45,49,53,57,66,72,68,50,33,19,11]
     },
     events: [],
-    evSrc: '예술의전당 공연 일정은 아직 자동 연동 전입니다(KOPIS 공연 API 키 필요)',
-    evNote: '공연·전시 일정이 자동으로 들어오면 그날 저녁 피크가 공연 시작 1시간 전으로 당겨집니다. 지금은 요일별 수요 곡선으로만 예측합니다.',
+    evSrc: '공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용(pblprfr). 전시·행사는 운영기관 공지 확인.',
+    evNote: '공연 일정이 KOPIS 공연목록에서 자동으로 들어오며, 공연 시작 1시간 전부터 저녁 피크가 당겨집니다. 전시 일정은 아직 자동 연동 전이라 요일별 수요 곡선으로 예측합니다.',
     alts: [],
     altPending: '예술의전당 인근 공영주차장 요금은 운영기관 공개 자료로 확인한 뒤 채웁니다(추정치를 넣지 않습니다).',
     cafes: [],
@@ -447,8 +447,8 @@ const VENUES = [
       sunday:   [5,4,4,4,4,5,8,12,21,31,41,49,55,57,57,55,53,50,45,37,27,18,12,8]
     },
     events: [],
-    evSrc: '벡스코 전시 일정은 아직 자동 연동 전입니다(공공데이터포털 전시·행사 API 키 필요)',
-    evNote: '전시 개막일 오전 9~11시가 가장 붐빕니다. 주요 전시 일정이 연동되면 개막일 피크를 따로 표시합니다.',
+    evSrc: '공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용(pblprfr). 전시 일정은 운영기관 공지 확인.',
+    evNote: '전시 개막일 오전 9~11시가 가장 붐빕니다. KOPIS에 등록된 공연 일정은 자동으로 반영됩니다.',
     alts: [],
     altPending: '해운대 일대 공영주차장 요금은 부산시 공개 자료로 확인한 뒤 채웁니다(추정치를 넣지 않습니다).',
     cafes: [],
@@ -513,21 +513,23 @@ const TYPES = [
   { id: 'park', name: '공원' }
 ];
 
-/* ------------------------------------------------- 연동 가능한 공공 데이터 소스 */
-/* status: 'on' 연결됨 · 'key' 인증키만 넣으면 연결 · 'soon' 정비 중
-   app.py 가 환경변수 키를 읽어 같은 규격으로 값을 채웁니다. */
+/* ------------------------------------------------- 공공 데이터 소스 (실연동 현황)
+   status: 'on' 연결됨 · 'key' 인증키 없음 · 'blocked' 포트 차단 · 'error' 오류 · 'loading'
+   app.py(미니앱 백엔드)가 api/live 의 sources 로 실제 상태를 덮어씁니다. */
 const PUBLIC_SOURCES = [
   { id: 'ksponco', name: '한국체육산업개발 올림픽공원 주차', status: 'on', env: null,
     scope: '서울', feeds: '올림픽공원 실시간 주차대수', note: '공개 API · 키 없이 호출' },
   { id: 'openmeteo', name: 'Open-Meteo 서울 날씨', status: 'on', env: null,
     scope: '서울', feeds: '기온·강수확률·적설 (혼잡 가중)', note: '키 없이 호출' },
+  { id: 'kopis', name: 'KOPIS 공연예술통합전산망', status: 'key', env: 'KOPIS_API_KEY',
+    scope: '전국', feeds: '공연 일정 · 시설 좌표·주차장 유무', note: '공연예술통합전산망(KOPIS) 제공 API 활용' },
+  { id: 'data-go-kr', name: '공공데이터포털 전국주차장정보 표준데이터', status: 'key', env: 'DATA_GO_KR_API_KEY',
+    scope: '전국', feeds: '거점 주변 공영주차장 위치·면수·요금', note: 'tn_pubr_prkplce_info_api · 공공데이터포털' },
+  { id: 'kma', name: '기상청 단기예보 조회서비스', status: 'key', env: 'DATA_GO_KR_API_KEY',
+    scope: '전국', feeds: '기온·강수확률·하늘상태 (교차 확인)', note: 'VilageFcstInfoService_2.0/getVilageFcst' },
+  { id: 'kor-service2', name: '한국관광공사 국문 관광정보(KorService2)', status: 'key', env: 'DATA_GO_KR_API_KEY',
+    scope: '전국', feeds: '거점 주변 축제·행사', note: '한국관광공사 국문 관광정보 서비스(KorService2)' },
   { id: 'seoul-parking', name: '서울 열린데이터광장 공영주차장 실시간', status: 'key', env: 'SEOUL_API_KEY',
-    scope: '서울', feeds: '공영주차장 잔여면수 · 우회 주차장', note: '인증키 발급 후 어댑터가 자동으로 채웁니다' },
-  { id: 'data-go-kr', name: '공공데이터포털 전국주차장정보 표준데이터', status: 'key', env: 'DATA_GO_KR_KEY',
-    scope: '전국', feeds: '주차장 위치·면수·요금', note: '거점·우회 주차장 목록을 지역 섹터에 자동 병합' },
-  { id: 'kopis', name: 'KOPIS 공연예술통합전산망 공연목록', status: 'key', env: 'KOPIS_KEY',
-    scope: '전국', feeds: '공연 일정 (행사 유입 예측)', note: '공연일 피크·추천 도착 시각 자동 계산' },
-  { id: 'kma', name: '기상청 단기예보 조회', status: 'key', env: 'KMA_KEY',
-    scope: '전국', feeds: '시간별 강수·적설', note: 'Open-Meteo 대체·교차 확인용' }
+    scope: '서울', feeds: '공영주차장 실시간 주차대수', note: '서울 열린데이터광장 GetParkingInfo (8088 포트)' }
 ];
 

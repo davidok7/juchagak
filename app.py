@@ -1,40 +1,50 @@
-"""주차각 v4 — 실시간 데이터 프록시 + 공공 API 어댑터 (미니앱 백엔드)
+"""주차각 v4.1 — 실시간 데이터 프록시 + 공공 API 어댑터 (미니앱 백엔드)
 
 미니앱 안에서는 페이지가 바깥 네트워크에 직접 닿을 수 없습니다. 그래서 페이지는
-`api/live` 만 부르고, 이 백엔드가 대신 조회해 원본 JSON을 넘깁니다.
+`api/live` 만 부르고, 이 백엔드가 대신 조회해 정리한 JSON을 넘깁니다.
 
-지금 키 없이 연결되는 곳
-  · 서울 실시간 날씨   — Open-Meteo
-  · 올림픽공원 주차대수 — 한국체육산업개발 공개 API
+연결된 곳
+  · Open-Meteo           서울 실시간 날씨 (키 없음)
+  · 한국체육산업개발      올림픽공원 주차대수 (키 없음)
+  · KOPIS                공연목록(pblprfr) XML 파싱 + 시설(prfplc/{mt10id}) 좌표·주차장 유무  ← KOPIS_API_KEY
+  · 공공데이터포털 ①      전국주차장정보 표준데이터 (tn_pubr_prkplce_info_api) → 거점 주변 공영주차장  ← DATA_GO_KR_API_KEY
+  · 공공데이터포털 ③      기상청 단기예보 (VilageFcstInfoService_2.0/getVilageFcst)  ← DATA_GO_KR_API_KEY
+  · 공공데이터포털 ②      한국관광공사 KorService2 (searchFestival2) → 거점 주변 축제·행사  ← DATA_GO_KR_API_KEY
+  · 서울 열린데이터광장    GetParkingInfo (http://openapi.seoul.go.kr:8088/...)  ← SEOUL_API_KEY
+      ※ 이 백엔드 실행 환경은 8088 포트 아웃바운드가 막혀(Connection refused) 실시간
+        대수는 연결되지 않습니다. 어댑터는 그대로 두었고, 8088이 열리는 프록시
+        환경에서 이 백엔드를 돌리면 바로 켜집니다.
 
-키만 넣으면 바로 붙는 곳 (환경변수)
-  · SEOUL_API_KEY     서울 열린데이터광장 「서울시 공영주차장 실시간 정보」
-  · DATA_GO_KR_KEY    공공데이터포털 「전국주차장정보 표준데이터」
-  · KOPIS_KEY         KOPIS 공연예술통합전산망 공연목록
-  · KMA_KEY           기상청 단기예보 조회
-
-어댑터는 모두 같은 규격(dict)으로 값을 돌려줍니다. 그래서 페이지 쪽 data.js 의
-VENUES / alts 와 똑같은 모양으로 섹터에 병합할 수 있습니다.
-
-  실시간 주차:  {"<거점id>": 잔여면수 or 점유대수, ...}
-  주차장 목록:  [{"id","name","region","types","lat","lng","capacity","fee","hours","source"}]
-  공연 일정:    [{"venueId","date","start","end","title","hall","source"}]
+키는 환경변수(SEOUL_API_KEY, DATA_GO_KR_API_KEY, KOPIS_API_KEY) 또는 미니앱
+데이터 디렉터리의 keys.json(0600, git 밖)에서 읽습니다. 키 값은 어떤 응답에도
+싣지 않습니다.
 """
 
 import json
+import math
 import os
+import queue
+import re
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
-CACHE_PATH = os.path.join(DATA_DIR, "live.json")
-TTL_SECONDS = 120
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(BASE_DIR, ".cache")
+os.makedirs(DATA_DIR, exist_ok=True)
+
+KST = ZoneInfo("Asia/Seoul")
 TIMEOUT = 4.0
+UA = "juchagak/4.1 (+public parking congestion prototype)"
 
 WEATHER_URL = (
     "https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286"
@@ -44,214 +54,1029 @@ WEATHER_URL = (
 )
 KSPONCO_URL = "https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504"
 
-KEYS = {
-    "seoul": os.environ.get("SEOUL_API_KEY"),
-    "data_go_kr": os.environ.get("DATA_GO_KR_KEY"),
-    "kopis": os.environ.get("KOPIS_KEY"),
-    "kma": os.environ.get("KMA_KEY"),
+SEOUL_BASE = "http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/"
+NATIONAL_API = "https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api"
+KOPIS_BASE = "https://www.kopis.or.kr/openApi/restful"
+KMA_API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+KOR_BASE = "https://apis.data.go.kr/B551011/KorService2"
+
+NAT_TTL = 12 * 3600
+NAT_MAX_PAGES = 25
+KOPIS_EVENTS_TTL = 3600
+KOPIS_FACILITY_TTL = 7 * 86400
+KOPIS_DETAIL_TTL = 7 * 86400
+
+# 거점 기준 좌표 (data.js의 anchor와 같은 값)
+VENUES = {
+    "olpark": {"name": "올림픽공원", "lat": 37.5163, "lng": 127.1264, "capacity": 2200,
+               "kopis_query": "올림픽공원", "kopis_names": ["올림픽공원"], "signgu": "11"},
+    "jamsil": {"name": "잠실종합운동장", "lat": 37.5124, "lng": 127.0742, "capacity": 876,
+               "kopis_query": "잠실종합운동장", "kopis_names": ["잠실종합운동장"], "signgu": "11"},
+    "gocheok": {"name": "고척스카이돔", "lat": 37.4981, "lng": 126.8671, "capacity": 484,
+                "kopis_query": "고척스카이돔", "kopis_names": ["고척스카이돔"], "signgu": "11"},
+    "coex": {"name": "코엑스", "lat": 37.5117, "lng": 127.0591, "capacity": 2648,
+             "kopis_query": "코엑스", "kopis_names": ["코엑스", "코엑스아티움(Coex Artium)"], "signgu": "11"},
+    "yeouido": {"name": "여의도(더현대 서울)", "lat": 37.5259, "lng": 126.9284, "capacity": 1000,
+                "kopis_query": None, "kopis_names": [], "signgu": "11"},
+    "sac": {"name": "예술의전당", "lat": 37.4783, "lng": 127.0116, "capacity": 1000,
+            "kopis_query": "예술의전당", "kopis_names": ["예술의전당 [서울]"], "signgu": "11"},
+    "bexco": {"name": "벡스코", "lat": 35.1689, "lng": 129.1360, "capacity": 1000,
+              "kopis_query": "벡스코", "kopis_names": ["벡스코 (BEXCO)"], "signgu": "26"},
+    "seoulgrand": {"name": "서울대공원", "lat": 37.4270, "lng": 127.0162, "capacity": 6616,
+                   "kopis_query": "서울대공원", "kopis_names": ["과천 서울대공원"], "signgu": "41"},
 }
 
-# 서울 열린데이터광장 실시간 공영주차장 (키가 있을 때만)
-SEOUL_PARKING_URL = (
-    "http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/"
-)
-# 공공데이터포털 전국주차장정보 표준데이터
-DATA_GO_KR_PARKING_URL = (
-    "https://api.data.go.kr/openapi/tn_pubr_public_parking_info_api"
-    "?serviceKey={key}&pageNo=1&numOfRows=1000&type=json"
-)
-# KOPIS 공연목록
-KOPIS_URL = (
-    "http://www.kopis.or.kr/openapi/restful/pblprfr"
-    "?service={key}&stdate={start}&eddate={end}&cpage=1&rows=200"
-)
+# KOPIS dtguidance의 'HOL'(공휴일) 판정용 — 기간 내 영향 있는 고정 공휴일
+FIXED_HOLIDAYS = {(1, 1), (3, 1), (5, 5), (6, 6), (8, 15), (10, 3), (10, 9), (12, 25)}
 
 
-def _get_json(url, tries=2):
-    last = None
-    for _ in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "juchagak/4.0 (+parking prediction prototype)"})
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-                return json.loads(resp.read().decode("utf-8", "replace"))
-        except Exception as e:  # noqa: BLE001
-            last = e
-            time.sleep(0.4)
-    raise last
-
-
-def _read_cache():
+# ------------------------------------------------------------------ 키·캐시 유틸
+def _load_keys():
+    env = os.environ
+    keys = {
+        "seoul": env.get("SEOUL_API_KEY") or env.get("SEOUL_KEY") or "",
+        "data_go_kr": env.get("DATA_GO_KR_API_KEY") or env.get("DATA_GO_KR_KEY") or "",
+        "kopis": env.get("KOPIS_API_KEY") or env.get("KOPIS_KEY") or "",
+        "kma": env.get("KMA_KEY") or env.get("DATA_GO_KR_API_KEY") or env.get("DATA_GO_KR_KEY") or "",
+    }
+    # 미니앱 백엔드 프로세스에는 vault 환경변수가 전달되지 않아서, 데이터 디렉터리
+    # (git 밖, 0600)에 둔 keys.json에서 받는다. 값은 응답에 절대 싣지 않는다.
     try:
-        with open(CACHE_PATH, "r", encoding="utf-8") as f:
+        with open(os.path.join(DATA_DIR, "keys.json"), "r", encoding="utf-8") as f:
+            fk = json.load(f)
+        for k, names in {
+            "seoul": ["SEOUL_API_KEY", "SEOUL_KEY"],
+            "data_go_kr": ["DATA_GO_KR_API_KEY", "DATA_GO_KR_KEY"],
+            "kopis": ["KOPIS_API_KEY", "KOPIS_KEY"],
+            "kma": ["KMA_KEY", "DATA_GO_KR_API_KEY", "DATA_GO_KR_KEY"],
+        }.items():
+            if not keys[k]:
+                for n in names:
+                    if fk.get(n):
+                        keys[k] = fk[n]
+                        break
+    except Exception:
+        pass
+    return keys
+
+
+KEYS = _load_keys()
+
+
+def _path(name):
+    return os.path.join(DATA_DIR, name)
+
+
+def _read_json(name, default=None):
+    try:
+        with open(_path(name), "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception:
-        return {}
+        return default
 
 
-def _write_cache(payload, ts):
+def _write_json(name, obj):
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
-        tmp = CACHE_PATH + ".tmp"
+        tmp = _path(name + ".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(payload, _ts=ts), f, ensure_ascii=False)
-        os.replace(tmp, CACHE_PATH)
+            json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, _path(name))
     except Exception:
         pass
 
 
-def _parking_sum(raw):
+def _err(e):
+    return f"{type(e).__name__}: {str(e)[:140]}"
+
+
+def _to_int(v):
+    try:
+        return int(float(str(v).replace(",", "").strip()))
+    except Exception:
+        return None
+
+
+def _to_float(v):
+    try:
+        return float(str(v).strip())
+    except Exception:
+        return None
+
+
+def _today_kst():
+    return datetime.now(KST).date()
+
+
+def _hav(lat1, lng1, lat2, lng2):
+    r = math.pi / 180
+    dlat = (lat2 - lat1) * r
+    dlng = (lng2 - lng1) * r
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1 * r) * math.cos(lat2 * r) * math.sin(dlng / 2) ** 2
+    return 2 * 6371000 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def _http_get(url, timeout=TIMEOUT):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _get_json(url, timeout=TIMEOUT):
+    return json.loads(_http_get(url, timeout).decode("utf-8", "replace"))
+
+
+def _run_parallel(fns, timeout, workers=None):
+    """데몬 스레드로 병렬 실행하고 timeout 안에 끝난 것만 회수한다.
+    (프로세스 종료를 늦추지 않도록 ThreadPoolExecutor 대신 데몬 스레드를 쓴다)"""
+    out = {}
+    items = list(fns.items())
+    if not items:
+        return out
+    q = queue.Queue()
+    todo = queue.Queue()
+    for it in items:
+        todo.put(it)
+    n_threads = min(len(items), workers or len(items))
+
+    def worker():
+        while True:
+            try:
+                name, fn = todo.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                q.put((name, fn(), None))
+            except Exception as e:  # noqa: BLE001
+                q.put((name, None, _err(e)))
+
+    for _ in range(n_threads):
+        threading.Thread(target=worker, daemon=True).start()
+    end = time.time() + timeout
+    while len(out) < len(items):
+        left = end - time.time()
+        if left <= 0:
+            break
+        try:
+            name, val, err = q.get(timeout=left)
+        except queue.Empty:
+            break
+        if err is None:
+            out[name] = val
+    return out
+
+
+def _cached(name, ttl, fetch, retry_fail=45):
+    rec = _read_json(name)
+    now = time.time()
+    if rec and rec.get("ok") and now - rec.get("ts", 0) < ttl:
+        return rec
+    if rec and (not rec.get("ok")) and now - rec.get("ts", 0) < retry_fail:
+        return rec
+    try:
+        data = fetch()
+        rec = {"ts": now, "ok": True, "data": data}
+    except Exception as e:  # noqa: BLE001
+        rec = {"ts": now, "ok": False, "error": _err(e), "data": (rec or {}).get("data")}
+    _write_json(name, rec)
+    return rec
+
+
+# ------------------------------------------------------------------ Open-Meteo / KSPONCO
+def _fetch_weather():
+    return _get_json(WEATHER_URL, timeout=TIMEOUT)
+
+
+def src_weather():
+    return _cached("openmeteo.json", 600, _fetch_weather)
+
+
+def _fetch_ksponco():
+    raw = _get_json(KSPONCO_URL, timeout=TIMEOUT)
     if isinstance(raw, list) and raw:
-        return raw[0].get("parking_sum")
-    if isinstance(raw, dict):
-        return raw.get("parking_sum")
-    return None
+        val = raw[0].get("parking_sum")
+    elif isinstance(raw, dict):
+        val = raw.get("parking_sum")
+    else:
+        val = None
+    if val is None:
+        raise ValueError("parking_sum 없음")
+    return val
 
 
-# ------------------------------------------------------------------ 어댑터
-def adapt_seoul_parking():
-    """서울 열린데이터광장 → {"공영주차장 이름": 잔여면수}. 키 없으면 None."""
+def src_ksponco():
+    return _cached("ksponco.json", 60, _fetch_ksponco)
+
+
+# ------------------------------------------------------------------ 서울 열린데이터광장
+def _fetch_seoul():
     if not KEYS["seoul"]:
+        raise RuntimeError("SEOUL_API_KEY missing")
+    url = SEOUL_BASE.format(key=urllib.parse.quote(KEYS["seoul"], safe=""))
+    raw = _get_json(url, timeout=3.0)
+    root = raw.get("GetParkingInfo") or {}
+    res = root.get("RESULT") or {}
+    code = res.get("CODE") or ""
+    if code and code != "INFO-000":
+        raise RuntimeError(f"Seoul {code} {res.get('MESSAGE', '')}")
+    rows = root.get("row") or []
+    out = []
+    for r in rows:
+        name = str(r.get("PKLT_NM") or "").strip()
+        if not name:
+            continue
+        total = _to_int(r.get("TPKCT"))
+        occ = _to_int(r.get("NOW_PRK_VHCL_CNT"))
+        pct = round(occ / total * 100) if total and occ is not None else None
+        out.append({
+            "code": r.get("PKLT_CD") or "", "name": name, "addr": r.get("ADDR") or "",
+            "type": r.get("TYPE_NM") or "", "total": total, "occupied": occ,
+            "free": max(0, total - occ) if total is not None and occ is not None else None,
+            "pct": pct, "updated": r.get("NOW_PRK_VHCL_UPDT_TM") or "",
+            "pay": r.get("PAY_YN") or "", "operDay": r.get("OPER_DAY") or "",
+        })
+    return {"list_total_count": root.get("list_total_count"), "rows": out}
+
+
+def src_seoul():
+    return _cached("seoul.json", 180, _fetch_seoul, retry_fail=120)
+
+
+# ------------------------------------------------------------------ 전국주차장정보 표준데이터
+def _is_near_any(lat, lng):
+    for v in VENUES.values():
+        if _hav(lat, lng, v["lat"], v["lng"]) <= 1500:
+            return True
+    return False
+
+
+def _fmt_fee(r):
+    info = (r.get("parkingchrgeInfo") or "").strip()
+    if info == "무료":
+        return "무료"
+    bt = _to_int(r.get("basicTime"))
+    bc = _to_int(r.get("basicCharge"))
+    at = _to_int(r.get("addUnitTime"))
+    ac = _to_int(r.get("addUnitCharge"))
+    day = _to_int(r.get("dayCmmtkt"))
+    parts = []
+    if bt and bc:
+        parts.append(f"{bt}분당 {bc:,}원")
+    if bt and bc and at and ac and (at != bt or ac != bc):
+        parts.append(f"추가 {at}분당 {ac:,}원")
+    if day and day > 0:
+        parts.append(f"1일 최대 {day:,}원")
+    if not parts:
+        return info or "유료"
+    return " · ".join(parts)
+
+
+def _fmt_hours(r):
+    o = (r.get("weekdayOperOpenHhmm") or "").strip()
+    c = (r.get("weekdayOperColseHhmm") or "").strip()
+    if not o or not c:
+        return "정보 없음"
+    if o in ("00:00", "00:01") and c in ("23:59", "24:00"):
+        return "24시간"
+    return f"{o}~{c}"
+
+
+def _compact_lot(r):
+    lat = _to_float(r.get("latitude"))
+    lng = _to_float(r.get("longitude"))
+    if not lat or not lng:
         return None
-    try:
-        raw = _get_json(SEOUL_PARKING_URL.format(key=KEYS["seoul"]))
-        rows = raw.get("GetParkingInfo", {}).get("row", [])
-        out = {}
-        for r in rows:
-            name = (r.get("PKLT_NM") or "").strip()
-            spare = r.get("TPKCT") or r.get("NOW_PRK_VHCL_CNT")
-            try:
-                spare = int(float(spare))
-            except (TypeError, ValueError):
+    if not _is_near_any(lat, lng):
+        return None
+    return {
+        "id": r.get("prkplceNo") or "", "name": str(r.get("prkplceNm") or "").strip(),
+        "se": r.get("prkplceSe") or "", "type": r.get("prkplceType") or "",
+        "addr": (r.get("rdnmadr") or r.get("lnmadr") or "").strip(),
+        "cap": _to_int(r.get("prkcmprt")), "fee": _fmt_fee(r), "hours": _fmt_hours(r),
+        "op": (r.get("institutionNm") or "").strip(), "tel": (r.get("phoneNumber") or "").strip(),
+        "lat": round(lat, 6), "lng": round(lng, 6), "ref": r.get("referenceDate") or "",
+    }
+
+
+def _nat_fetch_page(page, timeout=8.0):
+    q = urllib.parse.urlencode({"serviceKey": KEYS["data_go_kr"], "pageNo": page, "numOfRows": 1000, "type": "json"})
+    raw = _get_json(NATIONAL_API + "?" + q, timeout=timeout)
+    header = raw.get("header") or {}
+    code = header.get("resultCode")
+    if code not in ("00", "0"):
+        raise RuntimeError(f"data.go.kr {code} {header.get('resultMsg')}")
+    body = raw.get("body") or {}
+    items = body.get("items") or []
+    if isinstance(items, dict):
+        items = items.get("item") or []
+    lots = []
+    for r in items:
+        c = _compact_lot(r)
+        if c:
+            lots.append(c)
+    return {"total": _to_int(body.get("totalCount")) or 0, "lots": lots, "num": len(items)}
+
+
+def _nat_collect(page_list, deadline):
+    q = queue.Queue()
+
+    def work(p):
+        try:
+            r = _nat_fetch_page(p, timeout=7.0)
+            _write_json(f"nat_p{p}.json", {"ts": time.time(), "lots": r["lots"], "total": r["total"]})
+            q.put((p, None))
+        except Exception as e:  # noqa: BLE001
+            q.put((p, _err(e)))
+
+    for p in page_list:
+        threading.Thread(target=work, args=(p,), daemon=True).start()
+    done = {}
+    while len(done) < len(page_list):
+        left = deadline - time.time()
+        if left <= 0:
+            break
+        try:
+            p, err = q.get(timeout=left)
+        except queue.Empty:
+            break
+        done[p] = err
+    return done
+
+
+def _merge_nat_lots(recs):
+    seen = set()
+    out = []
+    for rec in recs:
+        for lot in rec.get("lots") or []:
+            k = (lot.get("id") or "", lot.get("name") or "", lot.get("lat"), lot.get("lng"))
+            if k in seen:
                 continue
-            if name:
-                out[name] = spare
-        return out
-    except Exception:
-        return None
+            seen.add(k)
+            out.append(lot)
+    return out
 
 
-def adapt_national_parking():
-    """공공데이터포털 전국주차장정보 → 거점과 같은 규격의 주차장 목록."""
+def src_national(budget=2.5):
     if not KEYS["data_go_kr"]:
-        return None
-    try:
-        raw = _get_json(DATA_GO_KR_PARKING_URL.format(key=KEYS["data_go_kr"]))
-        rows = raw.get("response", {}).get("body", {}).get("items", []) or raw.get("items", [])
-        out = []
-        for i, r in enumerate(rows[:400]):
-            name = r.get("prkPlceNm") or r.get("주차장명")
-            if not name:
+        return {"ok": False, "error": "DATA_GO_KR_API_KEY missing", "lots": []}
+    now = time.time()
+    deadline = now + max(0.5, budget)
+    meta = _read_json("nat_meta.json") or {}
+    pages_total = meta.get("pages") or 0
+    if not pages_total:
+        try:
+            r = _nat_fetch_page(1, timeout=min(6.0, max(2.0, budget)))
+            total = r["total"] or r["num"]
+            pages_total = max(1, min(NAT_MAX_PAGES, (total + 999) // 1000))
+            _write_json("nat_p1.json", {"ts": time.time(), "lots": r["lots"], "total": total})
+            _write_json("nat_meta.json", {"pages": pages_total, "total": total, "boot": time.time()})
+        except Exception as e:  # noqa: BLE001
+            recs = [x for x in (_read_json(f"nat_p{p}.json") for p in range(1, NAT_MAX_PAGES + 1)) if x]
+            return {"ok": bool(recs), "error": _err(e), "lots": _merge_nat_lots(recs), "pages": 0}
+    missing = []
+    for p in range(1, pages_total + 1):
+        rec = _read_json(f"nat_p{p}.json")
+        if not rec or now - rec.get("ts", 0) > NAT_TTL:
+            missing.append(p)
+    if missing and deadline - time.time() > 0.3:
+        _nat_collect(missing, deadline)
+    recs = [x for x in (_read_json(f"nat_p{p}.json") for p in range(1, pages_total + 1)) if x]
+    lots = _merge_nat_lots(recs)
+    still_missing = [p for p in range(1, pages_total + 1) if not _read_json(f"nat_p{p}.json")]
+    complete = len(recs) >= pages_total and not still_missing
+    return {"ok": bool(recs), "complete": complete, "pages": pages_total, "have": len(recs), "lots": lots}
+
+
+def _norm_name(s):
+    s = re.sub(r"\([^)]*\)", "", str(s or ""))
+    s = re.sub(r"\s+", "", s)
+    for suf in ("공영주차장", "주차장"):
+        if s.endswith(suf) and len(s) > len(suf):
+            s = s[: -len(suf)]
+            break
+    return s
+
+
+def build_alt_parking(lots, seoul_rows):
+    smap = {}
+    for r in seoul_rows or []:
+        k = _norm_name(r.get("name"))
+        if k:
+            smap.setdefault(k, r)
+    out = {}
+    for vid, v in VENUES.items():
+        cands = []
+        for lot in lots:
+            d = _hav(v["lat"], v["lng"], lot["lat"], lot["lng"])
+            if d > 1500:
                 continue
-            try:
-                lat = float(r.get("latitude") or r.get("위도") or 0) or None
-                lng = float(r.get("longitude") or r.get("경도") or 0) or None
-                cap = int(float(r.get("prkcmprt") or r.get("주차구획수") or 0)) or None
-            except (TypeError, ValueError):
-                lat = lng = cap = None
-            out.append({
-                "id": "pub-" + str(i),
-                "name": name,
-                "region": r.get("rdnmadr") or r.get("소재지도로명주소") or "",
-                "types": ["park"],
-                "lat": lat,
-                "lng": lng,
-                "capacity": cap,
-                "fee": r.get("parkingChrgInfo") or r.get("주차요금정보") or "",
-                "hours": r.get("operHh") or r.get("운영시간") or "",
-                "source": "공공데이터포털 전국주차장정보",
-            })
-        return out
+            if (lot.get("se") or "") != "공영":
+                continue
+            if (lot.get("cap") or 0) < 10:
+                continue
+            cands.append((d, lot))
+        cands.sort(key=lambda x: x[0])
+        picked = []
+        seen = set()
+        for d, lot in cands:
+            key = (_norm_name(lot["name"]), round(lot["lat"], 4), round(lot["lng"], 4))
+            if key in seen:
+                continue
+            seen.add(key)
+            item = dict(lot)
+            item["dist"] = int(round(d))
+            rt = smap.get(_norm_name(lot["name"]))
+            if rt and rt.get("total"):
+                item["realtime"] = {
+                    "total": rt.get("total"), "occupied": rt.get("occupied"),
+                    "free": rt.get("free"), "pct": rt.get("pct"),
+                    "updated": rt.get("updated"), "name": rt.get("name"),
+                }
+            picked.append(item)
+            if len(picked) >= 6:
+                break
+        if picked:
+            out[vid] = picked
+    return out
+
+
+# ------------------------------------------------------------------ KOPIS (XML)
+WEEKDAYS = {"월": 0, "화": 1, "수": 2, "목": 3, "금": 4, "토": 5, "일": 6}
+
+
+def _kopis_url(path, params):
+    p = dict(params)
+    p["service"] = KEYS["kopis"]
+    return f"{KOPIS_BASE}/{path}?" + urllib.parse.urlencode(p)
+
+
+def _xml_text(el, tag):
+    x = el.find(tag)
+    return (x.text or "").strip() if x is not None and x.text else ""
+
+
+def _parse_kopis_date(s):
+    try:
+        y, m, d = [int(x) for x in str(s).replace("-", ".").split(".")[:3]]
+        return date(y, m, d)
     except Exception:
         return None
 
 
-def adapt_kopis(days=14):
-    """KOPIS 공연목록 → 거점에 붙일 수 있는 공연 일정. 키 없으면 None."""
+def _last_paren(s):
+    s = str(s or "").strip()
+    if not s.endswith(")"):
+        return ""
+    depth = 0
+    for i in range(len(s) - 1, -1, -1):
+        if s[i] == ")":
+            depth += 1
+        elif s[i] == "(":
+            depth -= 1
+            if depth == 0:
+                return s[i + 1: -1].strip()
+    return ""
+
+
+def _clean_hall(fcltynm):
+    g = _last_paren(fcltynm)
+    g = re.sub(r"\([^)]*\)", "", g).strip()
+    return g or str(fcltynm or "").strip()
+
+
+def _parse_dtguidance(text):
+    rules = {"days": {}, "hol": [], "any": []}
+    if not text:
+        return rules
+    for part in re.split(r",(?![^()]*\))", str(text)):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.search(r"([^()]+?)\(([^()]*)\)", part)
+        if not m:
+            continue
+        label = m.group(1).strip()
+        times = re.findall(r"(\d{1,2}:\d{2})", m.group(2))
+        times = [f"{int(t.split(':')[0]):02d}:{t.split(':')[1]}" for t in times]
+        if not times:
+            continue
+        up = label.upper()
+        if "HOL" in up or "공휴일" in label:
+            rules["hol"].extend(times)
+            continue
+        if "평일" in label:
+            for w in range(0, 5):
+                rules["days"].setdefault(w, []).extend(times)
+            continue
+        if "주말" in label:
+            for w in (5, 6):
+                rules["days"].setdefault(w, []).extend(times)
+            continue
+        if "매일" in label or "전일" in label:
+            for w in range(7):
+                rules["days"].setdefault(w, []).extend(times)
+            continue
+        matched = False
+        for ch, w in WEEKDAYS.items():
+            if ch in label:
+                rules["days"].setdefault(w, []).extend(times)
+                matched = True
+        if not matched:
+            rules["any"].extend(times)
+    return rules
+
+
+def _fetch_kopis_facilities():
+    list_fns = {}
+    for vid, v in VENUES.items():
+        qname = v.get("kopis_query")
+        if not qname:
+            continue
+        q = {"shprfnmfct": qname, "cpage": 1, "rows": 30}
+        if v.get("signgu"):
+            q["signgucode"] = v["signgu"]
+        list_fns[vid] = (lambda q=q: ET.fromstring(_http_get(_kopis_url("prfplc", q), timeout=5)))
+    roots = _run_parallel(list_fns, 5.0)
+    plan = {}
+    for vid, root in roots.items():
+        v = VENUES[vid]
+        names = set(v.get("kopis_names") or [])
+        qname = v.get("kopis_query")
+        for db in root.findall("db"):
+            nm = _xml_text(db, "fcltynm")
+            mid = _xml_text(db, "mt10id")
+            if mid and (nm in names or nm == qname):
+                plan.setdefault(mid, vid)
+    det_fns = {mid: (lambda mid=mid: ET.fromstring(_http_get(_kopis_url(f"prfplc/{mid}", {}), timeout=5)))
+               for mid in list(plan.keys())[:12]}
+    dets = _run_parallel(det_fns, 5.0, workers=8)
+    out = {}
+    for mid, root in dets.items():
+        vid = plan.get(mid)
+        db = root.find("db")
+        if db is None or not vid:
+            continue
+        halls = []
+        for m in db.findall("./mt13s/mt13"):
+            halls.append({
+                "id": _xml_text(m, "mt13id"),
+                "name": _xml_text(m, "prfplcnm"),
+                "seats": _to_int(re.sub(r"[^\d]", "", _xml_text(m, "seatscale") or "")) or None,
+            })
+        out.setdefault(vid, []).append({
+            "mt10id": mid, "name": _xml_text(db, "fcltynm"), "adres": _xml_text(db, "adres"),
+            "lat": _to_float(_xml_text(db, "la")), "lng": _to_float(_xml_text(db, "lo")),
+            "parking": _xml_text(db, "parkinglot"), "tel": _xml_text(db, "telno"),
+            "seats": _to_int(re.sub(r"[^\d]", "", _xml_text(db, "seatscale") or "")) or None,
+            "halls": halls,
+        })
+    return out
+
+
+def _kopis_detail(mid):
+    rec = _read_json(f"kd_{mid}.json")
+    if rec and rec.get("detail") and time.time() - rec.get("ts", 0) < KOPIS_DETAIL_TTL:
+        return rec["detail"]
+    root = ET.fromstring(_http_get(_kopis_url(f"pblprfr/{mid}", {}), timeout=6))
+    db = root.find("db")
+    if db is None:
+        raise ValueError("KOPIS detail db 없음")
+    detail = {t: _xml_text(db, t) for t in (
+        "mt20id", "mt13id", "mt10id", "prfnm", "fcltynm", "prfpdfrom", "prfpdto",
+        "dtguidance", "prfstate", "area", "genrenm", "poster")}
+    _write_json(f"kd_{mid}.json", {"ts": time.time(), "detail": detail})
+    return detail
+
+
+def _norm_title(s):
+    return re.sub(r"[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]", "", str(s or "").lower())
+
+
+def _build_kopis_events(facilities, details):
+    today = _today_kst()
+    horizon = today + timedelta(days=14)
+    events = {vid: [] for vid in VENUES}
+    for d in details:
+        vid = d.get("_venue")
+        if vid not in VENUES:
+            continue
+        v = VENUES[vid]
+        facs = facilities.get(vid) or []
+        dfrom = _parse_kopis_date(d.get("prfpdfrom"))
+        dto = _parse_kopis_date(d.get("prfpdto"))
+        if not dfrom or not dto:
+            continue
+        rules = _parse_dtguidance(d.get("dtguidance"))
+        hall = _clean_hall(d.get("fcltynm"))
+        seats = None
+        for f in facs:
+            for h in f.get("halls") or []:
+                if h.get("id") == d.get("mt13id") and h.get("seats"):
+                    seats = h["seats"]
+            if seats is None and f.get("mt10id") == d.get("mt10id"):
+                seats = f.get("seats")
+        seats = seats or 300
+        cars = int(max(12, min(v["capacity"] * 0.85, round(seats * 0.0786))))
+        cur = max(dfrom, today)
+        last = min(dto, horizon)
+        has_rules = bool(rules["days"] or rules["hol"] or rules["any"])
+        while cur <= last:
+            times = list(rules["days"].get(cur.weekday(), []))
+            if (cur.month, cur.day) in FIXED_HOLIDAYS:
+                times += rules["hol"]
+            times += rules["any"]
+            if not has_rules:
+                times = ["19:30"]
+            for t in sorted(set(times)):
+                hh, mm = [int(x) for x in t.split(":")]
+                end_min = min(hh * 60 + mm + 120, 23 * 60 + 59)
+                events[vid].append({
+                    "date": cur.isoformat(), "start": f"{hh:02d}:{mm:02d}",
+                    "end": f"{end_min // 60:02d}:{end_min % 60:02d}",
+                    "title": d.get("prfnm") or "", "hall": hall, "cars": cars,
+                    "src": "KOPIS", "mt20id": d.get("mt20id") or "",
+                    "genre": d.get("genrenm") or "", "poster": d.get("poster") or "",
+                })
+            cur += timedelta(days=1)
+    for vid, arr in events.items():
+        seen = set()
+        out = []
+        for e in sorted(arr, key=lambda x: (x["date"], x["start"], x["title"])):
+            k = (e["date"], e["start"], _norm_title(e["title"]))
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append(e)
+        events[vid] = out[:120]
+    return events
+
+
+def src_kopis(budget=6.0):
     if not KEYS["kopis"]:
-        return None
-    today = time.strftime("%Y%m%d")
-    end = time.strftime("%Y%m%d", time.localtime(time.time() + days * 86400))
-    try:
-        req = urllib.request.Request(KOPIS_URL.format(key=KEYS["kopis"], start=today, end=end),
-                                     headers={"User-Agent": "juchagak/4.0"})
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-            body = resp.read().decode("utf-8", "replace")
-        out = []
-        for block in body.split("<db>"):
-            if "<prfnm>" not in block:
+        return {"ts": time.time(), "ok": False, "error": "KOPIS_API_KEY missing",
+                "complete": False, "data": {"events": {}, "facilities": {}}}
+    now = time.time()
+    rec = _read_json("kopis_events.json")
+    if rec and rec.get("ok") and rec.get("complete") and now - rec.get("ts", 0) < KOPIS_EVENTS_TTL:
+        return rec
+    deadline = now + max(0.5, budget)
+
+    frec = _read_json("kopis_facilities.json")
+    if not (frec and frec.get("ok") and now - frec.get("ts", 0) < KOPIS_FACILITY_TTL):
+        try:
+            frec = {"ts": now, "ok": True, "data": _fetch_kopis_facilities()}
+        except Exception as e:  # noqa: BLE001
+            frec = {"ts": now, "ok": False, "error": _err(e), "data": (frec or {}).get("data") or {}}
+        _write_json("kopis_facilities.json", frec)
+    facilities = frec.get("data") or {}
+    if not facilities:
+        return {"ts": now, "ok": False, "error": frec.get("error") or "KOPIS 시설 조회 실패",
+                "complete": False, "data": {"events": {}, "facilities": {}}}
+
+    today = _today_kst()
+    list_fns = {}
+    for vid, facs in facilities.items():
+        v = VENUES[vid]
+        for f in facs:
+            fname = f.get("name") or ""
+            q = {"stdate": today.strftime("%Y%m%d"), "eddate": (today + timedelta(days=14)).strftime("%Y%m%d"),
+                 "cpage": 1, "rows": 100, "shprfnmfct": fname}
+            if v.get("signgu"):
+                q["signgucode"] = v["signgu"]
+
+            def fetch_list(q=q):
+                root = ET.fromstring(_http_get(_kopis_url("pblprfr", q), timeout=6))
+                return [{"mt20id": _xml_text(db, "mt20id"), "fcltynm": _xml_text(db, "fcltynm")}
+                        for db in root.findall("db")]
+
+            list_fns[f"{vid}|{fname}"] = fetch_list
+
+    res = _run_parallel(list_fns, max(0.5, min(3.5, deadline - time.time())), workers=8)
+    perf = []
+    seen = set()
+    for key, items in res.items():
+        vid, fname = key.split("|", 1)
+        for it in items:
+            mid = it.get("mt20id")
+            if not mid or (vid, mid) in seen:
                 continue
-            def tag(t):
-                i = block.find("<%s>" % t)
-                j = block.find("</%s>" % t)
-                return block[i + len(t) + 2:j].strip() if i >= 0 and j > i else ""
-            out.append({
-                "title": tag("prfnm"), "hall": tag("fcltynm"),
-                "start": tag("prfpdfrom"), "end": tag("prfpdto"),
-                "venue": tag("fcltynm"), "source": "KOPIS",
-            })
-        return out
-    except Exception:
-        return None
+            if it.get("fcltynm") == fname or _norm_title(it.get("fcltynm")) == _norm_title(fname):
+                seen.add((vid, mid))
+                perf.append((vid, mid))
+
+    details = []
+    missing = []
+    for vid, mid in perf:
+        drec = _read_json(f"kd_{mid}.json")
+        if drec and drec.get("detail") and now - drec.get("ts", 0) < KOPIS_DETAIL_TTL:
+            det = dict(drec["detail"])
+            det["_venue"] = vid
+            details.append(det)
+        else:
+            missing.append((vid, mid))
+
+    fetched = {}
+    if missing and deadline - time.time() > 0.3:
+        fetched = _run_parallel({mid: (lambda m=mid: _kopis_detail(m)) for _, mid in missing},
+                                max(0.3, deadline - time.time()), workers=12)
+        for vid, mid in missing:
+            det = fetched.get(mid)
+            if det:
+                det = dict(det)
+                det["_venue"] = vid
+                details.append(det)
+
+    complete = all(mid in fetched for _, mid in missing)
+    events = _build_kopis_events(facilities, details)
+    rec = {"ts": now, "ok": True, "complete": complete,
+           "data": {"events": events, "facilities": facilities, "performances": len(perf)},
+           "details_have": len(details)}
+    if complete:
+        _write_json("kopis_events.json", rec)
+    else:
+        # 부분 결과는 캐시에 확정 저장하지 않고, 다음 호출이 이어서 채우게 둔다.
+        rec["partial"] = True
+    return rec
 
 
-def source_status():
+# ------------------------------------------------------------------ 기상청 단기예보
+def _kma_base(now):
+    times = ["0200", "0500", "0800", "1100", "1400", "1700", "2000", "2300"]
+    cands = []
+    for delta in (0, 1):
+        d = (now - timedelta(days=delta)).date()
+        for t in times:
+            dt = datetime.strptime(d.strftime("%Y%m%d") + t, "%Y%m%d%H%M").replace(tzinfo=KST)
+            if dt + timedelta(minutes=15) <= now:
+                cands.append(dt)
+    return max(cands)
+
+
+def _kma_fields(v):
+    out = {}
+    if v.get("TMP") is not None:
+        out["tmp"] = _to_float(v.get("TMP"))
+    if v.get("POP") not in (None, ""):
+        out["pop"] = _to_int(v.get("POP"))
+    if v.get("PTY") not in (None, ""):
+        out["pty"] = _to_int(v.get("PTY")) or 0
+    if v.get("SKY") not in (None, ""):
+        out["sky"] = _to_int(v.get("SKY"))
+    if v.get("WSD") not in (None, ""):
+        out["wsd"] = _to_float(v.get("WSD"))
+    if v.get("PCP"):
+        out["pcp"] = str(v.get("PCP")).strip()
+    if v.get("SNO"):
+        out["sno"] = str(v.get("SNO")).strip()
+    return out
+
+
+def _fetch_kma():
+    if not KEYS["kma"]:
+        raise RuntimeError("KMA key missing")
+    now = datetime.now(KST)
+    base = _kma_base(now)
+    q = urllib.parse.urlencode({
+        "serviceKey": KEYS["kma"], "pageNo": 1, "numOfRows": 1000, "dataType": "JSON",
+        "base_date": base.strftime("%Y%m%d"), "base_time": base.strftime("%H%M"), "nx": 60, "ny": 127})
+    raw = _get_json(KMA_API + "?" + q, timeout=5)
+    hdr = raw.get("response", {}).get("header", {})
+    if hdr.get("resultCode") != "00":
+        raise RuntimeError(f"KMA {hdr.get('resultCode')} {hdr.get('resultMsg')}")
+    items = raw.get("response", {}).get("body", {}).get("items", {}).get("item", []) or []
+    raw_hours = {}
+    for it in items:
+        fd, ft, cat = it.get("fcstDate"), it.get("fcstTime"), it.get("category")
+        if not fd or not ft or not cat:
+            continue
+        key = f"{fd[0:4]}-{fd[4:6]}-{fd[6:8]}T{ft[0:2]}:{ft[2:4]}"
+        raw_hours.setdefault(key, {})[cat] = it.get("fcstValue")
+    t0 = now.strftime("%Y-%m-%dT%H:00")
+    t1 = (now + timedelta(days=2)).strftime("%Y-%m-%dT23:00")
+    hours = {k: _kma_fields(v) for k, v in sorted(raw_hours.items()) if t0 <= k <= t1}
+    if not hours:
+        raise RuntimeError("KMA 빈 응답")
+    keys = sorted(hours.keys())
+    curkey = next((k for k in keys if k >= t0), keys[0])
+    return {"base": base.strftime("%Y-%m-%d %H:%M"), "grid": [60, 127], "now_key": curkey,
+            "now": hours[curkey], "hours": hours}
+
+
+def src_kma():
+    return _cached("kma.json", 600, _fetch_kma)
+
+
+# ------------------------------------------------------------------ 한국관광공사 KorService2
+def _fmt_k_date(s):
+    s = str(s or "")
+    return f"{s[0:4]}-{s[4:6]}-{s[6:8]}" if len(s) >= 8 else s
+
+
+def _fetch_festivals():
+    if not KEYS["data_go_kr"]:
+        raise RuntimeError("DATA_GO_KR_API_KEY missing")
+    today = _today_kst()
+    end = today + timedelta(days=21)
+    items = []
+    for ld in ("11", "26", "41"):
+        page = 1
+        while page <= 5:
+            q = urllib.parse.urlencode({
+                "serviceKey": KEYS["data_go_kr"], "numOfRows": 100, "pageNo": page,
+                "MobileOS": "ETC", "MobileApp": "Juchagak", "_type": "json", "arrange": "A",
+                "lDongRegnCd": ld, "eventStartDate": today.strftime("%Y%m%d"),
+                "eventEndDate": end.strftime("%Y%m%d")})
+            raw = _get_json(KOR_BASE + "/searchFestival2?" + q, timeout=6)
+            body = raw.get("response", {}).get("body", {}) or {}
+            it = body.get("items") or {}
+            it = it.get("item", []) if isinstance(it, dict) else (it or [])
+            items.extend(it)
+            total = _to_int(body.get("totalCount")) or 0
+            if page * 100 >= total or not it:
+                break
+            page += 1
+    out = {}
+    for x in items:
+        lat, lng = _to_float(x.get("mapy")), _to_float(x.get("mapx"))
+        if not lat or not lng:
+            continue
+        best = None
+        for vid, v in VENUES.items():
+            d = _hav(v["lat"], v["lng"], lat, lng)
+            if d <= 3000 and (best is None or d < best[0]):
+                best = (d, vid)
+        if not best:
+            continue
+        d, vid = best
+        out.setdefault(vid, []).append({
+            "title": x.get("title") or "", "start": _fmt_k_date(x.get("eventstartdate")),
+            "end": _fmt_k_date(x.get("eventenddate")), "addr": x.get("addr1") or "",
+            "tel": x.get("tel") or "", "dist": int(round(d)), "contentid": x.get("contentid") or "",
+        })
+    for vid in list(out.keys()):
+        out[vid].sort(key=lambda e: e["dist"])
+        out[vid] = out[vid][:6]
+    return out
+
+
+def src_festivals():
+    return _cached("festivals.json", 3 * 3600, _fetch_festivals)
+
+
+# ------------------------------------------------------------------ 상태·라우트
+def _fail_status(rec):
+    err = str((rec or {}).get("error") or "")
+    if "Connection refused" in err or "ConnectionRefused" in err or "Errno 111" in err:
+        return "blocked"
+    return "error"
+
+
+def _src_entry(sid, rec, key_name, count=None):
+    if not KEYS.get(key_name):
+        st = "key"
+    elif rec and rec.get("ok"):
+        st = "on"
+    elif rec:
+        st = _fail_status(rec)
+    else:
+        st = "loading"
+    e = {"id": sid, "status": st}
+    if rec and rec.get("error"):
+        e["error"] = str(rec["error"])[:120]
+    if count is not None:
+        e["count"] = count
+    return e
+
+
+def _payload_sources(weather_rec, ksponco_rec, seoul_rec, nat_res, kma_rec, kopis_rec, fest_rec):
+    nat_count = None
+    if isinstance(nat_res, dict) and nat_res.get("ok"):
+        # alt_parking 계산용 전체 lots 수 대신 거점별로 추린 결과 수를 따로 싣는다 (live()에서 count 채움)
+        nat_count = nat_res.get("count")
     return [
-        {"id": "ksponco", "status": "on"},
-        {"id": "openmeteo", "status": "on"},
-        {"id": "seoul-parking", "status": "on" if KEYS["seoul"] else "key"},
-        {"id": "data-go-kr", "status": "on" if KEYS["data_go_kr"] else "key"},
-        {"id": "kopis", "status": "on" if KEYS["kopis"] else "key"},
-        {"id": "kma", "status": "on" if KEYS["kma"] else "key"},
+        {"id": "ksponco", "status": "on" if (ksponco_rec or {}).get("ok") else ("error" if ksponco_rec else "loading")},
+        {"id": "openmeteo", "status": "on" if (weather_rec or {}).get("ok") else ("error" if weather_rec else "loading")},
+        _src_entry("kopis", kopis_rec, "kopis", sum(len(v) for v in ((kopis_rec or {}).get("data") or {}).get("events", {}).values()) if (kopis_rec or {}).get("ok") else None),
+        _src_entry("data-go-kr", {"ok": bool(isinstance(nat_res, dict) and nat_res.get("ok")), "error": (nat_res or {}).get("error") if isinstance(nat_res, dict) else None}, "data_go_kr", nat_res.get("count") if isinstance(nat_res, dict) else None),
+        _src_entry("kma", kma_rec, "kma"),
+        _src_entry("kor-service2", fest_rec, "data_go_kr", sum(len(v) for v in ((fest_rec or {}).get("data") or {}).values()) if (fest_rec or {}).get("ok") else None),
+        _src_entry("seoul-parking", seoul_rec, "seoul", ((seoul_rec or {}).get("data") or {}).get("list_total_count") if (seoul_rec or {}).get("ok") else None),
     ]
 
 
-# ------------------------------------------------------------------ 라우트
 @app.get("/api/live")
 def live():
-    now = time.time()
-    cached = _read_cache()
-    if cached and now - cached.get("_ts", 0) < TTL_SECONDS:
-        return jsonify({k: v for k, v in cached.items() if k != "_ts"})
+    t0 = time.time()
+    tasks = {
+        "weather": src_weather,
+        "ksponco": src_ksponco,
+        "seoul": src_seoul,
+        "national": lambda: src_national(budget=2.5),
+        "kma": src_kma,
+        "kopis": lambda: src_kopis(budget=5.0),
+        "festivals": src_festivals,
+    }
+    res = _run_parallel(tasks, 7.5)
 
-    weather = None
-    try:
-        weather = _get_json(WEATHER_URL)
-    except Exception:
-        weather = cached.get("weather")
+    wrec = res.get("weather") or _read_json("openmeteo.json") or {}
+    krec = res.get("ksponco") or _read_json("ksponco.json") or {}
+    srec = res.get("seoul") or _read_json("seoul.json") or {}
+    marec = res.get("kma") or _read_json("kma.json") or {}
+    korec = res.get("kopis") or _read_json("kopis_events.json") or {}
+    frec = res.get("festivals") or _read_json("festivals.json") or {}
+    nres = res.get("national")
+    if not isinstance(nres, dict):
+        recs = [x for x in (_read_json(f"nat_p{p}.json") for p in range(1, NAT_MAX_PAGES + 1)) if x]
+        nres = {"ok": bool(recs), "lots": _merge_nat_lots(recs)}
 
-    parking = None
-    try:
-        parking = _parking_sum(_get_json(KSPONCO_URL))
-    except Exception:
-        parking = (cached.get("parking") or {}).get("olpark")
+    seoul_rows = ((srec.get("data") or {}).get("rows") or []) if srec.get("ok") else []
+    lots = nres.get("lots") or []
+    alt_parking = build_alt_parking(lots, seoul_rows)
+    events = ((korec.get("data") or {}).get("events") or {}) if korec.get("ok") else {}
+    facilities = ((korec.get("data") or {}).get("facilities") or {}) if korec.get("ok") else {}
+    festivals = (frec.get("data") or {}) if frec.get("ok") else {}
+    kma = marec.get("data") if marec.get("ok") else None
+
+    counts = {
+        "national_lots": sum(len(v) for v in alt_parking.values()),
+        "kopis_events": sum(len(v) for v in events.values()),
+        "kopis_performances": ((korec.get("data") or {}).get("performances") or 0) if korec.get("ok") else 0,
+        "festivals": sum(len(v) for v in festivals.values()),
+        "seoul_live": len(seoul_rows),
+    }
+    nres_for_src = dict(nres)
+    nres_for_src["count"] = counts["national_lots"]
+
+    facs_small = {}
+    for vid, facs in facilities.items():
+        facs_small[vid] = [{
+            "mt10id": f.get("mt10id"), "name": f.get("name"), "adres": f.get("adres"),
+            "lat": f.get("lat"), "lng": f.get("lng"), "parking": f.get("parking"),
+            "seats": f.get("seats"),
+        } for f in facs]
 
     payload = {
-        "weather": weather,
-        "parking": {"olpark": parking},
-        "sources": source_status(),
-        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "weather": wrec.get("data") if wrec and (wrec.get("ok") or wrec.get("data")) else None,
+        "parking": {"olpark": krec.get("data") if krec and (krec.get("ok") or krec.get("data")) else None},
+        "kma": kma,
+        "seoul_parking": {
+            "status": "on" if srec.get("ok") else _fail_status(srec) if srec else "loading",
+            "error": srec.get("error") if not srec.get("ok") else None,
+            "rows": seoul_rows[:200],
+        },
+        "events_kopis": events,
+        "kopis_facilities": facs_small,
+        "alt_parking": alt_parking,
+        "festivals": festivals,
+        "counts": counts,
+        "sources": _payload_sources(wrec, krec, srec, nres_for_src, marec, korec, frec),
+        "fetched_at": datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S"),
     }
-
-    seoul = adapt_seoul_parking()
-    if seoul:
-        payload["public_parking"] = seoul
-    national = adapt_national_parking()
-    if national:
-        payload["venues_extra"] = national
-
-    _write_cache(payload, now)
+    # 오래 걸린 호출이 있으면 알려 둔다 (디버그·검증용, 값은 고정적이지 않음 → load에는 안 넣음)
+    payload["_ms"] = int((time.time() - t0) * 1000)
     return jsonify(payload)
+
+
+@app.get("/api/warm")
+def warm():
+    job = request.args.get("job", "all")
+    out = {"job": job}
+    if job in ("national", "all"):
+        r = src_national(budget=8.0)
+        out["national"] = {"ok": r.get("ok"), "complete": r.get("complete"), "pages": r.get("pages"),
+                           "have": r.get("have"), "lots": len(r.get("lots") or []), "error": r.get("error")}
+    if job in ("kopis", "all"):
+        r = src_kopis(budget=8.0)
+        ev = ((r.get("data") or {}).get("events") or {})
+        out["kopis"] = {"ok": r.get("ok"), "complete": r.get("complete"), "error": r.get("error"),
+                        "performances": ((r.get("data") or {}).get("performances") if r.get("data") else 0),
+                        "events": sum(len(v) for v in ev.values()), "details_have": r.get("details_have")}
+    if job in ("quick", "all"):
+        r = _run_parallel({"weather": src_weather, "ksponco": src_ksponco, "seoul": src_seoul,
+                           "kma": src_kma, "festivals": src_festivals}, 8.0)
+        out["quick"] = {k: bool((v or {}).get("ok")) for k, v in r.items()}
+        out["quick_err"] = {k: (v or {}).get("error") for k, v in r.items() if not (v or {}).get("ok")}
+    return jsonify(out)
 
 
 @app.get("/api/sources")
 def sources():
-    return jsonify(ok=True, sources=source_status(), keys=sorted([k for k, v in KEYS.items() if v]))
+    def st(name):
+        rec = _read_json(name)
+        return {"ok": bool(rec and rec.get("ok")), "ts": (rec or {}).get("ts"),
+                "error": (rec or {}).get("error") if rec and not rec.get("ok") else None}
+    return jsonify(ok=True, keys=sorted([k for k, v in KEYS.items() if v]),
+                   caches={"weather": st("openmeteo.json"), "ksponco": st("ksponco.json"),
+                           "seoul": st("seoul.json"), "kma": st("kma.json"),
+                           "kopis": st("kopis_events.json"), "festivals": st("festivals.json"),
+                           "national_meta": _read_json("nat_meta.json")})
 
 
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v4", venues=8, sources=source_status())
+    return jsonify(ok=True, app="juchagak", version="v4.1", venues=8,
+                   apis=["ksponco", "openmeteo", "kopis", "data-go-kr", "kma", "kor-service2", "seoul-parking"])
 
 
 if __name__ == "__main__":
