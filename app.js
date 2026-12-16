@@ -56,6 +56,20 @@ const ROUTES = {
   alt:   { title: '우회 주차장' }
 };
 
+/* ------------------------------------------------------- 문의 채널(광고·제휴) */
+const BIZ_EMAIL = 'davidok7@naver.com';
+function contactBlock(cls) {
+  const subject = encodeURIComponent('[주차각 문의] ');
+  return `<section class="biz ${cls || ''}">
+    <div class="bizHead"><span class="bizTag">문의</span><b>광고 · 제휴 · 투자 · 서비스 문의</b></div>
+    <p>주차각 서비스 제휴 · 매장 입점 · 광고 · 투자 문의는 언제든 편하게 연락 주세요.</p>
+    <div class="bizRow">
+      <a class="bizMail" href="mailto:${BIZ_EMAIL}?subject=${subject}">${BIZ_EMAIL}</a>
+      <button class="bizBtn" type="button" data-act="copyemail" aria-label="문의 이메일 주소 복사">주소 복사</button>
+    </div>
+  </section>`;
+}
+
 /* ------------------------------------------------------------------ 시간 */
 function isoDate(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function dayType(dateStr) {
@@ -611,6 +625,7 @@ function homeHTML(v) {
 
   <p class="footNote">금액·면수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
   <p class="footNote">지도 형상 © OpenStreetMap contributors (ODbL)</p>
+  ${contactBlock('')}
   `;
 }
 
@@ -980,6 +995,7 @@ function bindMapGestures() {
   const unitOf = (svg, vb) => 1 / scaleOf(svg, vb);
 
   stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest && e.target.closest('.zoomCtl')) return;
     const svg = stage.querySelector('svg');
     if (!svg) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1040,7 +1056,7 @@ function bindMapGestures() {
       if (svg) {
         /* 배율이 바뀌었으면 글자·핀 크기를 다시 계산해 그립니다 */
         const vb = vbOf(svg);
-        const z = MAPW / vb.w;
+        const z = (Number(svg.dataset.ww) || MAPW) / vb.w;
         if (Math.abs(z - Number(svg.dataset.z || 1)) > 0.02) {
           state.zoom = z;
           state.mx = vb.x + vb.w / 2;
@@ -1334,6 +1350,7 @@ function renderDrawer() {
       </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
     </div>
     <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. 공공 API 키가 들어오면 서울·전국 주차장과 공연 일정이 같은 섹터에 자동으로 더해집니다.</p>
+    ${contactBlock('drawer')}
   `;
 }
 function openDrawer() {
@@ -1406,7 +1423,9 @@ function openSheet() {
     <h3>알려진 제한</h3>
     <p>서울시 공영주차장 실시간 잔여면수·전국 주차장 표준데이터·KOPIS 공연 일정은 인증키가 필요해 아직 붙이지 않았습니다. 올림픽공원 외 거점은 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
-    <p style="margin-top:18px;color:var(--ink3);font-size:11px">주차각 v4 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+    ${contactBlock('sheet')}
+
+    <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 v4 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
   `;
   $('#sheetWrap').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1531,6 +1550,34 @@ function boot() {
       if (!$('#sheetWrap').hidden) closeSheet();
       if (!$('#drawer').hidden) closeDrawer();
     }
+  });
+
+  /* 문의 이메일 복사 — 미니앱·https 어디서나 동작하도록 대체 경로 포함 */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="copyemail"]');
+    if (!b) return;
+    e.preventDefault();
+    const done = () => {
+      const t = b.textContent;
+      b.textContent = '복사됨';
+      b.classList.add('ok');
+      setTimeout(() => { b.textContent = t; b.classList.remove('ok'); }, 1500);
+    };
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = BIZ_EMAIL;
+        ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      } catch (err) { /* 복사 불가 환경 */ }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(BIZ_EMAIL).then(done).catch(fallback);
+    } else fallback();
   });
   $$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
     const t = b.dataset.tab;

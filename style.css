@@ -810,3 +810,21 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .sectorRow .sectors{margin:0; padding:2px 4px 4px 0; flex:1 1 auto; min-width:0}
 .venue b{max-width:74px}
 .emptyBox b{color:var(--ink); font-weight:700}
+
+/* ------------------------------------------------- 광고·제휴·투자 문의 채널 */
+.biz{margin-top:16px; padding:14px 15px 15px; border-radius:18px; background:#fff;
+  border:1px solid var(--line); box-shadow:var(--shadow)}
+.bizHead{display:flex; align-items:center; gap:7px}
+.bizTag{height:18px; padding:0 6px; border-radius:5px; background:rgba(15,181,166,.13);
+  color:#0B8C82; font-size:9.5px; font-weight:700; display:grid; place-items:center; letter-spacing:-.01em}
+.bizHead b{font-size:12.5px; font-weight:700; letter-spacing:-.03em}
+.biz p{margin-top:5px; font-size:11px; font-weight:500; color:var(--ink3); line-height:1.6; word-break:keep-all}
+.bizRow{display:flex; gap:7px; margin-top:10px; align-items:center}
+.bizMail{flex:1 1 auto; min-width:0; height:38px; display:flex; align-items:center; padding:0 13px;
+  border-radius:11px; background:var(--ink); color:#fff; font-size:11.5px; font-weight:700;
+  text-decoration:none; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.bizBtn{flex:0 0 auto; height:38px; padding:0 13px; border-radius:11px; border:1px solid var(--line);
+  background:#fff; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer}
+.bizBtn.ok{background:rgba(22,196,127,.14); border-color:rgba(22,196,127,.35); color:#0E9C68}
+.biz.drawer{margin:16px 0 0; box-shadow:none}
+.biz.sheet{margin:18px 0 0; box-shadow:none; background:var(--soft); border-color:#E9EFF4}
