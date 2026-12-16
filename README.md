@@ -146,7 +146,7 @@ SEOUL_PROXY_URL=https://juchagak-seoul-proxy-xxxx-du.a.run.app
 - 키 파일: 노트북 `C:\pickle-pc-runner\work\seoul_key.txt` 한 줄(비었거나 20자 미만이면 조용히 대기, exit 0)
 - 주소: GitHub Pages `https://davidok7.github.io/juchagak/data/seoul_parking_live.json` · raw `https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json`
 - 프론트엔드 `app.js` 는 백엔드가 없거나 `blocked`/`key`일 때 ① `LIVE_ENDPOINTS.seoulProxy` → ② `LIVE_ENDPOINTS.seoulLive`(`data/seoul_parking_live.json` 상대 경로, GitHub Pages에서는 위 Pages 주소) → ③ `LIVE_ENDPOINTS.seoulLiveRaw`(raw 폴백) 순서로 읽습니다.
-- 미니앱 백엔드는 `.mini-apps/<id>/keys.json` 의 `SEOUL_PROXY_URL` 에 위 Pages `.json` 주소를 넣으면 `app.py` 가 그 파일을 그대로 읽습니다(`.json` 이면 프록시 경로 대신 정적 파일로 해석).
+- 미니앱 백엔드는 `.mini-apps/<id>/keys.json` 의 `SEOUL_PROXY_URL` 에 `https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json`(또는 Pages `.json` 주소)을 넣으면 `app.py` 가 그 파일을 그대로 읽습니다(`.json` 이면 프록시 경로 대신 정적 파일로 해석). 2026-12-16 현재 이 값이 설정돼 있어, 노트북이 파일을 커밋하는 순간 미니앱도 자동으로 `on` 이 됩니다(그 전까지는 404 → `error` 상태).
 - 파일 형식은 `deploy/github-actions/fetch_seoul.py`·프록시 `?compact=1` 과 같은 축약 형식입니다(`status`, `code`, `message`, `list_total_count`, `fetched_at`, `rows`).
 - 5분마다 커밋하므로 GitHub Pages 빌드가 밀릴 수 있습니다. 그래서 프론트는 Pages 파일이 404·빈 응답이면 raw 폴백을 씁니다.
 
