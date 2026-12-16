@@ -303,7 +303,7 @@ var KM = (function () {
       var p3 = el('<div class="mp kb s3' + (active === 'dest' ? ' on' : '') + '"><span class="pill">'
         + '<i class="n">3</i><b>' + esc(walkTxt) + '</b><em>' + esc(core.label) + '</em></span>'
         + '<i class="tip"></i></div>');
-      addOverlay(inst, core.lat + dLat * 0.5, core.lng, p3, { yAnchor: 0, zIndex: 4 });
+      addOverlay(inst, core.lat + dLat * 0.5, core.lng, p3, { xAnchor: 0, yAnchor: 0, zIndex: 4 });
     }
 
     /* 5. 보조 핀 — 주차장(여유 초록·혼잡 노랑·만차 빨강) · 입구(회색) · 우회(파랑) */
