@@ -1346,3 +1346,153 @@ a.cta.ghost{border:1px solid #E9EFF4}
 
 /* --------------------------------------- 카카오 추천 배지 겹침 정리 보조 */
 .kb.side .tip{display:none}
+
+/* =========================================================================
+   v6.5.0 — 2단계: 행사 자동 갱신 · 행사 당일 출발 알림 · 출발지 · 팝업 슬롯
+   ========================================================================= */
+
+/* 상단 필터 칩은 삼선(☰)이 아니라 '거르기(깔때기)' 아이콘 — 앱바 ☰ 와 헷갈리지 않게 */
+.fbCar{font-style:normal; font-size:9px; color:var(--ink3); margin-left:1px; line-height:1}
+
+/* ---------------------------------------------- 우회·카페 50:50 세그먼트 탭 */
+.segTabs{
+  display:grid; grid-template-columns:1fr 1fr; gap:6px;
+  margin:6px 0 10px; padding:5px;
+  background:var(--soft); border-radius:16px; border:1px solid var(--line);
+}
+.segT{
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-height:46px; padding:0 10px; border:0; border-radius:12px; cursor:pointer;
+  background:transparent; color:var(--ink2);
+  font-family:var(--font); font-size:14px; font-weight:800; letter-spacing:-.03em;
+  transition:background .15s, color .15s, box-shadow .15s;
+}
+.segT svg{width:18px; height:18px; flex:0 0 auto; opacity:.75}
+.segT .segN{
+  font-style:normal; font-size:11.5px; font-weight:900; color:var(--ink3);
+  background:#fff; border-radius:99px; padding:2px 7px; min-width:22px; text-align:center;
+}
+.segT.on{background:#fff; color:var(--ink); box-shadow:0 2px 8px rgba(13,27,42,.10)}
+.segT.on svg{opacity:1; color:var(--brand)}
+.segT.on .segN{color:#fff; background:var(--brand)}
+.segT:focus-visible{outline:2px solid var(--brand2); outline-offset:2px}
+
+/* ------------------------------------------------ 행사 당일 출발 카드 */
+.depart .dHome{
+  display:flex; align-items:center; gap:10px; width:100%; margin:2px 0 10px;
+  padding:10px 12px; border:1px dashed var(--line); border-radius:14px;
+  background:#fff; text-align:left; cursor:pointer; font-family:var(--font); min-width:0;
+}
+.depart .dHome.on{border-style:solid; background:var(--soft)}
+.dHomeI{font-size:16px; line-height:1}
+.dHomeT{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
+.dHomeT b{font-size:13px; font-weight:800; color:var(--ink)}
+.dHomeT em{font-style:normal; font-size:10.5px; font-weight:600; color:var(--ink3);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dHome .ar{color:var(--ink3); font-weight:800}
+
+.dGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:2px 0 8px}
+.dGrid > div{background:var(--soft); border-radius:12px; padding:8px 6px; text-align:center}
+.dGrid span{display:block; font-size:10px; font-weight:700; color:var(--ink3)}
+.dGrid b{display:block; margin-top:2px; font-size:16px; font-weight:900; color:var(--ink);
+  font-variant-numeric:tabular-nums; letter-spacing:-.03em}
+.dLine{font-size:12.5px; font-weight:700; color:var(--ink); word-break:keep-all; margin-bottom:3px}
+.dMeta{font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
+.dOpts{display:flex; align-items:center; gap:6px; margin:9px 0 8px; flex-wrap:wrap}
+.dOptsT{font-size:10.5px; font-weight:800; color:var(--ink3)}
+.dOpt{
+  height:30px; padding:0 11px; border-radius:99px; cursor:pointer;
+  border:1px solid var(--line); background:#fff; color:var(--ink2);
+  font-family:var(--font); font-size:11.5px; font-weight:800;
+}
+.dOpt.on{background:var(--brand); border-color:var(--brand); color:#fff}
+.dCta{display:grid; grid-template-columns:1fr 1fr; gap:7px}
+.dCta .cta{font-size:12.5px; padding:0 8px}
+.dNote{margin-top:8px; font-size:10.5px; line-height:1.55; color:var(--ink3); word-break:keep-all}
+.dEmpty{font-size:12px; font-weight:600; color:var(--ink3); padding:2px 0 4px; word-break:keep-all}
+
+/* 행사 줄의 알림 버튼 */
+.ev .evAl{
+  flex:0 0 auto; margin-left:auto; height:26px; padding:0 9px; border-radius:99px;
+  border:1px solid var(--line); background:#fff; color:var(--brand);
+  font-family:var(--font); font-size:10.5px; font-weight:800; cursor:pointer;
+}
+.ev .evAl:active{background:var(--soft)}
+
+/* ------------------------------------------------ 무료 / 유료·제휴 구획 */
+.tiers{margin:12px 0 0; padding:13px 14px 12px; border-radius:18px; background:#fff;
+  box-shadow:var(--shadow); border:1px solid var(--line)}
+.tierHead{display:flex; align-items:center; gap:7px; margin-bottom:7px}
+.tierHead.paid{margin-top:13px; padding-top:12px; border-top:1px dashed var(--line)}
+.tierHead b{font-size:13px; font-weight:900; color:var(--ink); letter-spacing:-.03em}
+.tierTag{font-size:9.5px; font-weight:900; padding:3px 7px; border-radius:99px; letter-spacing:.01em}
+.tierTag.free{background:rgba(22,196,127,.12); color:#0E9B63}
+.tierTag.paid{background:rgba(47,107,255,.10); color:#2F6BFF}
+.tierList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
+.tierList li{display:flex; align-items:flex-start; gap:6px; font-size:12px; font-weight:600; color:var(--ink2); word-break:keep-all}
+.tierList .tk{flex:0 0 auto; color:var(--green); font-weight:900; font-size:11px; line-height:1.5}
+.tierList.paidList li{color:var(--ink3); flex-wrap:wrap}
+.tierList.paidList .tk{color:var(--ink3)}
+.paidList b{font-weight:800; color:var(--ink2); font-size:12px}
+.paidList em{font-style:normal; font-size:10.5px; color:var(--ink3)}
+.tierNote{margin-top:9px; font-size:10.5px; font-weight:600; color:var(--ink3)}
+
+/* ------------------------------------------------------- 모달 · 팝업 슬롯 */
+.modalWrap{position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end; justify-content:center}
+.modalBack{position:absolute; inset:0; background:rgba(13,27,42,.46); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px)}
+.modalBox{
+  position:relative; width:100%; max-width:440px; max-height:88vh; overflow:auto;
+  background:#fff; border-radius:22px 22px 0 0;
+  padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 40px rgba(13,27,42,.22);
+  animation:mdUp .22s ease-out;
+  -webkit-overflow-scrolling:touch;
+}
+@media (min-width:520px){
+  .modalWrap{align-items:center}
+  .modalBox{border-radius:22px; margin:16px}
+}
+@keyframes mdUp{from{transform:translateY(18px); opacity:.6} to{transform:none; opacity:1}}
+.mdHead{display:flex; flex-direction:column; gap:5px; margin-bottom:9px}
+.mdTag{font-size:10px; font-weight:900; color:var(--brand); letter-spacing:.02em}
+.mdHead h2{font-size:19px; font-weight:900; letter-spacing:-.04em; color:var(--ink); line-height:1.25}
+.mdLead{font-size:12.5px; font-weight:600; color:var(--ink2); line-height:1.62; word-break:keep-all; margin-bottom:10px}
+.mdList{list-style:none; margin:0 0 10px; padding:0; display:flex; flex-direction:column; gap:9px}
+.mdList li{position:relative; padding-left:12px; font-size:12.5px; line-height:1.62; color:var(--ink2); font-weight:600; word-break:keep-all}
+.mdList li::before{content:''; position:absolute; left:0; top:8px; width:4px; height:4px; border-radius:99px; background:var(--brand)}
+.mdList li b{color:var(--ink); font-weight:900}
+.mdList li span{color:var(--ink)}
+.mdTwo{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 8px}
+.mdTwo .cta{width:100%}
+.mdFine{margin-top:8px; font-size:10.5px; line-height:1.55; color:var(--ink3); word-break:keep-all}
+.homeGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:10px 0 4px}
+.homePin{
+  height:36px; border-radius:11px; cursor:pointer;
+  border:1px solid var(--line); background:var(--soft); color:var(--ink2);
+  font-family:var(--font); font-size:11.5px; font-weight:800; letter-spacing:-.03em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.homePin:active{background:#fff}
+.modalBox .more.wide{margin-top:12px}
+
+/* 팝업 광고·프로모션 (config 로만 켜집니다) */
+.promoHead{display:flex; align-items:center; gap:6px; margin-bottom:8px}
+.promoTag{font-size:9.5px; font-weight:900; color:#8B6B00; background:rgba(255,176,32,.18); padding:3px 7px; border-radius:99px}
+.promoSponsor{font-size:10.5px; font-weight:800; color:var(--ink3)}
+.promoTitle{font-size:18px; font-weight:900; letter-spacing:-.04em; color:var(--ink); line-height:1.3; word-break:keep-all}
+.promoBody{margin-top:7px; font-size:12.5px; font-weight:600; color:var(--ink2); line-height:1.6; word-break:keep-all}
+.promoImg{width:100%; border-radius:14px; margin:6px 0 8px; display:block}
+.promoHide{
+  display:block; width:100%; margin-top:6px; padding:9px 0; border:0; background:none;
+  font-family:var(--font); font-size:11px; font-weight:700; color:var(--ink3); cursor:pointer;
+}
+
+/* 짧은 안내 토스트 */
+.toast{
+  position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,8px);
+  z-index:130; max-width:86vw; padding:10px 14px; border-radius:13px;
+  background:rgba(13,27,42,.93); color:#fff; font-family:var(--font);
+  font-size:12px; font-weight:700; line-height:1.45; text-align:center; word-break:keep-all;
+  opacity:0; transition:opacity .2s, transform .2s; pointer-events:none;
+}
+.toast.on{opacity:1; transform:translate(-50%,0)}

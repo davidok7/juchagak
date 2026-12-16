@@ -20,17 +20,24 @@
 <meta name="twitter:title" content="주차각 — 공연장 주차, 가기 전에 1분" />
 <meta name="twitter:description" content="8개 거점 주차 안내 지도·실시간 혼잡도·요금 비교·우회 주차. 가입 없이 무료." />
 <meta name="twitter:image" content="https://davidok7.github.io/juchagak/assets/og-juchagak.png" />
-<link rel="icon" type="image/svg+xml" href="assets/icon-gak-favicon.svg?v=6.4.4" />
-<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-gak-32.png?v=6.4.4" />
-<link rel="icon" type="image/png" sizes="16x16" href="assets/icon-gak-16.png?v=6.4.4" />
-<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.4.4" />
-<link rel="manifest" href="manifest.webmanifest?v=6.4.4" />
-<link rel="stylesheet" href="style.css?v=6.4.4" />
+<link rel="icon" type="image/svg+xml" href="assets/icon-gak-favicon.svg?v=6.5.0" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-gak-32.png?v=6.5.0" />
+<link rel="icon" type="image/png" sizes="16x16" href="assets/icon-gak-16.png?v=6.5.0" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.5.0" />
+<link rel="manifest" href="manifest.webmanifest?v=6.5.0" />
+<link rel="stylesheet" href="style.css?v=6.5.0" />
 <script>
   /* 진단용: 화면에 콘솔이 없는 환경(미니앱)에서 오류를 확인하기 위한 기록 */
   window.__errs = [];
   addEventListener('error', (e) => window.__errs.push(String(e.message) + ' @' + (e.filename || '') + ':' + (e.lineno || '')));
   addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + e.reason));
+  (function () {
+    const ce = console.error;
+    console.error = function () {
+      try { window.__errs.push('console.error: ' + Array.prototype.join.call(arguments, ' ')); } catch (e) { /* noop */ }
+      return ce.apply(console, arguments);
+    };
+  })();
 </script>
 </head>
 <body>
@@ -113,20 +120,20 @@
   </section>
 </div>
 
-<script src="data.js?v=6.4.4"></script>
-<script src="mapdata.js?v=6.4.4"></script>
-<script src="mapdata_geo.js?v=6.4.4"></script>
-<script src="map.js?v=6.4.4"></script>
-<script src="kakaomap.js?v=6.4.4"></script>
-<script src="fee.js?v=6.4.4"></script>
-<script src="legal.js?v=6.4.4"></script>
-<script src="app.js?v=6.4.4"></script>
+<script src="data.js?v=6.5.0"></script>
+<script src="mapdata.js?v=6.5.0"></script>
+<script src="mapdata_geo.js?v=6.5.0"></script>
+<script src="map.js?v=6.5.0"></script>
+<script src="kakaomap.js?v=6.5.0"></script>
+<script src="fee.js?v=6.5.0"></script>
+<script src="legal.js?v=6.5.0"></script>
+<script src="app.js?v=6.5.0"></script>
 <script>window.__v4 = 'ok';</script>
 <script>
   /* PWA 서비스워커 — https 에서만 등록(미니앱·file:// 에서는 조용히 건너뜀) */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=6.4.4').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=6.5.0').catch(function () {});
     });
   }
 </script>

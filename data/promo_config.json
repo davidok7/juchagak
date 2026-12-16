@@ -1,0 +1,16 @@
+{
+  "_readme": "주차각 팝업 광고·프로모션 슬롯 설정. enabled 를 false 로 두면 팝업이 전혀 뜨지 않습니다. 스폰서·이벤트가 생기면 아래 값만 채우고 true 로 바꾸면 다음 실행부터 바로 뜹니다. 이미지는 이 저장소 안 경로만(외부 URL 은 미니앱에서 차단), 링크는 https 만.",
+  "enabled": false,
+  "id": "",
+  "kind": "promo",
+  "sponsor": "",
+  "title": "",
+  "body": "",
+  "image": "",
+  "cta_label": "자세히 보기",
+  "cta_url": "",
+  "starts": "",
+  "ends": "",
+  "venues": [],
+  "per_day": 1
+}

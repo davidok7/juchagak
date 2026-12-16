@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.4.4';
+const VERSION = 'v6.5.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -51,7 +51,20 @@ const state = {
   calcHours: 2,
   calcFlat: 'none',
   extra: 0,
-  kopis: null, pubAlts: null, festivals: null, facilities: null, kma: null, seoul: null, counts: null
+  kopis: null, pubAlts: null, festivals: null, facilities: null, kma: null, seoul: null, counts: null,
+  /* v6.5 — 자동 갱신 행사 일정·팝업 슬롯 */
+  eventsLive: null, eventsLiveAt: null, eventsLiveSrc: '',
+  promo: null, home: null, travelOverride: null
+};
+
+/* ------------------------------------------------ 2단계 자동 갱신 행사 일정
+data.js 의 손으로 적은 일정은 2026-12-31 까지입니다. 그 너머(2027-01+)는
+도구(tools/fetch_events.py)가 매일 만들어 커밋하는 data/events_live.json 이
+채웁니다. 웹에서는 이 파일을, 미니앱에서는 백엔드 api/live 의 같은 형식을 읽습니다. */
+const EVENTS_LIVE = {
+  local: 'data/events_live.json',
+  raw: 'https://raw.githubusercontent.com/davidok7/juchagak/main/data/events_live.json',
+  promo: 'data/promo_config.json'
 };
 
 const ROUTES = {
@@ -147,9 +160,34 @@ function partnerBlock(cls) {
 }
 function premiumBlock(cls) {
   return `<section class="premium ${cls || ''}">
-    <div class="ptTop"><span class="ptTag beta">베타</span><b>공연 당일 빈자리·우회 알림</b></div>
-    <p>공연 2시간 전에 이 거점이 만차가 될지 미리 알려드리는 알림을 준비하고 있습니다. 지금은 <b>무료 사전신청</b>만 받습니다 — 결제 없음, 회원가입 없음.</p>
-    <a class="ptMail" href="${mailtoFor('[주차각] 프리미엄 베타 사전신청', '거점: ')}">사전신청 메일 보내기</a>
+    <div class="ptTop"><span class="ptTag beta">제휴 예정</span><b>행사 당일 빈자리 즉시 푸시</b></div>
+    <p>행사 당일 주차장이 차는 순간을 실시간으로 밀어 드리는 알림은 <b>유료·제휴 구획</b>으로 준비하고 있습니다. 기본 당일 출발 알림은 무료로 이미 쓸 수 있습니다. 지금은 결제 없이 <b>사전신청</b>만 받습니다.</p>
+    <a class="ptMail" href="${mailtoFor('[주차각] 행사 당일 빈자리 즉시 푸시 사전신청', '거점: ')}">사전신청 메일 보내기</a>
+  </section>`;
+}
+
+/* --------------------------------------------- 무료 핵심 / 유료·제휴 구획 분리
+사용자에게 "무엇이 무료이고 무엇이 나중에 유료·제휴가 되는지"를 한 카드에서
+분명히 나눠 보여 줍니다. 무료 항목은 지금 이 화면에서 다 되는 것만 적습니다. */
+const FREE_ITEMS = [
+  '8개 거점 실시간·예측 혼잡 신호등',
+  '주차장 지도 · 진입 동선 · 원탭 길안내',
+  '요금비교 · 우회 주차장 · 주변 카페',
+  '즐겨찾기(★) · 우리 집(출발지) 등록',
+  '행사 당일 출발 알림(.ics 캘린더 저장)'
+];
+const PAID_ITEMS = [
+  { t: '빈자리 즉시 푸시', d: '행사 당일 만차 순간을 실시간 알림' },
+  { t: '제휴 쿠폰·할인권', d: '거점 주변 주차장·카페 할인' },
+  { t: '스폰서 팝업 슬롯', d: '이벤트 배너 (기본 꺼짐)' }
+];
+function tiersHTML(cls) {
+  return `<section class="tiers ${cls || ''}">
+    <div class="tierHead"><span class="tierTag free">무료</span><b>지금 다 되는 것</b></div>
+    <ul class="tierList">${FREE_ITEMS.map((t) => `<li><span class="tk">✓</span>${t}</li>`).join('')}</ul>
+    <div class="tierHead paid"><span class="tierTag paid">유료·제휴</span><b>준비 중인 확장 구획</b></div>
+    <ul class="tierList paidList">${PAID_ITEMS.map((p) => `<li><span class="tk">·</span><b>${p.t}</b><em>${p.d}</em></li>`).join('')}</ul>
+    <p class="tierNote">유료 구획은 켜져 있지 않습니다. 결제 기능·회원가입은 아직 없습니다.</p>
   </section>`;
 }
 
@@ -223,25 +261,74 @@ function parkedFraction(e, minute) {
 /* ------------------------------------------------- 공공 API 데이터 병합 */
 function escH(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function normTitle(s) { return String(s || '').toLowerCase().replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]/g, ''); }
-/* 정적 행사 + KOPIS 공연목록(중복 제외) */
+/* 행사 합치기 — ① data.js 손으로 적은 일정 ② 매일 자동 갱신되는 data/events_live.json
+   ③ 미니앱 백엔드 api/live 의 KOPIS 일정. 같은 공연이 여러 곳에 있어도 한 번만 남깁니다. */
+function sameEvent(a, b) {
+  if (a.date !== b.date) return false;
+  const diff = Math.abs(toMin(a.start || '00:00') - toMin(b.start || '00:00'));
+  if (diff > 90) return false;
+  const an = normTitle(a.title), bn = normTitle(b.title);
+  if (an && bn && (an === bn || an.includes(bn.slice(0, 8)) || bn.includes(an.slice(0, 8)))) return true;
+  const ah = normTitle(a.hall), bh = normTitle(b.hall);
+  return !!(ah && bh && ah === bh);
+}
+function mergeEvents(base, extra) {
+  if (!extra || !extra.length) return base.slice();
+  const out = base.slice();
+  extra.forEach((e) => {
+    if (!e || !e.date) return;
+    if (out.some((b) => sameEvent(b, e))) return;
+    out.push(e);
+  });
+  return out;
+}
 function allEvents(v) {
-  const base = v.events || [];
-  const kop = (state.kopis && state.kopis[v.id]) || [];
-  if (!kop.length) return base;
-  const extra = kop.filter((e) => !base.some((b) => {
-    if (b.date !== e.date) return false;
-    const diff = Math.abs(toMin(b.start || '00:00') - toMin(e.start || '00:00'));
-    if (diff > 90) return false;
-    const bn = normTitle(b.title), en = normTitle(e.title);
-    if (bn && en && (bn.includes(en.slice(0, 6)) || en.includes(bn.slice(0, 6)))) return true;
-    /* 같은 홀·같은 시각이면 제목이 달라도 같은 공연(예: 'THE BOYZ 2026 콘서트' ↔ 'THE BOYZ CONCERT') */
-    const bh = normTitle(b.hall), eh = normTitle(e.hall);
-    return !!(bh && eh && bh === eh && diff <= 90);
-  }));
-  return base.concat(extra);
+  let out = (v.events || []).slice();
+  out = mergeEvents(out, (state.eventsLive && state.eventsLive[v.id]) || []);
+  out = mergeEvents(out, (state.kopis && state.kopis[v.id]) || []);
+  return out;
 }
 function eventsOn(v, date) {
   return allEvents(v).filter((e) => e.date === date).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+}
+/* 앞으로 가장 가까운 행사 (오늘 포함) — 당일 출발 알림 카드가 씁니다 */
+function nextEvent(v, date) {
+  const today = isoDate();
+  const from = date && date >= today ? date : today;
+  const todays = eventsOn(v, from);
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  if (from === today) {
+    const ahead = todays.filter((e) => toMin(e.end || '23:59') >= nowMin - 30);
+    if (ahead.length) return { ev: ahead[ahead.length - 1], date: from };
+  } else if (todays.length) {
+    return { ev: todays[todays.length - 1], date: from };
+  }
+  const later = allEvents(v).filter((e) => e.date > from).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  return later.length ? { ev: later[0], date: later[0].date } : null;
+}
+/* 자동 갱신 일정 불러오기 — 웹은 Pages JSON, 미니앱은 백엔드 응답(state.kopis)을 그대로 씁니다 */
+async function loadEventsLive() {
+  const tryUrls = [EVENTS_LIVE.local, EVENTS_LIVE.raw];
+  for (const src of tryUrls) {
+    try {
+      const url = src + (src.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000);
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (!j || !j.venues || typeof j.venues !== 'object') continue;
+      state.eventsLive = j.venues;
+      state.eventsLiveAt = j.generated_at || '';
+      state.eventsLiveSrc = src === EVENTS_LIVE.local ? 'Pages JSON' : 'raw.githubusercontent';
+      if (j.festivals && typeof j.festivals === 'object') state.festivals = j.festivals;
+      if (j.facilities && typeof j.facilities === 'object' && !state.facilities) state.facilities = j.facilities;
+      const p = PUBLIC_SOURCES.find((x) => x.id === 'events-live');
+      if (p) p.status = 'on';
+      return true;
+    } catch (e) { /* 다음 경로로 */ }
+  }
+  const p = PUBLIC_SOURCES.find((x) => x.id === 'events-live');
+  if (p && !state.eventsLive) p.status = 'error';
+  return false;
 }
 
 function weatherFactor(hour, date) {
@@ -745,6 +832,7 @@ function render(dir) {
   }
   bindPage();
   KM.mountAll(view);
+  $$('.mapStage', view).forEach((st) => bindSvgPan(st));
   if (state.route === 'map') {
     bindMapGestures();
     syncMapInsets();
@@ -784,8 +872,8 @@ function filterBar(list) {
   const custom = state.region !== 'all' || state.type !== 'all';
   return `<div class="filterBar">
     <button class="fbBtn${custom ? ' on' : ''}" type="button" data-act="drawer" aria-label="지역·종류 필터 열기">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
-      <span>지역·종류</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 5.4h16.8l-6.5 7.7v5.3l-3.8 2.2v-7.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+      <span>지역·종류</span><i class="fbCar" aria-hidden="true">▾</i>
     </button>
     <span class="fbNow">${regionName(state.region)} · ${typeName(state.type)}</span>
     <span class="fbN">${list.length}곳</span>
@@ -888,6 +976,8 @@ function homeHTML(v) {
 
   <p class="footNote">금액·대수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
   <p class="footNote">지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL)</p>
+  ${departCardHTML(v)}
+  ${tiersHTML('')}
   ${premiumBlock('')}
   ${contactBlock('')}
   `;
@@ -1033,6 +1123,7 @@ function venueHTML(v) {
   </section>
 
   <p class="footNote">${v.capNote} · ${v.hours}</p>
+  ${departCardHTML(v)}
   ${partnerBlock('')}
   `;
 }
@@ -1075,6 +1166,7 @@ function eventsHTML(v) {
   const evs = eventsOn(v, state.date);
   const anyK = allEvents(v).some((e) => e.src === 'KOPIS');
   const kNote = anyK ? ' · 공연 일정 출처: 공연예술통합전산망(KOPIS) 제공 API 활용' : '';
+  const tag = (s) => (s === 'KOPIS' ? ' · KOPIS' : s === 'AKEI' ? ' · 전시일정' : '');
   if (!evs.length) {
     const next = allEvents(v).filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
     if (next) {
@@ -1087,14 +1179,421 @@ function eventsHTML(v) {
     }
     return `<p class="evNone">${(mven(v).evNote) || '이 날짜엔 확인된 행사가 없어요'}</p>`;
   }
-  return evs.slice(0, 6).map((e) => `<div class="ev">
+  return evs.slice(0, 6).map((e, i) => `<div class="ev">
       <span class="t">${e.start}~${e.end}</span>
       <span class="n">${escH(e.title)}</span>
-      <span class="h">${escH(e.hall)}${e.src === 'KOPIS' ? ' · KOPIS' : ''}</span>
+      <span class="h">${escH(e.hall)}${tag(e.src)}${e.timeEstimated ? ' · 운영시간 추정' : ''}</span>
+      <button class="evAl" type="button" data-act="alarm" data-d="${e.date}" data-i="${i}"
+        aria-label="${escH(e.title)} 행사 전 출발 알림 받기">알림</button>
     </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>`;
 }
 
-/* --------------------------------------------------------------- 지도 페이지 */
+/* ============================================================== 2단계 기능
+  ③ 우리 집(출발지) 등록 · ② 행사 전 출발 알림(.ics) · 첫 실행 권한 안내 · ④ 팝업 슬롯
+   모두 이 기기의 localStorage 에만 남깁니다(서버 전송 없음). */
+const HOME_KEY = 'juchagak.home.v1';
+const INTRO_KEY = 'juchagak.intro.v1';
+const ALARM_KEY = 'juchagak.alarms.v1';
+const PROMO_KEY = 'juchagak.promo.v1';
+const APP_URL = 'https://davidok7.github.io/juchagak/';
+
+function homeInfo() {
+  try {
+    const j = JSON.parse(localStorage.getItem(HOME_KEY) || 'null');
+    if (j && typeof j.lat === 'number' && typeof j.lng === 'number') return j;
+  } catch (e) { /* 저장소를 못 쓰면 등록 안 한 것으로 */ }
+  return null;
+}
+function setHome(o) {
+  try { localStorage.setItem(HOME_KEY, JSON.stringify(o)); } catch (e) { /* noop */ }
+  state.home = o;
+  state.travelOverride = null;
+}
+function clearHome() {
+  try { localStorage.removeItem(HOME_KEY); } catch (e) { /* noop */ }
+  state.home = null; state.travelOverride = null;
+}
+const HOME_PRESETS = [
+  { id: 'sinsa', name: '신사·압구정', lat: 37.5224, lng: 127.0309 },
+  { id: 'gangnam', name: '강남역', lat: 37.4979, lng: 127.0276 },
+  { id: 'jamsil', name: '잠실', lat: 37.5133, lng: 127.1000 },
+  { id: 'songpa', name: '송파·가락동', lat: 37.4954, lng: 127.1180 },
+  { id: 'gangdong', name: '강동·천호동', lat: 37.5385, lng: 127.1230 },
+  { id: 'yeouido', name: '여의도', lat: 37.5219, lng: 126.9245 },
+  { id: 'mapo', name: '마포·홍대', lat: 37.5563, lng: 126.9236 },
+  { id: 'yongsan', name: '용산', lat: 37.5299, lng: 126.9648 },
+  { id: 'jongno', name: '종로·광화문', lat: 37.5716, lng: 126.9769 },
+  { id: 'guro', name: '구로·영등포', lat: 37.4954, lng: 126.8874 },
+  { id: 'nowon', name: '노원', lat: 37.6542, lng: 127.0568 },
+  { id: 'bundang', name: '성남·분당', lat: 37.3595, lng: 127.1052 },
+  { id: 'suwon', name: '수원', lat: 37.2636, lng: 127.0286 },
+  { id: 'ilsan', name: '고양·일산', lat: 37.6584, lng: 126.7700 },
+  { id: 'gwacheon', name: '과천', lat: 37.4292, lng: 126.9876 },
+  { id: 'busan', name: '부산 해운대', lat: 35.1631, lng: 129.1636 }
+];
+
+/* 직선거리 → 차량 소요시간 추정 (실주행 안내가 아닙니다. 화면에도 '추정'으로 적습니다) */
+function driveMin(from, v) {
+  const km = haversine({ lat: from.lat, lng: from.lng }, v.anchor) / 1000;
+  /* 서울 도심 평균 속도(막히는 시간대 포함)를 넉넉히 잡습니다 — 주차는 일찍 도착하는 쪽이 이득입니다.
+     실주행 안내가 아니라 '출발 시각을 정하기 위한 추정'이므로 화면에도 추정으로 적습니다. */
+  let m = km <= 3 ? 6 + km * 2.2 : km <= 10 ? 8 + km * 2.4 : km <= 30 ? 10 + km * 2.3 : 15 + km * 1.9;
+  return { min: clamp(Math.round(m), 5, 240), km: Math.round(km * 10) / 10 };
+}
+
+/* ② 당일 출발 알림 — 혼잡 곡선을 거꾸로 굴려 "몇 시에 출발"을 냅니다.
+   혼잡이 덜한 날은 행사 2시간 전, 70% 이상으로 일찍 차는 날은 2시간 반~3시간 전 도착을
+   목표로 잡고, 거기서 이동 시간을 빼 출발 시각을 정합니다. */
+function departPlan(v, date, ev) {
+  if (!ev) return null;
+  const rows = series(v, date);
+  const start = toMin(ev.start || '19:00');
+  const end = toMin(ev.end || ev.start || '21:00');
+  const window0 = start - 300;
+  const onset = rows.find((r) => r.h * 60 + 30 >= window0 && r.h * 60 <= start && r.pct >= 70) || null;
+  const full = rows.find((r) => r.h * 60 + 30 >= window0 && r.h * 60 <= end && r.pct >= 90) || null;
+  let lead = 120;
+  if (onset) {
+    const gap = start - (onset.h * 60 + 30);
+    lead = gap >= 180 ? 180 : gap >= 120 ? 150 : 120;
+  }
+  const openMin = toMin(v.openFrom || '00:00');
+  const arriveBy = Math.max(openMin - 30, start - lead);
+  const home = state.home || homeInfo();
+  const tr = state.travelOverride
+    ? { min: state.travelOverride, km: null, assumed: true }
+    : home ? Object.assign({ assumed: false }, driveMin(home, v)) : null;
+  const leave = tr ? arriveBy - tr.min : null;
+  const peak = peakFrom(rows, Math.max(0, Math.floor(window0 / 60)));
+  return {
+    lead, arriveBy, leave, tr, start, end,
+    onsetHour: onset ? onset.h : null, fullHour: full ? full.h : null,
+    peakHour: peak ? peak.h : null, peakPct: peak ? peak.pct : null,
+    gate: ((mven(v).entry || {}).gate) || '–',
+    alt: ((v.alts || [])[0] || {}).name || ''
+  };
+}
+
+/* .ics — 폰 캘린더에 들어가면 화면을 닫아도 행사 전날/당일 알림이 옵니다. */
+function icsStamp(d, min) {
+  const dt = new Date(d + 'T00:00:00');
+  dt.setMinutes(min);
+  return `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+}
+function icsEscape(s) {
+  return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+function icsText(v, date, ev, plan) {
+  const dep = plan.leave != null ? plan.leave : plan.arriveBy;
+  const endMin = dep + 30;
+  const desc = [
+    `행사: ${ev.title} (${ev.hall || v.name})`,
+    `행사 시작: ${ev.start}~${ev.end || ''}`,
+    `목표 도착: ${hhmm(plan.arriveBy)} (행사 ${Math.round((plan.start - plan.arriveBy) / 60 * 10) / 10}시간 전)`,
+    plan.tr ? `이동: 약 ${plan.tr.min}분${plan.tr.assumed ? ' (선택한 거리 기준)' : ' (등록한 출발지 · 직선거리 기반 추정)'}` : '이동 시간: 미등록 — 앱에서 출발지를 등록하면 시각이 자동으로 맞춰집니다',
+    `예상 만차: ${plan.fullHour != null ? hhmm(plan.fullHour * 60 + 30) : plan.peakHour != null ? hhmm(plan.peakHour * 60 + 30) + ' 최고 ' + plan.peakPct + '%' : '–'}`,
+    `추천 진입: ${plan.gate}`,
+    plan.alt ? `우회 주차장: ${plan.alt}` : '',
+    `주차각 바로 열기: ${APP_URL}`
+  ].filter(Boolean).join('\n');
+  const uid = `juchagak-${v.id}-${date.replace(/-/g, '')}-${String(ev.start || '0000').replace(':', '')}@juchagak`;
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.5//KO', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
+    'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
+    `DTSTART;TZID=Asia/Seoul:${icsStamp(date, dep)}`,
+    `DTEND;TZID=Asia/Seoul:${icsStamp(date, endMin)}`,
+    `SUMMARY:${icsEscape('🚗 지금 출발 — ' + v.name + ' ' + ev.title)}`,
+    `LOCATION:${icsEscape(v.name + ' ' + (ev.hall || '') + ' · ' + plan.gate)}`,
+    `DESCRIPTION:${icsEscape(desc)}`,
+    `URL:${APP_URL}`,
+    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY',
+    `DESCRIPTION:${icsEscape('주차각 — ' + v.name + ' 행사 출발할 시간이에요')}`,
+    'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''
+  ].join('\r\n');
+}
+function saveIcs(name, text) {
+  try {
+    const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function rememberAlarm(v, date, ev, plan) {
+  try {
+    const list = JSON.parse(localStorage.getItem(ALARM_KEY) || '[]');
+    const rec = { venue: v.id, name: v.name, date, title: ev.title, start: ev.start, leave: plan.leave, at: Date.now() };
+    localStorage.setItem(ALARM_KEY, JSON.stringify(list.filter((x) => !(x.venue === rec.venue && x.date === rec.date && x.start === rec.start)).concat([rec]).slice(-20)));
+  } catch (e) { /* noop */ }
+}
+function alarmList() {
+  try { return JSON.parse(localStorage.getItem(ALARM_KEY) || '[]'); } catch (e) { return []; }
+}
+/* 화면을 닫아도 오는 알림이 필요하면 캘린더(.ics)를 씁니다. 알림 목록은 예약 알림을
+   만들었는지 기억하는 용도로만 남고, 서버로 나가지 않습니다. */
+
+/* 브라우저 알림 — 화면이 열려 있을 때만 울립니다. 켰을 때만 권한을 묻습니다. */
+function notifyState() {
+  if (typeof Notification === 'undefined') return 'none';
+  return Notification.permission;
+}
+function askNotify() {
+  if (typeof Notification === 'undefined') return Promise.resolve('none');
+  if (Notification.permission !== 'default') return Promise.resolve(Notification.permission);
+  try {
+    const p = Notification.requestPermission();
+    return p && p.then ? p : Promise.resolve(Notification.permission);
+  } catch (e) { return Promise.resolve('denied'); }
+}
+function scheduleNotify(title, body, atMs) {
+  if (notifyState() !== 'granted') return false;
+  const wait = atMs - Date.now();
+  if (wait <= 0 || wait > 6 * 3600 * 1000) return false;
+  setTimeout(() => { try { new Notification(title, { body, icon: 'assets/icon-gak-192.png', tag: 'juchagak-alarm' }); } catch (e) { /* noop */ } }, wait);
+  return true;
+}
+
+/* 초대형 모달 한 벌 — 첫 실행 안내와 팝업 슬롯이 같은 틀을 쏩니다 */
+function modalOpen(cls, inner, label) {
+  modalClose();
+  const w = document.createElement('div');
+  w.className = 'modalWrap';
+  w.id = 'modalWrap';
+  w.innerHTML = `<div class="modalBack" data-mclose="1"></div>
+    <section class="modalBox ${cls || ''}" role="dialog" aria-modal="true" aria-label="${escH(label || '안내')}">${inner}</section>`;
+  document.body.appendChild(w);
+  document.body.style.overflow = 'hidden';
+  return w;
+}
+function modalClose() {
+  const w = $('#modalWrap');
+  if (w) w.remove();
+  document.body.style.overflow = '';
+}
+
+/* 아주 짧은 안내 — 미니앱은 alert() 가 없어 화면 안 토스트로만 알립니다 */
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('on'), 20);
+  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 2400);
+}
+
+/* ③ 출발지 — 우리 집 등록 카드와 거리 원탭 */
+function travelOf(v) {
+  if (state.travelOverride) return { min: state.travelOverride, km: null, assumed: true };
+  const home = state.home || homeInfo();
+  return home ? Object.assign({ assumed: false }, driveMin(home, v)) : null;
+}
+function homeLabelText() {
+  const h = state.home || homeInfo();
+  if (!h) return '출발지 미등록';
+  return h.label || '우리 집';
+}
+
+/* ② 행사 전 출발 알림 카드 — 홈과 상세에 같은 카드를 쌓니다 */
+function departCardHTML(v) {
+  const next = nextEvent(v, state.date);
+  const tr = travelOf(v);
+  const home = state.home || homeInfo();
+  const homeRow = `<button class="dHome${home ? ' on' : ''}" type="button" data-act="sethome" aria-label="출발지 등록하거나 바꾸기">
+      <span class="dHomeI">🏠</span>
+      <span class="dHomeT"><b>${escH(homeLabelText())}</b><em>${home ? '탭해서 바꾸기 · 기기에만 저장' : '등록하면 이동 시간·출발 시각이 자동으로 맞춰져요'}</em></span>
+      <span class="ar">›</span>
+    </button>`;
+  const opts = `<div class="dOpts" role="group" aria-label="출발 거리 선택">
+      <span class="dOptsT">출발 거리</span>
+      ${[30, 60, 90].map((m) => `<button class="dOpt${state.travelOverride === m ? ' on' : ''}" type="button" data-act="travel" data-m="${m}" aria-pressed="${state.travelOverride === m}">${m === 90 ? '1시간 반+' : m === 60 ? '1시간' : '30분 이내'}</button>`).join('')}
+    </div>`;
+  if (!next) {
+    return `<section class="card depart">
+      <div class="cardTop"><b>행사 당일 출발</b><span>${md(state.date)} ${dayOf(state.date)}</span></div>
+      ${homeRow}
+      <p class="dEmpty">이 날짜엔 잡힌 행사가 없어요. 날짜를 바꾸거나 아래 '행사' 카드에서 골라 주세요.</p>
+    </section>`;
+  }
+  const plan = departPlan(v, next.date, next.ev);
+  const when = next.date === isoDate() ? '오늘' : `${md(next.date)} ${dayOf(next.date)}`;
+  const leaveTxt = plan.leave != null ? hhmm(plan.leave) : hhmm(plan.arriveBy);
+  const travelTxt = tr ? (tr.km != null ? `약 ${tr.min}분 · ${tr.km}km` : `약 ${tr.min}분`) : '미등록';
+  const fullTxt = plan.fullHour != null ? hhmm(plan.fullHour * 60 + 30) : plan.peakHour != null ? hhmm(plan.peakHour * 60 + 30) + ' 무렵' : '–';
+  return `<section class="card depart">
+    <div class="cardTop"><b>행사 당일 출발</b><span>${when} · ${next.ev.start} ${escH(next.ev.hall || '')}</span></div>
+    ${homeRow}
+    <div class="dGrid">
+      <div><span>출발</span><b>${leaveTxt}</b></div>
+      <div><span>도착 목표</span><b>${hhmm(plan.arriveBy)}</b></div>
+      <div><span>이동</span><b>${travelTxt}</b></div>
+    </div>
+    <p class="dLine"><b>${escH(next.ev.title)}</b> ${next.ev.start}~${next.ev.end || ''}</p>
+    <p class="dMeta">행사 ${Math.round((plan.start - plan.arriveBy) / 30) / 2}시간 전 도착 기준 · 예상 만차 ${fullTxt} · 추천 진입 ${escH(plan.gate)}${plan.alt ? ' · 우회 ' + escH(plan.alt) : ''}</p>
+    ${opts}
+    <div class="dCta">
+      <button class="cta" type="button" data-act="ics" data-d="${next.date}" data-i="${eventsOn(v, next.date).indexOf(next.ev)}">📅 캘린더에 저장</button>
+      <button class="cta ghost" type="button" data-act="notify" data-d="${next.date}" data-i="${eventsOn(v, next.date).indexOf(next.ev)}">🔔 이 기기 알림</button>
+    </div>
+    <p class="dNote">캘린더(.ics)에는 출발 시각·예상 만차·추천 진입·우회 주차장·주차각 링크가 함께 들어갑니다. 이동 시간은 ${tr && !tr.assumed ? '등록한 출발지에서 직선거리로 추정' : '선택한 거리 기준'}이고 실주행 안내가 아닙니다.</p>
+  </section>`;
+}
+
+/* ③ 출발지 등록 모달 */
+function openHomeSheet() {
+  const home = state.home || homeInfo();
+  const inner = `
+    <div class="mdHead"><span class="mdTag">출발지</span><h2>어디서 출발하세요?</h2></div>
+    <p class="mdLead">출발지를 정해 두면 어느 거점을 열어도 <b>예상 이동 시간·출발 시각·당일 알림 시각</b>이 자동으로 계산됩니다. 이 기기(localStorage)에만 저장하고 서버로 보내지 않습니다.</p>
+    <div class="mdTwo">
+      <button class="cta" type="button" data-mact="home-geo">📍 현 위치로 설정</button>
+      ${home ? '<button class="cta ghost" type="button" data-mact="home-clear">등록 해제</button>' : ''}
+    </div>
+    <p class="mdFine">현 위치는 이 버튼을 누를 때만, 앱을 쓰는 동안에만 확인합니다.</p>
+    <div class="homeGrid">${HOME_PRESETS.map((p) => `<button class="homePin" type="button" data-mact="home-set" data-p="${p.id}">${p.name}</button>`).join('')}</div>
+    <p class="mdFine">지역을 고르면 그 동네 중심 좌표로 계산합니다. 정확한 주소는 나중에 지원할 예정입니다.</p>
+    <button class="more wide" type="button" data-mclose="1">닫기</button>`;
+  modalOpen('sheetish', inner, '출발지 등록');
+}
+function setHomeFromPreset(id) {
+  const p = HOME_PRESETS.find((x) => x.id === id);
+  if (!p) return;
+  setHome({ label: p.name, lat: p.lat, lng: p.lng, mode: 'preset', at: Date.now() });
+  modalClose();
+  render(null);
+  toast(`출발지: ${p.name}`);
+}
+function setHomeFromGeo(btn) {
+  if (!navigator.geolocation) { toast('이 기기에서는 위치를 쓸 수 없어요'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '위치 확인 중…'; }
+  navigator.geolocation.getCurrentPosition((pos) => {
+    setHome({ label: '현 위치', lat: pos.coords.latitude, lng: pos.coords.longitude, mode: 'geo', at: Date.now() });
+    modalClose();
+    render(null);
+    toast('현 위치를 출발지로 저장했어요');
+  }, (err) => {
+    if (btn) { btn.disabled = false; btn.textContent = '📍 현 위치로 설정'; }
+    toast(err && err.code === 1 ? '위치 권한이 거부됐어요 — 지역을 골라 주세요' : '위치를 받지 못했어요 — 지역을 골라 주세요');
+  }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+}
+
+/* ② 알림 만들기 — 목록에서 고른 그 행사로 .ics 를 만듭니다 */
+function makeAlarm(dayStr, idx, wantNotify) {
+  const v = venue();
+  const date = dayStr || state.date;
+  const evs = eventsOn(v, date);
+  const ev = evs[Number(idx) || 0] || evs[0];
+  if (!ev) { toast('이 날짜엔 행사가 없어요'); return; }
+  const plan = departPlan(v, date, ev);
+  const text = icsText(v, date, ev, plan);
+  const fname = `juchagak-${v.id}-${date.replace(/-/g, '')}-${String(ev.start || '').replace(':', '')}.ics`;
+  rememberAlarm(v, date, ev, plan);
+  if (wantNotify) {
+    askNotify().then((st) => {
+      if (st !== 'granted') { toast('알림 권한이 없어 캘린더로 안내할게요'); saveIcs(fname, text); return; }
+      const at = new Date(date + 'T00:00:00');
+      at.setMinutes(plan.leave != null ? plan.leave : plan.arriveBy);
+      const ok = scheduleNotify('🚗 지금 출발할 시간이에요', `${v.name} ${ev.title} · ${hhmm(plan.leave != null ? plan.leave : plan.arriveBy)} 출발`, at.getTime());
+      toast(ok ? `${hhmm(plan.leave != null ? plan.leave : plan.arriveBy)}에 이 기기로 알려드릴게요 (화면을 열어 둔 동안)` : '이 시간대는 예약 알림을 걸 수 없어 캘린더로 저장했어요');
+      saveIcs(fname, text);
+    });
+    return;
+  }
+  const ok = saveIcs(fname, text);
+  toast(ok ? '캘린더 파일을 저장했어요 — 열어서 추가해 주세요' : '저장이 막혔어요. 브라우저에서 다시 시도해 주세요');
+}
+
+/* ① 첫 실행 1회 권한 안내 */
+function introSeen() {
+  try { return !!localStorage.getItem(INTRO_KEY); } catch (e) { return true; }
+}
+function markIntro() {
+  try { localStorage.setItem(INTRO_KEY, isoDate()); } catch (e) { /* noop */ }
+}
+function maybeIntro() {
+  if (introSeen()) return false;
+  const inner = `
+    <div class="mdHead"><span class="mdTag">처음 오셨네요</span><h2>권한 2가지만 여쭤볼게요</h2></div>
+    <ul class="mdList">
+      <li><b>위치</b> — <span>'현 위치로 설정'을 누를 때만</span>, 앱을 쓰는 동안에만 확인합니다. 이동 시간·출발 시각 계산에만 쓰고 저장하지 않습니다.</li>
+      <li><b>알림</b> — <span>행사 전 출발 팁</span>을 보내는 데만 씁니다. 캘린더(.ics) 저장은 권한 없이도 됩니다.</li>
+    </ul>
+    <p class="mdLead">회원가입은 없고, 즐겨찾기·출발지·알림 설정은 이 기기에만 남습니다.</p>
+    <div class="mdTwo">
+      <button class="cta" type="button" data-mact="intro-yes">허용하고 시작</button>
+      <button class="cta ghost" type="button" data-mact="intro-later">나중에</button>
+    </div>
+    <p class="mdFine">거절해도 실시간 조회·지도·요금비교·출발 알림 파일은 그대로 동작합니다.</p>`;
+  modalOpen('', inner, '시작 안내');
+  return true;
+}
+
+/* ④ 팝업형 광고·프로모션 슬롯 — data/promo_config.json 의 enabled 가 false 면
+   아무것도 뜨지 않습니다. 스폰서가 생기면 JSON 한 줄만 true 로 바꿉니다. */
+async function loadPromo() {
+  const urls = [];
+  if (!/(^|\.)github\.io$/.test(location.hostname) && location.protocol.indexOf('http') === 0) urls.push('api/promo');
+  urls.push(EVENTS_LIVE.promo);
+  for (const u of urls) {
+    try {
+      const r = await fetch(u + (u.indexOf('?') >= 0 ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000), { cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && typeof j === 'object') { state.promo = j; return j; }
+    } catch (e) { /* 다음 경로 */ }
+  }
+  return null;
+}
+function promoVisible(p) {
+  if (!p || p.enabled !== true) return false;
+  if (!p.title) return false;
+  const today = isoDate();
+  if (p.starts && today < p.starts) return false;
+  if (p.ends && today > p.ends) return false;
+  if (Array.isArray(p.venues) && p.venues.length && !p.venues.includes(state.venId)) return false;
+  let box = {};
+  try { box = JSON.parse(localStorage.getItem(PROMO_KEY) || '{}') || {}; } catch (e) { box = {}; }
+  if (box.hide === today) return false;
+  const perDay = Math.max(1, Number(p.per_day) || 1);
+  if (box.date === today && (box.count || 0) >= perDay) return false;
+  return true;
+}
+function markPromo(shown, hideToday) {
+  const today = isoDate();
+  let box = {};
+  try { box = JSON.parse(localStorage.getItem(PROMO_KEY) || '{}') || {}; } catch (e) { box = {}; }
+  if (hideToday) box.hide = today;
+  else { box.date = today; box.count = (box.date === today ? (box.count || 0) : 0) + 1; }
+  try { localStorage.setItem(PROMO_KEY, JSON.stringify(box)); } catch (e) { /* noop */ }
+}
+function maybeShowPromo() {
+  const p = state.promo;
+  if (!promoVisible(p)) return false;
+  const cta = p.cta_url
+    ? `<a class="cta" href="${escH(p.cta_url)}" target="_blank" rel="noopener">${escH(p.cta_label || '자세히 보기')}</a>`
+    : '';
+  const img = p.image && !/^https?:/i.test(p.image) ? `<img class="promoImg" src="${escH(p.image)}" alt="" onerror="this.remove()">` : '';
+  const inner = `
+    <div class="promoHead"><span class="promoTag">${p.kind === 'ad' ? '광고' : '프로모션'}</span>${p.sponsor ? `<span class="promoSponsor">${escH(p.sponsor)}</span>` : ''}</div>
+    ${img}
+    <h2 class="promoTitle">${escH(p.title)}</h2>
+    ${p.body ? `<p class="promoBody">${escH(p.body)}</p>` : ''}
+    <div class="mdTwo">${cta}<button class="cta ghost" type="button" data-mclose="1">닫기</button></div>
+    <button class="promoHide" type="button" data-mact="promo-hide">오늘 하루 보지 않기</button>`;
+  modalOpen('promo', inner, p.title);
+  markPromo(true, false);
+  return true;
+}
 /* 1초 인지 — 추천 동선을 한 줄 배너로: 1 입구 ➔ 2 추천 주차 ➔ 3 도보 */
 function routeBannerHTML(v) {
   const mv = mven(v);
@@ -1378,6 +1877,15 @@ function bindMapGestures() {
   let lastTap = 0;
 
   const svgNow = () => stage.querySelector(':scope > svg');
+  /* 카카오 타일이 실제로 그려진 뒤에는 한 손가락 드래그·핀치를 카카오맵이 가져야 합니다.
+     우리 핸들러가 pointer 를 붙잡으면(setPointerCapture) 지도가 손가락을 따라오지 않습니다. */
+  const kmLive = () => {
+    const k = stage.querySelector('.kmap');
+    if (!k) return false;
+    if (k.dataset.live === '1') return true;
+    const c = k.querySelector('.kmapCanvas');
+    return !!(c && c.querySelector('img'));
+  };
   const box = () => stage.getBoundingClientRect();
   const worldW = () => { const s = svgNow(); return (s && Number(s.dataset.ww)) || MAPW; };
   const worldH = () => { const s = svgNow(); return (s && Number(s.dataset.wh)) || mapHeight(); };
@@ -1428,6 +1936,7 @@ function bindMapGestures() {
   stage.addEventListener('pointerdown', (e) => {
     if (e.target.closest && e.target.closest('.zoomCtl')) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (kmLive()) return;          /* 카카오맵이 살아 있으면 이동·확대는 카카오맵 몫 */
     if (!svgNow()) return;
     /* 포인터 캡처는 '끌기'가 시작된 뒤에만 겁니다.
        (탭 즉시 캡처하면 지도 안의 버튼(지도 밖 칩 등)에 click이 닿지 않습니다) */
@@ -1439,6 +1948,7 @@ function bindMapGestures() {
 
   stage.addEventListener('pointermove', (e) => {
     if (!pts.has(e.pointerId) || !mode || !g0) return;
+    if (kmLive()) { pts.clear(); mode = null; g0 = null; stage.classList.remove('grabbing'); return; }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = box();
     if (mode === 'pan') {
@@ -1514,6 +2024,83 @@ function bindMapGestures() {
     const h = $('#mapHint');
     if (h) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 2600); }
   }, 300);
+}
+
+/* ====================================================== 지도 한 손가락 드래그(SVG)
+   지도 페이지는 bindMapGestures 가 정밀하게 다룹니다. 그 밖의 작은 지도(홈 미리보기·
+   상세 300px·우회 상세)에서도 폴백 SVG 를 손가락으로 끌 수 있게 viewBox 만 직접 옮깁니다.
+   (미니앱처럼 카카오 SDK 가 막히는 화면에서는 이 길밖에 없습니다) */
+function bindSvgPan(stage) {
+  if (!stage || stage.dataset.panbound === '1') return;
+  stage.dataset.panbound = '1';
+  const svgNow2 = () => stage.querySelector(':scope > svg');
+  const ptrs = new Map();
+  let drag = null;          /* {id, x0, y0, vb, moved} */
+  let pinch = null;         /* {d, vb} */
+  const vbOf = (s) => {
+    const b = String(s.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+    return b.length === 4 && b.every((n) => isFinite(n)) ? { x: b[0], y: b[1], w: b[2], h: b[3] } : null;
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (state.route === 'map') return;                    /* 지도 페이지 전용 핸들러가 있음 */
+    if (e.target.closest && e.target.closest('.zoomCtl')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const s = svgNow2();
+    if (!s) return;
+    const vb = vbOf(s);
+    if (!vb) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) {
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, vb, moved: false };
+      pinch = null;
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, vb };
+      drag = null;
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (state.route === 'map' || !ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const s = svgNow2();
+    if (!s) return;
+    if (pinch && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const k = clamp(pinch.d / d, 0.4, 2.6);
+      const w = clamp(pinch.vb.w * k, 80, (Number(s.dataset.ww) || 1200) * 1.2);
+      const h = w * (pinch.vb.h / pinch.vb.w);
+      const cx = pinch.vb.x + pinch.vb.w / 2, cy = pinch.vb.y + pinch.vb.h / 2;
+      s.setAttribute('viewBox', `${(cx - w / 2).toFixed(2)} ${(cy - h / 2).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+      e.preventDefault();
+      return;
+    }
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved && Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+      stage.classList.add('grabbing');
+      try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    }
+    if (!drag.moved) return;
+    const k = drag.vb.w / (s.clientWidth || stage.clientWidth || 360);
+    s.setAttribute('viewBox', `${(drag.vb.x - dx * k).toFixed(2)} ${(drag.vb.y - dy * k).toFixed(2)} ${drag.vb.w.toFixed(2)} ${drag.vb.h.toFixed(2)}`);
+    e.preventDefault();
+  });
+  const end = (e) => {
+    const wasMoved = (drag && drag.moved) || !!pinch;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0) { drag = null; pinch = null; stage.classList.remove('grabbing'); }
+    else { pinch = null; drag = null; }
+    if (wasMoved) {
+      /* 끌고 난 뒤의 클릭이 미리보기 버튼(지도로 보기)을 잘못 열지 않게 한 번만 막습니다 */
+      const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      stage.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => stage.removeEventListener('click', stop, { capture: true }), 350);
+    }
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
 }
 
 function zoomAction(kind) {
@@ -1653,9 +2240,17 @@ function altsHTML(v) {
           <span class="mth"><img src="${a.thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
       }).join('')}
     </div>
-    <div class="filters" style="padding:4px 0 8px">
-      <button class="filter ${isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="alts">우회 주차장 ${alts.length + pubs.length}</button>
-      <button class="filter ${!isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="cafe">주변 카페 ${cafes.length}</button>
+    <div class="segTabs" role="tablist" aria-label="우회 주차장과 주변 카페 전환">
+      <button class="segT ${isAlt ? 'on' : ''}" type="button" role="tab" aria-selected="${isAlt}"
+        data-act="alttab" data-t="alts">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V5h6.5a4.2 4.2 0 0 1 0 8.4H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>우회 주차장</span><i class="segN">${alts.length + pubs.length}</i>
+      </button>
+      <button class="segT ${!isAlt ? 'on' : ''}" type="button" role="tab" aria-selected="${!isAlt}"
+        data-act="alttab" data-t="cafe">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v6.5A3.5 3.5 0 0 1 12.5 18h-5A3.5 3.5 0 0 1 4 14.5V8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M16 9h1.6a2.4 2.4 0 0 1 0 4.8H16" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 21h13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <span>주변 카페</span><i class="segN">${cafes.length}</i>
+      </button>
     </div>
     <p class="altsLine">${v.name} · ${md(state.date)} ${dayOf(state.date)}요일 기준</p>
   </div>
@@ -2212,6 +2807,14 @@ function runAction(act, el) {
   }
   if (act === 'calcflat') { state.calcFlat = el.dataset.k; renderKeepScroll(); return; }
   if (act === 'calcpin') { state.mapPin = el.dataset.pin || null; go('map'); return; }
+  if (act === 'sethome') { openHomeSheet(); return; }
+  if (act === 'travel') {
+    const m = Number(el.dataset.m) || 0;
+    state.travelOverride = state.travelOverride === m ? null : m;
+    renderKeepScroll(); return;
+  }
+  if (act === 'ics') { makeAlarm(el.dataset.d, el.dataset.i, false); return; }
+  if (act === 'notify' || act === 'alarm') { makeAlarm(el.dataset.d, el.dataset.i, true); return; }
 }
 
 function bindPage() {
@@ -2301,6 +2904,24 @@ function boot() {
   });
 
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-mclose]')) { modalClose(); return; }
+    const a = e.target.closest('[data-mact]');
+    if (!a) return;
+    const k = a.dataset.mact;
+    if (k === 'home-set') { setHomeFromPreset(a.dataset.p); return; }
+    if (k === 'home-geo') { setHomeFromGeo(a); return; }
+    if (k === 'home-clear') { clearHome(); modalClose(); render(null); toast('출발지를 지웠어요'); return; }
+    if (k === 'intro-yes') {
+      markIntro(); modalClose();
+      askNotify().then((st) => toast(st === 'granted' ? '알림을 켰어요 — 행사 전에 알려드릴게요' : '알림 없이도 출발 시각은 계산해 드려요'));
+      return;
+    }
+    if (k === 'intro-later') { markIntro(); modalClose(); return; }
+    if (k === 'promo-hide') { markPromo(false, true); modalClose(); return; }
+  });
+
+  /* 가로 탭·칩 류는 문서 레벨에서 한 번만 위임 */
+  document.addEventListener('click', (e) => {
     const a = e.target.closest('a.navBtn');
     if (!a) return;
     /* 앱 스킴이 실패한 브라우저(웹·앱 없는 기기)에서는 카카오맵 길찾기 웹으로 안전하게 넘깁니다.
@@ -2372,6 +2993,13 @@ function boot() {
   onRoute();
   renderLiveChips();
   loadLive();
+
+  /* v6.5 — 자동 갱신 행사 일정 → 2단계 출발 알림의 기준이 됩니다 */
+  loadEventsLive().then((ok) => { if (ok) render(null); });
+  /* ③ 출발지(기기에 저장) · ① 첫 실행 안내 · ④ 팝업 슬롯 */
+  state.home = homeInfo();
+  setTimeout(maybeIntro, 700);
+  loadPromo().then(() => { setTimeout(maybeShowPromo, 2600); });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

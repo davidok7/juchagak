@@ -151,7 +151,9 @@ var KM = (function () {
       map = new kakao.maps.Map(canvas, {
         center: center,
         level: mini ? 5 : 4,
-        draggable: !mini,
+        /* 미리보기(홈·상세 300px)에서도 한 손가락으로 끌어 이동할 수 있게 항상 켭니다.
+           (v6.4.4 까지는 mini 에서 draggable:false 라 두 손가락 확대만 되고 끌기가 먹혔습니다) */
+        draggable: true,
         scrollwheel: !mini,
         disableDoubleClickZoom: mini,
         keyboardShortcuts: !mini

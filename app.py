@@ -77,6 +77,9 @@ NAT_MAX_PAGES = 25
 KOPIS_EVENTS_TTL = 3600
 KOPIS_FACILITY_TTL = 7 * 86400
 KOPIS_DETAIL_TTL = 7 * 86400
+# v6.5 — 행사 일정은 앞으로 120일치를 모아 2027-01 이후 공백을 없앱니다(App·Pages 같은 범위)
+KOPIS_HORIZON_DAYS = 120
+KOPIS_MAX_EVENTS = 400
 
 # 거점 기준 좌표 (data.js의 anchor와 같은 값)
 VENUES = {
@@ -736,7 +739,7 @@ def _norm_title(s):
 
 def _build_kopis_events(facilities, details):
     today = _today_kst()
-    horizon = today + timedelta(days=14)
+    horizon = today + timedelta(days=KOPIS_HORIZON_DAYS)
     events = {vid: [] for vid in VENUES}
     for d in details:
         vid = d.get("_venue")
@@ -789,7 +792,7 @@ def _build_kopis_events(facilities, details):
                 continue
             seen.add(k)
             out.append(e)
-        events[vid] = out[:120]
+        events[vid] = out[:KOPIS_MAX_EVENTS]
     return events
 
 
@@ -821,7 +824,7 @@ def src_kopis(budget=6.0):
         v = VENUES[vid]
         for f in facs:
             fname = f.get("name") or ""
-            q = {"stdate": today.strftime("%Y%m%d"), "eddate": (today + timedelta(days=14)).strftime("%Y%m%d"),
+            q = {"stdate": today.strftime("%Y%m%d"), "eddate": (today + timedelta(days=KOPIS_HORIZON_DAYS)).strftime("%Y%m%d"),
                  "cpage": 1, "rows": 100, "shprfnmfct": fname}
             if v.get("signgu"):
                 q["signgucode"] = v["signgu"]
@@ -1005,6 +1008,154 @@ def src_festivals():
     return _cached("festivals.json", 3 * 3600, _fetch_festivals)
 
 
+# --------------------------------------------------- AKEI 국내전시일정 (v6.5)
+# 공공 API 가 없는 전시·박람회 일정을 한국전시산업진흥회 게시판에서 모음니다.
+# 미니앱 화면이 Pages JSON 을 직접 받을 수 없어서, 백엔드가 직접 한 번 모아 캐시합니다.
+# (게시판은 앞으로의 일정을 싣고, 새 전시가 등록될 때마다 다음 새로고침에 들어옵니다)
+AKEI_LIST = "https://www.akei.or.kr/bbs/board.php?bo_table=schedule"
+AKEI_TTL = 6 * 3600
+AKEI_VENUE_KW = {
+    "olpark": ["올림픽공원", "KSPO"], "jamsil": ["잠실"], "gocheok": ["고척"],
+    "coex": ["코엑스", "COEX"], "yeouido": ["더현대", "여의도"],
+    "sac": ["예술의전당", "한가람"], "bexco": ["벡스코", "BEXCO"],
+    "seoulgrand": ["서울대공원", "과천"],
+}
+AKEI_CARS = {"coex": 900, "bexco": 700, "olpark": 400, "sac": 300, "yeouido": 300,
+             "jamsil": 300, "gocheok": 300, "seoulgrand": 200}
+_AKEI_LOCK = {"on": False}
+
+
+def _parse_akei_page(html_text):
+    out = []
+    for chunk in html_text.split('<li class="content_sc_li"')[1:]:
+        m = re.search(r"<strong><p>(.*?)</p>", chunk, re.S)
+        per = re.search(r"기\s*간\s*:\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})", chunk)
+        loc = re.search(r"장\s*소\s*:\s*([^<]+)", chunk)
+        if not (m and per and loc):
+            continue
+        title = re.sub(r"<[^>]+>", "", m.group(1))
+        title = re.sub(r"\s+", " ", title).replace("\xa0", " ").strip()
+        if not title:
+            continue
+        out.append({"title": title, "from": per.group(1), "to": per.group(2),
+                    "place": loc.group(1).replace("\xa0", " ").strip()})
+    return out
+
+
+def _akei_refresh():
+    items = []
+    try:
+        for p in range(1, 13):
+            try:
+                rows = _parse_akei_page(_http_get(f"{AKEI_LIST}&page={p}", timeout=6).decode("utf-8", "replace"))
+            except Exception as e:  # noqa: BLE001
+                if not items:
+                    _write_json("akei_items.json", {"ts": time.time(), "ok": False, "error": _err(e), "items": []})
+                break
+            if not rows:
+                break
+            items.extend(rows)
+        if items:
+            _write_json("akei_items.json", {"ts": time.time(), "ok": True, "items": items})
+    finally:
+        _AKEI_LOCK["on"] = False
+
+
+def akei_events():
+    """AKEI 게시판 → 거점별 날짜 단위 전시 일정. 캐시가 오래되면 백그라운드로 새로 받습니다."""
+    rec = _read_json("akei_items.json")
+    now = time.time()
+    if (not rec or now - rec.get("ts", 0) > AKEI_TTL) and not _AKEI_LOCK["on"]:
+        _AKEI_LOCK["on"] = True
+        threading.Thread(target=_akei_refresh, daemon=True).start()
+    items = (rec or {}).get("items") or []
+    if not items:
+        return {}, 0
+    today = _today_kst()
+    horizon = today + timedelta(days=60)
+    out = {}
+    for it in items:
+        dfrom = _parse_kopis_date(it.get("from"))
+        dto = _parse_kopis_date(it.get("to"))
+        if not dfrom or not dto or dto < today or dfrom > horizon:
+            continue
+        place = it.get("place") or ""
+        vid = None
+        for k, kws in AKEI_VENUE_KW.items():
+            if any(kw.lower() in place.lower() for kw in kws):
+                vid = k
+                break
+        if not vid:
+            continue
+        cur = max(dfrom, today)
+        last = min(dto, horizon)
+        while cur <= last:
+            wd = cur.weekday()
+            out.setdefault(vid, []).append({
+                "date": cur.isoformat(), "start": "10:00", "end": "19:00" if wd >= 5 else "18:00",
+                "title": it.get("title") or "", "hall": place,
+                "cars": AKEI_CARS.get(vid, 300), "src": "AKEI",
+                "rangeFrom": dfrom.isoformat(), "rangeTo": dto.isoformat(), "timeEstimated": True,
+            })
+            cur += timedelta(days=1)
+    for vid in list(out.keys()):
+        seen = set()
+        rows = []
+        for e in sorted(out[vid], key=lambda x: (x["date"], x["title"])):
+            k = (e["date"], _norm_title(e["title"]))
+            if k in seen:
+                continue
+            seen.add(k)
+            rows.append(e)
+        out[vid] = rows[:KOPIS_MAX_EVENTS]
+    return out, len(items)
+
+
+# ------------------------------------------------------ 발행된 행사 일정 파일(v6.5)
+# tools/fetch_events.py 가 매일 만들어 커밋하는 data/events_live.json. 미니앱 폴더에
+# 이 파일이 함께 실려 오면 전시(AKEI)·장기 일정을 그대로 합칩니다. 공연(KOPIS)은
+# 이 백엔드가 직접 더 새것을 받아 오므로 파일 쪽 KOPIS 행은 건너뜁니다.
+_EV_LIVE = {"ts": 0.0, "data": {}}
+
+
+def _events_live_extra():
+    now = time.time()
+    if _EV_LIVE["data"] and now - _EV_LIVE["ts"] < 300:
+        return _EV_LIVE["data"]
+    path = os.path.join(BASE_DIR, "data", "events_live.json")
+    data = {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            j = json.load(f)
+        if isinstance(j, dict):
+            data = j
+    except Exception:
+        data = {}
+    _EV_LIVE["ts"] = now
+    _EV_LIVE["data"] = data
+    return data
+
+
+def _merge_events(base, extra):
+    out = {vid: list(rows) for vid, rows in (base or {}).items()}
+    for vid, rows in (extra.get("venues") or {}).items():
+        if not isinstance(rows, list):
+            continue
+        bucket = out.setdefault(vid, [])
+        seen = {(r.get("date"), _norm_title(r.get("title")), (r.get("start") or "")[:2]) for r in bucket}
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            if str(r.get("src") or "KOPIS").upper() == "KOPIS":
+                continue
+            k = (r.get("date"), _norm_title(r.get("title")), (r.get("start") or "")[:2])
+            if k in seen:
+                continue
+            seen.add(k)
+            bucket.append(r)
+    return out
+
+
 # ------------------------------------------------------------------ 상태·라우트
 def _fail_status(rec):
     err = str((rec or {}).get("error") or "")
@@ -1076,6 +1227,10 @@ def live():
     lots = nres.get("lots") or []
     alt_parking = build_alt_parking(lots, seoul_rows)
     events = ((korec.get("data") or {}).get("events") or {}) if korec.get("ok") else {}
+    live_extra = _events_live_extra()
+    akei, akei_items = akei_events()
+    events = _merge_events(events, {"venues": akei})
+    events = _merge_events(events, live_extra)
     facilities = ((korec.get("data") or {}).get("facilities") or {}) if korec.get("ok") else {}
     festivals = (frec.get("data") or {}) if frec.get("ok") else {}
     kma = marec.get("data") if marec.get("ok") else None
@@ -1086,6 +1241,10 @@ def live():
         "kopis_performances": ((korec.get("data") or {}).get("performances") or 0) if korec.get("ok") else 0,
         "festivals": sum(len(v) for v in festivals.values()),
         "seoul_live": len(seoul_rows),
+        "events_horizon_days": KOPIS_HORIZON_DAYS,
+        "events_live_file": sum(len(v) for v in ((live_extra.get("venues") or {})).values()),
+        "akei_items": akei_items,
+        "akei_events": sum(len(v) for v in akei.values()),
     }
     nres_for_src = dict(nres)
     nres_for_src["count"] = counts["national_lots"]
@@ -1157,11 +1316,42 @@ def sources():
                            "national_meta": _read_json("nat_meta.json")})
 
 
+@app.get("/api/promo")
+def promo():
+    """팝업·프로모션 설정 (data/promo_config.json). 기본은 enabled:false 라 아무것도 뜨지 않습니다."""
+    cfg = {}
+    try:
+        with open(os.path.join(BASE_DIR, "data", "promo_config.json"), "r", encoding="utf-8") as f:
+            j = json.load(f)
+        if isinstance(j, dict):
+            cfg = j
+    except Exception:
+        cfg = {}
+    safe = {k: v for k, v in cfg.items() if "key" not in k.lower() and "secret" not in k.lower()}
+    safe.setdefault("enabled", False)
+    return jsonify(safe)
+
+
+@app.get("/api/events")
+def events_feed():
+    """지금 이 기기가 보는 행사 일정”(공연 + 전시) — 자동 갱신 동작 확인용"""
+    r = src_kopis(budget=6.0)
+    events = ((r.get("data") or {}).get("events") or {}) if r.get("ok") else {}
+    extra = _events_live_extra()
+    akei, akei_items = akei_events()
+    merged = _merge_events(_merge_events(events, {"venues": akei}), extra)
+    return jsonify(ok=True, horizon_days=KOPIS_HORIZON_DAYS,
+                   generated_at=datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S"),
+                   kopis_ok=bool(r.get("ok")), kopis_error=r.get("error"),
+                   akei_items=akei_items, live_file_generated_at=extra.get("generated_at"),
+                   counts={vid: len(v) for vid, v in merged.items()}, events=merged)
+
+
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v6.0", venues=8,
-                   apis=["ksponco", "openmeteo", "kopis", "data-go-kr", "kma", "kor-service2", "seoul-parking"])
+    return jsonify(ok=True, app="juchagak", version="v6.5.0", venues=8,
+                   apis=["ksponco", "openmeteo", "kopis", "data-go-kr", "kma", "kor-service2", "seoul-parking", "akei"])
 
 
 if __name__ == "__main__":
