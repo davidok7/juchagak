@@ -1,4 +1,4 @@
-# 주차각 v4 — 실제 도로 지도 · 지역/종류 섹터 · 요금계산기 (Juchagak)
+# 주차각 v4.1 — 실제 도로 지도 · 지역/종류 섹터 · 요금계산기 · 공공 API 실연동 (Juchagak)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -97,36 +97,56 @@
 - 공식 주차장과 우회 주차장을 같은 시간으로 비교해 **절약 금액**과 전체 순위를 보여 줍니다.
 - 할인·정액권(공연관객 5시간 6,000원 등)은 문구에 있더라도 자동 적용하지 않고 화면에 적어 둡니다.
 
-## 공공 API 어댑터 (app.py)
+## 공공 API 어댑터 (app.py) — v4.1 실연동
 
-```
-SEOUL_API_KEY   서울 열린데이터광장 공영주차장 실시간   → 잔여면수
-DATA_GO_KR_KEY  공공데이터포털 전국주차장정보 표준데이터 → 주차장 목록(거점 규격)
-KOPIS_KEY       KOPIS 공연목록                          → 공연 일정(행사 유입)
-KMA_KEY         기상청 단기예보                          → 강수·적설
-```
+| 환경변수 / vault | 서비스 | 엔드포인트 | 화면에서 쓰는 곳 |
+|---|---|---|---|
+| `KOPIS_API_KEY` | KOPIS 공연예술통합전산망 | `https://www.kopis.or.kr/openApi/restful/pblprfr` (XML), `prfplc`, `prfplc/{mt10id}` | 거점별 공연 일정(행사 유입 예측·날짜 칩·행사 카드), 시설 좌표·주차장 유무 |
+| `DATA_GO_KR_API_KEY` | 전국주차장정보 표준데이터 | `https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api` (JSON) | 거점 반경 1.5km 공영주차장을 우회·카페 탭에 카드로 표시 |
+| `DATA_GO_KR_API_KEY` | 기상청 단기예보 조회서비스 | `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst` (nx=60, ny=127) | ⓘ 시트 기상청 단기예보 행, Open-Meteo 실패 시 대체 |
+| `DATA_GO_KR_API_KEY` | 한국관광공사 KorService2 | `https://apis.data.go.kr/B551011/KorService2/searchFestival2` | 거점 반경 3km 축제·행사를 상세 화면에 표시 |
+| `SEOUL_API_KEY` | 서울 열린데이터광장 GetParkingInfo | `http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/` | 공영주차장 실시간 대수(매칭 시 실시간 빈자리로 대체) — **현 배포 환경에서는 8088 포트 차단** |
 
-키가 없으면 기존 화면 그대로 동작하고, ⓘ 시트의 "연동 가능 공공 API 현황"에 `키 필요`로 표시됩니다.
-`/api/live` 응답의 `parking`·`venues_extra`·`sources`가 같은 규격이라 페이지는 키가 들어오는 순간
-같은 섹터·같은 카드로 값을 받습니다.
+- 모든 응답은 `api/live` 하나로 합쳐지고, 소스별 상태는 `sources` 배열로 내려줍니다.
+- 키는 환경변수 또는 미니앱 데이터 디렉터리의 `keys.json`(0600, git 밖)에서만 읽고 어떤 응답에도 싣지 않습니다.
+- 캐시: 날씨 10분 · KSPONCO 60초 · KMA 10분 · KOPIS 이벤트 1시간 · 축제 3시간 · 전국주차장 12시간(20페이지 1,000건씩 · 페이지별 캐시) · 서울 실시간 3분.
+- `GET api/warm?job=national|kopis|quick|all`: 캐시를 미리 채우는 용도(요청당 10초 제한 대응).
+
+### 서울 열린데이터광장 8088 포트 제약
+
+`openapi.seoul.go.kr:8088`은 **미니앱 백엔드와 작업 셸 모두에서 `Connection refused`**로 막힙니다(80·443과 다른 호스트는 정상). 그래서 서울 실시간 대수는 현재 `sources.seoul-parking.status = "blocked"`로 표시되고, 공영주차장 카드에는 표준데이터 기반 목록과 추정 빈자리 %만 나옵니다. 8088이 열리는 프록시(예: AWS Lambda/Google Cloud Run 기반 함수, 또는 8088 아웃바운드를 허용하는 서버)를 거치면 같은 어댑터가 그대로 실시간 대수를 매칭합니다.
+  - 주의: Cloudflare Workers의 `fetch`는 표준 포트(80/443/8080/8443 등)만 허용해 **8088은 막힙니다**. Cloudflare를 쓴다면 Workers에서 8088로 직접 못 가므로 별도 프록시(Cloud Run/Lambda)가 필요합니다.
+- GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → 기존처럼 Open-Meteo·KSPONCO 직접 호출로 동작합니다. 공공 API 연동을 GitHub Pages에서도 쓰려면 위 서버리스 프록시의 URL을 프런트엔드에 연결해야 합니다.
 
 ## 실행
 
 ```bash
 cd projects/juchagak
-python3 -m http.server 8765   # http://localhost:8765
-# 미니앱과 동일 환경: pip install flask && python3 app.py
+python3 -m http.server 8765   # http://localhost:8765 (정적 페이지만 — api/live 없음)
+# 미니앱과 동일 환경: pip install flask && python3 app.py   # http://127.0.0.1:8000/api/live
 ```
+
+미니앱 백엔드는 `DATA_DIR`(= `.mini-apps/<id>/`)에 `keys.json`이 있으면 그것을, 없으면 환경변수 `SEOUL_API_KEY`/`DATA_GO_KR_API_KEY`/`KOPIS_API_KEY`를 읽습니다.
 
 ## 알려진 제한
 
-1. 서울시 공영주차장 실시간 잔여면수·전국 주차장 표준데이터·KOPIS 공연 일정은 **인증키가 필요**해 아직 연결하지 않았습니다(어댑터만 준비).
+1. **서울 열린데이터광장 실시간 주차대수는 8088 포트 차단으로 미연결**입니다(어댑터·매칭 로직은 구현됨). 8088이 열리는 프록시를 두면 바로 켜집니다.
 2. 잠실·고척·코엑스·여의도·예술의전당·벡스코·서울대공원은 실시간 주차 데이터를 공개하지 않아 예측으로 표시합니다.
 3. 지도 형상은 OpenStreetMap을 단순화한 것으로, 공사·통제로 실제와 다를 수 있습니다(현장 표지 우선).
-4. 행사 유입 차량(코엑스 전시·여의도 팝업·예술의전당 공연)은 주최 측 공개 자료가 없어 규모 기반 추정입니다.
+4. 행사 유입 차량(코엑스 전시·여의도 팝업·예술의전당 공연)은 주최 측 공개 자료가 없어 규모 기반 추정입니다. KOPIS 공연의 차량 수는 좌석 수 × 차량 점유 계수(0.22/2.8)로 추정합니다.
 5. 서울시 주차요금 인상안(2026-11-26 입법예고)은 미반영입니다.
 6. 확장 3곳의 거점 사진은 실제 촬영본이 아니라 임시 그래픽입니다(사진 확보 시 교체).
 7. 카카오내비 딥링크는 앱 버전에 따라 열리지 않을 수 있어 카카오맵 웹 버튼을 함께 두었습니다.
+8. KOPIS에는 공연 일정만 있고 전시·행사 일정은 없습니다. 관광공사 축제는 반경 3km·기간 겹침 기준입니다.
+
+## 출처 표기 (의무)
+
+- 공연 일정: **공연예술통합전산망(KOPIS) 제공 API 활용**
+- 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터
+- 기상: 기상청 단기예보 조회서비스 / Open-Meteo
+- 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2)
+- 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo)
+- 지도 형상: © OpenStreetMap contributors (ODbL)
 
 ## 사진 출처
 

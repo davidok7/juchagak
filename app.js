@@ -800,7 +800,10 @@ function venueHTML(v) {
 
   ${(state.festivals && (state.festivals[v.id] || []).length) ? `<section class="card">
     <div class="cardTop"><b>주변 축제·행사</b><span>한국관광공사 KorService2</span></div>
-    ${state.festivals[v.id].slice(0, 4).map((f) => `<div class="ev"><span class="t">${md(f.start)}~${md(f.end)}</span><span class="n">${escH(f.title)}</span><span class="h">${(f.dist / 1000).toFixed(1)}km${f.addr ? ' · ' + escH(f.addr) : ''}</span></div>`).join('')}
+    ${state.festivals[v.id].slice(0, 4).map((f) => `<div class="fest">
+      <div class="festT"><b>${escH(f.title)}</b><span>${f.start === f.end ? md(f.start) : md(f.start) + '~' + md(f.end)}</span></div>
+      <p class="festA">${(f.dist / 1000).toFixed(1)}km · ${escH(f.addr)}${f.tel ? ' · ' + escH(f.tel) : ''}</p>
+    </div>`).join('')}
     <p class="b4n" style="margin-top:8px">출처: 한국관광공사 국문 관광정보 서비스(KorService2) · 거점 반경 3km</p>
   </section>` : ''}
 
