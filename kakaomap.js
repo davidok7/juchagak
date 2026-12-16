@@ -458,10 +458,17 @@ var KM = (function () {
     badge.textContent = pct + '%';
   }
 
+  function instOf(el) {
+    if (!el) return null;
+    if (lives.has(el)) return lives.get(el);
+    var node = el.querySelector ? el.querySelector('[data-kmap]') : null;
+    return node && lives.has(node) ? lives.get(node) : null;
+  }
+
   function current(el) {
-    if (el) return lives.get(el) || null;
+    if (el) return instOf(el);
     var st = document.getElementById('mapStage');
-    return st ? (lives.get(st) || null) : null;
+    return st ? instOf(st) : null;
   }
 
   function zoom(kind, el) {
@@ -557,8 +564,13 @@ var KM = (function () {
 
   /* -------------------------------------------------------- 갱신·정리 */
   function update(el, v, o) {
-    var inst = lives.get(el);
-    if (!inst) return false;
+    var inst = instOf(el);
+    if (!inst) {
+      var node0 = el && el.querySelector ? el.querySelector('[data-kmap]') : null;
+      var pend = node0 ? pending[node0.dataset.kmap] : null;
+      if (pend) { pend.v = v; pend.o = o; }
+      return false;
+    }
     var sig = sigOf(v, o);
     inst.v = v; inst.o = o;
     if (sig !== inst.sig) {
@@ -566,8 +578,8 @@ var KM = (function () {
       clear(inst);
       draw(inst);
       fit(inst);
-    } else if (el.clientWidth !== inst.w0 || el.clientHeight !== inst.h0) {
-      inst.w0 = el.clientWidth; inst.h0 = el.clientHeight;
+    } else if (inst.el.clientWidth !== inst.w0 || inst.el.clientHeight !== inst.h0) {
+      inst.w0 = inst.el.clientWidth; inst.h0 = inst.el.clientHeight;
       try { inst.map.relayout(); } catch (e) { /* noop */ }
       fit(inst);
     } else {
@@ -584,9 +596,22 @@ var KM = (function () {
   function live(el) { return !!current(el); }
   function available() { return sdkState !== 'off'; }
 
+  function debug() {
+    var out = [];
+    lives.forEach(function (inst, el) {
+      out.push({
+        id: el.id, connected: el.isConnected, sig: inst.sig, live: !!inst.tiles,
+        ov: inst.overlays.length, chips: el.querySelectorAll('.kpn').length,
+        level: inst.map.getLevel(), size: [el.clientWidth, el.clientHeight]
+      });
+    });
+    return out;
+  }
+
   return {
     html: html,
     mountAll: mountAll,
+    debug: debug,
     update: update,
     zoom: zoom,
     focusPin: focusPin,
