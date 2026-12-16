@@ -1370,10 +1370,55 @@ def events_feed():
                    counts={vid: len(v) for vid, v in merged.items()}, events=merged)
 
 
+# ------------------------------------------------ v6.6 익명 클릭 카운터(개인 식별 정보 없음)
+# 미니앱 화면은 바깥 네트워크에 닿지 못하므로, 미니앱에서는 이 백엔드가
+# 거점·입출구 클릭 횟수(숫자)만 받아 데이터 디렉터리에 모읍니다.
+# IP·기기·위치·연락처는 받지도 저장하지도 않습니다.
+_ANON_LOCK = threading.Lock()
+_ANON_RE = re.compile(r"^[a-z0-9_-]{1,96}$")
+
+
+def _anon_key(raw):
+    k = str(raw or "").strip().lower()
+    return k if _ANON_RE.match(k) else None
+
+
+def _anon_load():
+    d = _read_json("anon_counts.json", {})
+    return d if isinstance(d, dict) else {}
+
+
+@app.get("/api/anon")
+def anon_get():
+    key = _anon_key(request.args.get("key"))
+    if not key:
+        return jsonify(ok=False, error="bad key", value=0), 400
+    with _ANON_LOCK:
+        data = _anon_load()
+        val = int(data.get(key) or 0)
+    return jsonify(ok=True, key=key, value=max(0, val))
+
+
+@app.post("/api/anon")
+def anon_hit():
+    body = request.get_json(silent=True) or {}
+    key = _anon_key(body.get("key") or request.form.get("key") or request.args.get("key"))
+    if not key:
+        return jsonify(ok=False, error="bad key", value=0), 400
+    with _ANON_LOCK:
+        data = _anon_load()
+        if key not in data and len(data) >= 5000:
+            return jsonify(ok=False, error="counter limit", value=int(data.get(key) or 0)), 429
+        val = min(9999999, int(data.get(key) or 0) + 1)
+        data[key] = val
+        _write_json("anon_counts.json", data)
+    return jsonify(ok=True, key=key, value=val)
+
+
 @app.get("/api/load")
 def load():
     # 열 때마다 바뀌는 값은 넣지 않습니다(불필요한 새로고침 요구를 막기 위해).
-    return jsonify(ok=True, app="juchagak", version="v6.5.0", venues=8,
+    return jsonify(ok=True, app="juchagak", version="v6.6.0", venues=8,
                    apis=["ksponco", "openmeteo", "kopis", "data-go-kr", "kma", "kor-service2", "seoul-parking", "akei"])
 
 

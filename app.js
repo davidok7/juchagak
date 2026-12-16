@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.5.1';
+const VERSION = 'v6.6.0';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -23,6 +23,18 @@ function assetOf(id) {
   if (!ASSET[id]) ASSET[id] = { hero: 'assets/' + id + '.jpg', thumb: 'assets/' + id + '-t.jpg', short: '거점' };
   return ASSET[id];
 }
+
+/* v6.6 — 우회 분산·익명 제보·일행 공유하기 */
+const SHARE_APP_URL = 'https://davidok7.github.io/juchagak/';
+const SHARE_DOWNLOAD_URL = SHARE_APP_URL;   /* 스토어 링크가 생기면 이 상수만 교체 */
+const NAV_GUIDE_SKIP_KEY = 'juchagak.navguide.skip.v1';
+const NAV_AWAY_KEY = 'juchagak.navaway.v1';
+const DETOUR_KEY = 'juchagak.detour.v1';
+const BLOCKED_KEY = 'juchagak.blocked.v1';
+const ANON_KEY = 'juchagak.anon.v1';
+const ANON_NS = 'juchagak-v66';
+const ANON_ABACUS = 'https://abacus.jasoncameron.dev';
+const ANON_TIMEOUT = 3500;
 
 const state = {
   venId: 'olpark',
@@ -54,7 +66,10 @@ const state = {
   kopis: null, pubAlts: null, festivals: null, facilities: null, kma: null, seoul: null, counts: null,
   /* v6.5 — 자동 갱신 행사 일정·팝업 슬롯 */
   eventsLive: null, eventsLiveAt: null, eventsLiveSrc: '',
-  promo: null, home: null, travelOverride: null
+  promo: null, home: null, travelOverride: null,
+  /* v6.6 — 오늘의 우회 전환·막힘 제보·익명 카운트·내비 복귀 안내 */
+  detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
+  anonLoadedAt: {}, justReturned: false, pendingNav: null
 };
 
 /* ------------------------------------------------ 2단계 자동 갱신 행사 일정
@@ -147,22 +162,25 @@ function openLegal(doc) {
   if (body) body.scrollTop = 0;
 }
 
-/* --------------------------------------------- 제휴 · 프리미엄 사전신청 안내 */
+/* --------------------------------------------- 제휴 · 추후 확장 구획 안내 */
 function mailtoFor(subject, body) {
   return `mailto:${BIZ_EMAIL}?subject=${encodeURIComponent(subject)}${body ? '&body=' + encodeURIComponent(body) : ''}`;
 }
 function partnerBlock(cls) {
   return `<section class="partner ${cls || ''}">
     <div class="ptTop"><span class="ptTag">제휴</span><b>쿠폰 · 광고 입점 문의</b></div>
-    <p>공연장 주변 카페·식당·주차장을 주차각 이용객에게 노출하고 싶다면 메일 한 통이면 됩니다. 쿠폰·배너·제휴 할인 모두 상담합니다.</p>
+    <p>공연·행사·핫플 주변 카페·식당·우회 주차장을 주차각 이용객에게 노출하고 싶다면 메일 한 통이면 됩니다. 쿠폰·배너·제휴 할인 모두 상담합니다.</p>
     <a class="ptMail" href="${mailtoFor('[주차각 제휴] 쿠폰·광고 입점 문의')}">${BIZ_EMAIL}</a>
   </section>`;
 }
 function premiumBlock(cls) {
   return `<section class="premium ${cls || ''}">
-    <div class="ptTop"><span class="ptTag beta">제휴 예정</span><b>행사 당일 빈자리 즉시 푸시</b></div>
-    <p>행사 당일 주차장이 차는 순간을 실시간으로 밀어 드리는 알림은 <b>유료·제휴 구획</b>으로 준비하고 있습니다. 기본 당일 출발 알림은 무료로 이미 쓸 수 있습니다. 지금은 결제 없이 <b>사전신청</b>만 받습니다.</p>
-    <a class="ptMail" href="${mailtoFor('[주차각] 행사 당일 빈자리 즉시 푸시 사전신청', '거점: ')}">사전신청 메일 보내기</a>
+    <div class="ptTop"><span class="ptTag beta">추후 확장</span><b>사업자 등록 후 열릴 기능</b></div>
+    <p>아래 두 기능은 <b>사업자 등록 후</b> 정식으로 열 계획입니다. 지금은 결제·회원가입·예약을 받지 않습니다.</p>
+    <ul class="premList">
+      <li><b>실시간 빈자리 변동 알림</b><span>거점 주차장 빈자리가 급변할 때 알려 드리는 확장 알림</span></li>
+      <li><b>제휴 주차 할인권</b><span>거점 주변 주차장·카페 제휴 할인</span></li>
+    </ul>
   </section>`;
 }
 
@@ -177,9 +195,8 @@ const FREE_ITEMS = [
   '행사 당일 출발 알림(.ics 캘린더 저장)'
 ];
 const PAID_ITEMS = [
-  { t: '빈자리 즉시 푸시', d: '행사 당일 만차 순간을 실시간 알림' },
-  { t: '제휴 쿠폰·할인권', d: '거점 주변 주차장·카페 할인' },
-  { t: '스폰서 팝업 슬롯', d: '이벤트 배너 (기본 꺼짐)' }
+  { t: '실시간 빈자리 변동 알림', d: '사업자 등록 후 — 빈자리가 급변할 때 알림' },
+  { t: '제휴 주차 할인권', d: '사업자 등록 후 — 거점 주변 제휴 할인' }
 ];
 function tiersHTML(cls) {
   return `<section class="tiers ${cls || ''}">
@@ -187,7 +204,7 @@ function tiersHTML(cls) {
     <ul class="tierList">${FREE_ITEMS.map((t) => `<li><span class="tk">✓</span>${t}</li>`).join('')}</ul>
     <div class="tierHead paid"><span class="tierTag paid">유료·제휴</span><b>준비 중인 확장 구획</b></div>
     <ul class="tierList paidList">${PAID_ITEMS.map((p) => `<li><span class="tk">·</span><b>${p.t}</b><em>${p.d}</em></li>`).join('')}</ul>
-    <p class="tierNote">유료 구획은 켜져 있지 않습니다. 결제 기능·회원가입은 아직 없습니다.</p>
+    <p class="tierNote">위 두 항목은 사업자 등록 후 열 예정이며, 지금은 결제·회원가입·예약을 받지 않습니다. 행사 당일 출발 알림(.ics)은 무료 항목에 포함됩니다.</p>
   </section>`;
 }
 
@@ -593,23 +610,48 @@ function navUrls(name, lat, lng) {
 }
 
 /* 길안내 목적지 — 상세 화면도 행사장 정문이 아니라 STEP 1 진입 게이트 좌표를 쏩니다.
-   주차지도 탭의 '추천 진입' 핀과 같은 좌표라 두 탭이 어긋나지 않습니다. */
-function entryTarget(v) {
+   주차지도 탭의 '추천 진입' 핀과 같은 좌표라 두 탭이 어긋나지 않습니다.
+   v6.6: 오늘 우회 전환한 입출구가 있으면 그곳을 현재 안내 대상으로 씁니다. */
+function gatePhrase(label) {
+  const s = String(label || '').trim();
+  if (!s) return '';
+  return /입구|출입구/.test(s) ? s : s + ' 입구';
+}
+function lotPhrase(label) {
+  const s = String(label || '').trim();
+  if (!s) return '';
+  return /주차장|주차|지하|전시장|그린존|음악당|오페라|동물원|안내소/.test(s) ? s : s + ' 주차장';
+}
+function baseEntryPlan(v) {
   const mv = mven(v);
   const route = mv.route || {};
   const gate = (mv.pins || []).find((p) => p.id === route.from && p.kind === 'gate');
+  const lot = (mv.pins || []).find((p) => p.id === route.to);
+  const gateLabel = gate ? gate.label : ((mv.entry || {}).gate || '');
+  const lotLabel = lot ? lot.label : ((mv.entry || {}).lot || '');
+  const pair = [gatePhrase(gateLabel), lotPhrase(lotLabel)].filter(Boolean).join(' · ') || v.anchor.label;
   if (gate && gate.lat && gate.lng) {
     return {
-      name: `${v.name} ${gate.label} 주차장 입구`, short: `${gate.label} 입구`,
-      lat: gate.lat, lng: gate.lng, note: gate.note || ''
+      key: `main-${route.from || 'g'}-${route.to || 'p'}`, kind: 'main', typeLabel: '기본 추천',
+      gateId: gate.id || '', lotId: lot ? lot.id : '', gateLabel, lotLabel, short: `${gate.label} 입구`,
+      pair, name: `${v.name} ${gate.label} 주차장 입구`, lat: gate.lat, lng: gate.lng,
+      note: gate.note || (lot && lot.note) || ''
     };
   }
-  const lot = (mv.pins || []).find((p) => p.id === route.to);
   if (lot && lot.lat && lot.lng) {
-    return { name: `${v.name} ${lot.label} 주차장`, short: `${lot.label} 주차장`, lat: lot.lat, lng: lot.lng, note: lot.note || '' };
+    return {
+      key: `main-${route.from || 'g'}-${route.to || 'p'}`, kind: 'main', typeLabel: '기본 추천',
+      gateId: gate ? gate.id : '', lotId: lot.id, gateLabel, lotLabel, short: `${lot.label} 주차장`,
+      pair, name: `${v.name} ${lot.label} 주차장`, lat: lot.lat, lng: lot.lng, note: lot.note || ''
+    };
   }
-  return { name: v.name, short: v.anchor.label, lat: v.anchor.lat, lng: v.anchor.lng, note: '' };
+  return {
+    key: 'main-anchor', kind: 'main', typeLabel: '기본 추천', gateId: '', lotId: '', gateLabel, lotLabel,
+    short: v.anchor.label, pair, name: v.name, lat: v.anchor.lat, lng: v.anchor.lng, note: ''
+  };
 }
+function entryTarget(v) { return baseEntryPlan(v); }
+function activeEntryPlan(v) { return getActiveDetour(v) || baseEntryPlan(v); }
 
 const NAV_ICOS = {
   tmap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c6 0 5-14 11-14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="5" cy="19" r="2.6" fill="currentColor"/></svg>',
@@ -622,13 +664,591 @@ function navButtons(name, lat, lng, opts) {
   /* 카카오내비·티맵·네이버지도는 앱 스킴이라 웹(PC·앱 없는 기기)에서 눌러도 아무 일이 없습니다.
      웹에서는 카카오맵 길찾기 페이지로 열어 주고, 그 외 기기에서는 앱 스킴을 먼저 시도합니다. */
   return `<div class="nav3${o.mini ? ' mini' : ''}">
-    <a class="navBtn" href="${u.tmap}" aria-label="티맵으로 ${escH(name)} 길안내">
+    <a class="navBtn" href="${u.tmap}" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
       <span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
-    <a class="navBtn" href="${u.naver}" aria-label="네이버지도로 ${escH(name)} 길안내">
+    <a class="navBtn" href="${u.naver}" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
       <span class="ico naver">${NAV_ICOS.naver}</span><span>네이버지도</span></a>
-    <a class="navBtn" href="${u.kakao}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
+    <a class="navBtn" href="${u.kakao}" data-nav-name="${escH(name)}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
       <span class="ico kakao">${NAV_ICOS.kakao}</span><span>카카오내비</span></a>
   </div>`;
+}
+
+/* ============================================================ v6.6 우회 분산
+   - 내비 직전 안내 시트 + 오늘 그만 보기
+   - 돌아왔을 때 원탭 [지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기]
+   - 거점·입출구 클릭만 익명 집계(개인 식별 정보 0) + localStorage 폴백
+   - 일행에게 공유하기(OS 공유창 · 클립보드+텔레그램 폴백) */
+function safeJsonGet(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw == null) return fallback;
+    const val = JSON.parse(raw);
+    return val == null ? fallback : val;
+  } catch (e) { return fallback; }
+}
+function safeJsonSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장소 차단 시에도 기능 유지 */ }
+}
+
+/* --- 오늘의 우회 전환(기기 localStorage) --- */
+function getActiveDetour(v) {
+  if (!state.detours) state.detours = {};
+  return state.detours[v.id] || null;
+}
+function persistDetours() { safeJsonSet(DETOUR_KEY, { date: isoDate(), venues: state.detours || {} }); }
+function setActiveDetour(v, cand) {
+  if (!state.detours) state.detours = {};
+  state.detours[v.id] = cand;
+  persistDetours();
+}
+function clearActiveDetour(v) {
+  if (state.detours) delete state.detours[v.id];
+  persistDetours();
+}
+function loadDetours() {
+  const d = safeJsonGet(DETOUR_KEY, null);
+  state.detours = (d && d.date === isoDate() && d.venues && typeof d.venues === 'object') ? d.venues : {};
+}
+function loadBlocked() {
+  const b = safeJsonGet(BLOCKED_KEY, null);
+  state.blocked = (b && b.date === isoDate() && b.venues && typeof b.venues === 'object') ? b.venues : {};
+}
+function saveBlocked() { safeJsonSet(BLOCKED_KEY, { date: isoDate(), venues: state.blocked || {} }); }
+function blockedSet(v) {
+  const arr = (state.blocked && Array.isArray(state.blocked[v.id])) ? state.blocked[v.id] : [];
+  return new Set(arr);
+}
+function markBlocked(v, key) {
+  if (!state.blocked) state.blocked = {};
+  const arr = Array.isArray(state.blocked[v.id]) ? state.blocked[v.id] : [];
+  if (key && !arr.includes(key)) { arr.push(key); state.blocked[v.id] = arr; saveBlocked(); }
+}
+function clearBlocked(v) {
+  if (state.blocked) delete state.blocked[v.id];
+  saveBlocked();
+}
+
+/* --- 익명 카운트(개인 식별 정보 없음): 거점·입출구 키와 숫자만 전송 --- */
+function anonChannel() {
+  if (/[?&]anon=1(?:&|$)/.test(location.search)) return 'abacus';   /* 검증용 강제 */
+  const staticHost = /(^|\.)github\.io$/.test(location.hostname);
+  if (!staticHost && location.protocol.startsWith('http')) return 'backend';
+  if (location.protocol === 'https:') return 'abacus';
+  return 'off';
+}
+function loadAnon() {
+  const a = safeJsonGet(ANON_KEY, null);
+  state.anon = {
+    remote: (a && a.remote && typeof a.remote === 'object') ? a.remote : {},
+    pending: (a && a.pending && typeof a.pending === 'object') ? a.pending : {}
+  };
+}
+function saveAnon() { safeJsonSet(ANON_KEY, state.anon || { remote: {}, pending: {} }); }
+function anonCached(key) {
+  const a = state.anon || { remote: {}, pending: {} };
+  return (Number(a.remote && a.remote[key]) || 0) + (Number(a.pending && a.pending[key]) || 0);
+}
+function anonFetchJson(url, opts) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ANON_TIMEOUT);
+  return fetch(url, Object.assign({ cache: 'no-store', signal: ctrl.signal }, opts || {}))
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .finally(() => clearTimeout(timer));
+}
+function anonPathKey(key) { return encodeURIComponent(String(key)); }
+async function anonGetRemote(key) {
+  const ch = anonChannel();
+  if (ch === 'off') return null;
+  if (ch === 'backend') {
+    const j = await anonFetchJson('api/anon?key=' + anonPathKey(key));
+    return (j && typeof j.value === 'number') ? j.value : null;
+  }
+  const j = await anonFetchJson(ANON_ABACUS + '/get/' + ANON_NS + '/' + anonPathKey(key));
+  return (j && typeof j.value === 'number') ? j.value : null;
+}
+async function anonHitRemote(key) {
+  const ch = anonChannel();
+  if (ch === 'off') return null;
+  if (ch === 'backend') {
+    const j = await anonFetchJson('api/anon', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key })
+    });
+    return (j && typeof j.value === 'number') ? j.value : null;
+  }
+  const j = await anonFetchJson(ANON_ABACUS + '/hit/' + ANON_NS + '/' + anonPathKey(key));
+  return (j && typeof j.value === 'number') ? j.value : null;
+}
+function anonHold(key) {
+  if (!state.anon) state.anon = { remote: {}, pending: {} };
+  state.anon.pending[key] = (Number(state.anon.pending[key]) || 0) + 1;
+  saveAnon();
+  return anonCached(key);
+}
+function anonCommit(key) {
+  return anonHitRemote(key).then((val) => {
+    if (val == null) throw new Error('no value');
+    if (!state.anon) state.anon = { remote: {}, pending: {} };
+    state.anon.remote[key] = Math.max(Number(state.anon.remote[key]) || 0, Number(val) || 0);
+    state.anon.pending[key] = Math.max(0, (Number(state.anon.pending[key]) || 0) - 1);
+    saveAnon();
+    return anonCached(key);
+  }).catch(() => anonCached(key));
+}
+function anonBadgeText(n) {
+  return n >= 1 ? `방금 ${Number(n).toLocaleString()}명이 다른 입출구·우회로 이동했어요`
+    : '익명 제보·분산 클릭만 집계해요';
+}
+function updateAnonBadges(venueId) {
+  const list = document.querySelectorAll('[data-anon-venue]');
+  list.forEach((el) => {
+    const id = el.dataset.anonVenue;
+    if (venueId && id !== venueId) return;
+    const n = anonCached('move-' + id);
+    el.textContent = el.dataset.anonIcon ? (`${el.dataset.anonIcon} ${anonBadgeText(n)}`) : anonBadgeText(n);
+    el.classList.toggle('on', n >= 1);
+  });
+}
+let anonRefreshT = null;
+function refreshAnonTotal(v, force) {
+  if (!v) return;
+  const last = state.anonLoadedAt[v.id] || 0;
+  if (!force && Date.now() - last < 60000) return;
+  state.anonLoadedAt[v.id] = Date.now();
+  clearTimeout(anonRefreshT);
+  anonRefreshT = setTimeout(() => {
+    const key = 'move-' + v.id;
+    anonGetRemote(key).then((val) => {
+      if (val == null) return;
+      if (!state.anon) state.anon = { remote: {}, pending: {} };
+      if (val > (Number(state.anon.remote[key]) || 0)) {
+        state.anon.remote[key] = val;
+        saveAnon();
+      }
+      updateAnonBadges(v.id);
+    }).catch(() => { /* 서버 실패 → 로컬 폴백 유지 */ });
+  }, 260);
+}
+
+/* --- 우회 후보: 다른 입출구(공식 핀) + 같은 공원 다른 문 + 공영 우회 --- */
+function extractGateLabel(name, mv) {
+  const gates = (mv.pins || []).filter((p) => p.kind === 'gate');
+  const n = String(name || '');
+  const hit = gates.find((g) => g.label && n.includes(g.label));
+  return hit ? hit.label : '';
+}
+function candidateOverlaps(a, b) {
+  const na = normTitle(`${a.name || ''} ${a.pair || ''} ${a.lotLabel || ''}`);
+  const nb = normTitle(`${b.name || ''} ${b.pair || ''} ${b.lotLabel || ''}`);
+  if (na && nb && (na.includes(nb) || nb.includes(na))) return true;
+  if (a.gateLabel && b.gateLabel && normTitle(a.gateLabel) === normTitle(b.gateLabel)) {
+    const al = normTitle(a.lotLabel), bl = normTitle(b.lotLabel);
+    if (al && bl && (al.includes(bl) || bl.includes(al))) return true;
+  }
+  const sameSpot = Math.abs((a.lat || 0) - (b.lat || 0)) < 0.0008 && Math.abs((a.lng || 0) - (b.lng || 0)) < 0.0008;
+  if (sameSpot && normTitle(a.pair || a.name) === normTitle(b.pair || b.name)) return true;
+  return false;
+}
+function candidateNoteAdjust(text) {
+  const t = String(text || '');
+  let d = 0;
+  if (/가장 먼저 참|먼저 참|먼저 마감|빨리 참|조기 만차가 빠|줄이 먼저|대기가 깁|주말엔 대기|좌회전 대기|밀립/.test(t)) d -= 8;
+  if (/조기 만차가 늦|덜 참|덜 붐|상대적으로 덜|회전이 빨|가장 크|가장 큽|한 번에 들어|우회하면|막힐 때|다음 후보|바로 들어갈 수|가장 짧/.test(t)) d += 8;
+  if (/가장 먼|먼 쪽|산책로로/.test(t)) d += 4;
+  return d;
+}
+function candidateBaseFree(c) {
+  if (c.realtime && c.realtime.total && c.realtime.free != null) {
+    return 100 * c.realtime.free / c.realtime.total;
+  }
+  if (c.kind === 'alt' || c.kind === 'pub') return Number(c.freeBase) || 30;
+  if (c.cap) return clamp(18 + (Number(c.cap) || 0) / 18, 22, 55);
+  return 30;
+}
+function scoreCandidate(v, c) {
+  let s = candidateBaseFree(c) + candidateNoteAdjust(`${c.note || ''} ${c.gateNote || ''} ${c.lotNote || ''}`);
+  const n = anonCached(`to-${v.id}-${c.key}`);
+  s -= Math.min(12, n * 2);   /* 여러 명이 이미 몰린 우회로는 가중치를 낮춰 분산 */
+  return Math.round(s * 10) / 10;
+}
+function detourCandidates(v) {
+  const mv = mven(v);
+  const cur = baseEntryPlan(v);
+  const raw = [];
+  const curGate = cur.gateLabel || '';
+  const curLotId = cur.lotId || '';
+  const push = (c) => { if (c && c.lat && c.lng) raw.push(c); };
+
+  /* 1) data.js 우회 주차장 */
+  (v.alts || []).forEach((a, i) => {
+    if (!a || !a.lat || !a.lng) return;
+    const gl = extractGateLabel(a.name, mv);
+    push({
+      key: `alt-${i}`, kind: 'alt', typeLabel: a.inPark ? '다른 입출구 · 우회 주차장' : '우회 주차장',
+      gateLabel: gl, lotLabel: a.name, short: a.name,
+      pair: a.name,
+      name: a.name, lat: a.lat, lng: a.lng, note: a.why || a.addr || '',
+      fee: a.fee || '', hours: a.hours || '', cap: a.cap || null,
+      freeBase: Number(a.freeBase) || 30, realtime: a.realtime || null,
+      walk: walkMin(v, a), altIndex: i
+    });
+  });
+
+  /* 2) 공공데이터 주변 공영주차장(서버 연결 시) */
+  (pubList(v) || []).forEach((a, i) => {
+    if (!a || !a.lat || !a.lng) return;
+    const rt = a.realtime || null;
+    const fb = (rt && rt.total && rt.free != null) ? (100 * rt.free / rt.total) : 30;
+    const gl = extractGateLabel(a.name, mv);
+    push({
+      key: `pub-${i}`, kind: 'pub', typeLabel: '주변 공영 우회 주차장',
+      gateLabel: gl, lotLabel: a.name, short: a.name,
+      pair: a.name,
+      name: a.name, lat: a.lat, lng: a.lng, note: a.addr || '',
+      fee: a.fee || '', hours: a.hours || '', cap: a.cap || null,
+      freeBase: fb, realtime: rt, walk: walkMin(v, a), pubIndex: i
+    });
+  });
+
+  const gates = (mv.pins || []).filter((p) => p.kind === 'gate');
+  const lots = (mv.pins || []).filter((p) => p.kind === 'lot');
+
+  /* 3) 현재 진입 입구가 아닌 다른 입출구 + 그 문 쪽 주차장 */
+  gates.forEach((g) => {
+    if (!g.lat || !g.lng) return;
+    if (curGate && g.label === curGate) return;
+    const glots = lots.filter((p) => p.gate && (p.gate === g.label || String(p.gate).includes(g.label) || g.label.includes(String(p.gate))));
+    const best = glots.slice().sort((a, b) => ((b.cap || 0) - (a.cap || 0)) || String(a.id).localeCompare(String(b.id)))[0];
+    const lotLabel = best ? best.label : '';
+    push({
+      key: best ? `gate-${g.id}-${best.id}` : `gate-${g.id}`, kind: 'gate',
+      typeLabel: best ? '다른 입출구 · 주차장' : '다른 입출구',
+      gateId: g.id, gateLabel: g.label, lotId: best ? best.id : '', lotLabel,
+      short: gatePhrase(g.label),
+      pair: [gatePhrase(g.label), lotPhrase(lotLabel)].filter(Boolean).join(' · ') || gatePhrase(g.label),
+      name: `${v.name} ${g.label} 입구`, lat: g.lat, lng: g.lng,
+      note: [g.note, best ? best.note : ''].filter(Boolean).join(' '),
+      gateNote: g.note || '', lotNote: best ? best.note : '',
+      fee: (mv.price || {}).main || '', hours: '', cap: best ? best.cap : null, freeBase: 0
+    });
+  });
+
+  /* 4) 다른 공식 주차장(입구 핀이 따로 없는 경우 포함) */
+  lots.forEach((p) => {
+    if (!p.lat || !p.lng) return;
+    if (curLotId && p.id === curLotId) return;
+    const gl = p.gate || '';
+    if (curGate && gl && (gl === curGate || gl.includes(curGate) || curGate.includes(gl))) return;
+    if (raw.some((c) => c.lotId && c.lotId === p.id)) return;
+    const gatePin = gates.find((g) => g.label === gl || (g.label && gl.includes(g.label)));
+    if (gatePin && curGate && gatePin.label === curGate) return;
+    const gLabel = gatePin ? gatePin.label : gl;
+    push({
+      key: `lot-${p.id}`, kind: 'lot', typeLabel: '다른 주차장',
+      gateLabel: gLabel, lotId: p.id, lotLabel: p.label, short: lotPhrase(p.label),
+      pair: [gatePhrase(gLabel), lotPhrase(p.label)].filter(Boolean).join(' · ') || lotPhrase(p.label),
+      name: gatePin ? `${v.name} ${gLabel} 입구` : `${v.name} ${p.name}`,
+      lat: gatePin ? gatePin.lat : p.lat, lng: gatePin ? gatePin.lng : p.lng,
+      note: [p.note, gatePin ? gatePin.note : ''].filter(Boolean).join(' '),
+      gateNote: gatePin ? gatePin.note || '' : '', lotNote: p.note || '',
+      fee: (mv.price || {}).main || '', hours: '', cap: p.cap || null, freeBase: 0
+    });
+  });
+
+  /* 5) 다른 문·다른 주차장이 하나도 없으면 같은 문 안의 다른 주차장이라도 제안 */
+  if (!raw.length) {
+    lots.forEach((p) => {
+      if (!p.lat || !p.lng || (curLotId && p.id === curLotId)) return;
+      const gatePin = gates.find((g) => g.label === p.gate || (g.label && String(p.gate || '').includes(g.label)));
+      push({
+        key: `lot-${p.id}`, kind: 'lot', typeLabel: '다른 주차장',
+        gateLabel: p.gate || curGate, lotId: p.id, lotLabel: p.label, short: lotPhrase(p.label),
+        pair: [gatePhrase(p.gate || curGate), lotPhrase(p.label)].filter(Boolean).join(' · '),
+        name: `${v.name} ${p.name}`, lat: p.lat, lng: p.lng, note: p.note || '',
+        fee: (mv.price || {}).main || '', hours: '', cap: p.cap || null, freeBase: 0
+      });
+    });
+  }
+
+  const out = [];
+  raw.forEach((c) => {
+    if (out.some((o) => candidateOverlaps(o, c))) return;
+    c.score = scoreCandidate(v, c);
+    out.push(c);
+  });
+  out.sort((a, b) => (b.score - a.score) || String(a.key).localeCompare(String(b.key)));
+  return out;
+}
+function sortedDetourCandidates(v) {
+  return detourCandidates(v).slice().sort((a, b) => (b.score - a.score) || String(a.key).localeCompare(String(b.key)));
+}
+function pickDetourCandidate(v) {
+  const cur = activeEntryPlan(v);
+  const blocked = blockedSet(v);
+  const all = sortedDetourCandidates(v);
+  let pool = all.filter((c) => c.key !== cur.key && !blocked.has(c.key));
+  if (!pool.length) {
+    clearBlocked(v);
+    pool = all.filter((c) => c.key !== cur.key);
+  }
+  return pool.length ? pool[0] : null;
+}
+function previewDetour(v, excludeKeys) {
+  const ex = new Set(excludeKeys || []);
+  return sortedDetourCandidates(v).filter((c) => !ex.has(c.key))[0] || null;
+}
+
+/* --- 내비 열기 전 안내 시트 --- */
+function navGuideSkippedToday() { return safeJsonGet(NAV_GUIDE_SKIP_KEY, '') === isoDate(); }
+function setNavGuideSkippedToday() { safeJsonSet(NAV_GUIDE_SKIP_KEY, isoDate()); }
+function openNavGuide(a) {
+  const name = a.dataset.navName || a.getAttribute('aria-label') || '내비 목적지';
+  state.pendingNav = {
+    href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
+    name: name, label: (a.innerText || '').trim() || '내비'
+  };
+  modalOpen('navGuideModal', `
+    <div class="ngTop"><span class="ngTag">내비 열기 전에</span></div>
+    <h2 class="ngTitle">도착 전, 이것만 기억해 주세요</h2>
+    <p class="ngBody">도착 전이나 도착해서 입구가 막히면 주차각을 다시 열어 <b>[다른 입출구 · 우회 주차장 바로 찾기]</b>를 눌러 주세요.<br>가장 덜 혼잡한 곳으로 바로 안내해 드려요.</p>
+    <label class="ngSkip"><input type="checkbox" id="ngSkipToday" /> <span>오늘 그만 보기</span></label>
+    <div class="ngAct">
+      <button class="cta wide" type="button" data-mact="nav-go" data-nav-provider="${escH(state.pendingNav.label)}">확인 · 내비 열기</button>
+      <button class="cta ghost wide" type="button" data-mclose="1">취소</button>
+    </div>
+    <p class="ngFoot">목적지: ${escH(name)}</p>
+  `, '내비 열기 전 안내');
+}
+function launchNav(info) {
+  if (!info || !info.href) return;
+  const v = venue();
+  const cur = activeEntryPlan(v);
+  const rec = { venueId: v.id, venueName: v.name, entry: cur.pair, at: Date.now(), date: isoDate() };
+  safeJsonSet(NAV_AWAY_KEY, rec);
+  state.navAway = rec;
+  state.justReturned = false;
+  updateReturnCue();
+  window.__navLaunched = window.__navLaunched || [];
+  window.__navLaunched.push({ href: info.href, fallback: info.fallback || '', name: info.name || '', at: Date.now() });
+  if (window.__navTestNoJump) return;
+  try { window.location.href = info.href; } catch (e) { /* 앱 스킴 미지원 기기 */ }
+  if (info.fallback) {
+    const url = info.fallback;
+    const timer = setTimeout(() => { try { window.location.href = url; } catch (e) {} }, 450);
+    const cancel = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
+    const onVis = () => { if (document.visibilityState === 'hidden' || document.visibilityState === 'visible') cancel(); };
+    document.addEventListener('visibilitychange', onVis, { once: true });
+    window.addEventListener('pagehide', cancel, { once: true });
+    window.addEventListener('blur', cancel, { once: true });
+  }
+}
+
+/* --- 돌아왔을 때 복귀 배너 --- */
+function currentNavAway() {
+  const n = safeJsonGet(NAV_AWAY_KEY, null);
+  if (!n || !n.at) return null;
+  if (n.date && n.date !== isoDate()) return null;
+  if (Date.now() - Number(n.at) > 45 * 60 * 1000) return null;
+  return n;
+}
+function clearNavAway() {
+  try { localStorage.removeItem(NAV_AWAY_KEY); } catch (e) { /* noop */ }
+  state.navAway = null;
+  state.justReturned = false;
+  updateReturnCue();
+}
+function updateReturnCue() {
+  const box = $('#returnCue');
+  if (!box) return;
+  const na = currentNavAway();
+  const v = venue();
+  const show = !!(na && state.justReturned && na.venueId === v.id && (state.route === 'home' || state.route === 'venue'));
+  if (!show) {
+    box.hidden = true; box.innerHTML = ''; document.body.classList.remove('hasReturnCue');
+    return;
+  }
+  box.hidden = false;
+  document.body.classList.add('hasReturnCue');
+  box.innerHTML = `<div class="rcCard" role="region" aria-label="내비에서 돌아오셨나요">
+    <button class="rcX" type="button" data-rcc="dismiss" aria-label="복귀 안내 닫기">×</button>
+    <p class="rcKicker">🧭 내비에서 돌아오셨나요?</p>
+    <p class="rcSub">현재 안내: ${escH(na.entry || '')} · 막히면 아래 버튼 하나로 우회해요</p>
+    <button class="jamBig" type="button" data-rcc="now">지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기</button>
+  </div>`;
+}
+
+/* --- 홈·상세의 상시 큰 버튼 --- */
+function blockedNowHTML(v) {
+  const det = getActiveDetour(v);
+  const cur = activeEntryPlan(v);
+  const n = anonCached('move-' + v.id);
+  return `<section class="jamNowCard${det ? ' switched' : ''}" aria-label="입구가 막힐 때 우회 찾기">
+    <div class="jamTop">
+      <span class="jamLive"><i></i>막힘 제보 · 익명</span>
+      <span class="jamBadge${n >= 1 ? ' on' : ''}" data-anon-venue="${v.id}" data-anon-icon="👥">${escH(anonBadgeText(n))}</span>
+    </div>
+    <button class="jamBig" type="button" data-act="blockednow">지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기</button>
+    <div class="jamMeta">
+      <span class="jamCur">${det ? '지금 안내' : '기본 추천'} · <b>${escH(cur.pair)}</b></span>
+      ${det ? '<button class="jamReset" type="button" data-act="resetdetour">원래 추천으로</button>' : ''}
+      <button class="jamShare" type="button" data-act="share" data-mode="default">일행에게 공유하기</button>
+    </div>
+    <p class="jamHint">개인 식별 정보 없이 거점·입출구 클릭 수만 익명 집계됩니다.</p>
+  </section>`;
+}
+
+/* --- 우회 전환 실행 + 결과 시트 --- */
+function doBlockedNow() {
+  const v = venue();
+  const prev = activeEntryPlan(v);
+  markBlocked(v, prev.key);
+  const cand = pickDetourCandidate(v);
+  if (!cand) { toast('이 거점은 등록된 다른 입출구·우회 주차장이 없어요'); return; }
+  clearNavAway();
+  setActiveDetour(v, cand);
+  const jamKey = `jam-${v.id}-${prev.key}`;
+  const moveKey = `move-${v.id}`;
+  const toKey = `to-${v.id}-${cand.key}`;
+  anonHold(jamKey);
+  anonHold(toKey);
+  const total = anonHold(moveKey);
+  render(null);
+  openDetourModal(v, prev, cand, total);
+  Promise.all([anonCommit(jamKey), anonCommit(moveKey), anonCommit(toKey)]).then(() => {
+    updateAnonBadges(v.id);
+    const box = $('#modalWrap .detourCount');
+    if (box) {
+      const n = anonCached(moveKey);
+      box.textContent = n >= 1 ? `👥 방금 ${n.toLocaleString()}명이 다른 입출구·우회로 이동했어요` : '익명 제보를 기록했어요';
+      box.classList.toggle('on', n >= 1);
+    }
+  });
+}
+function openDetourModal(v, prev, cand, total) {
+  const badge = total >= 1 ? `👥 방금 ${total.toLocaleString()}명이 다른 입출구·우회로 이동했어요` : '익명 제보를 기록했어요';
+  const w = cand.walk && cand.walk.min != null ? `도보 ${cand.walk.min}분` : '';
+  const meta = [cand.fee ? String(cand.fee).split('·')[0].trim() : '', cand.cap ? `총 ${Number(cand.cap).toLocaleString()}대` : '', w].filter(Boolean).join(' · ');
+  modalOpen('detourModal', `
+    <div class="dtTop"><span class="dtTag">우회 전환 완료</span></div>
+    <h2 class="dtTitle">🔄 방향을 바꿨어요</h2>
+    <div class="detourCount${total >= 1 ? ' on' : ''}" data-anon-venue="${v.id}">${escH(badge)}</div>
+    <div class="dtFrom"><span>지금 막힌 안내</span><b>${escH(prev.pair)}</b></div>
+    <div class="dtArrow" aria-hidden="true">↓</div>
+    <div class="dtTo">
+      <span>${escH(cand.typeLabel || '우회')}</span>
+      <b>${escH(cand.pair)}</b>
+      ${cand.note ? `<p>${escH(cand.note)}</p>` : ''}
+      ${meta ? `<em>${escH(meta)}</em>` : ''}
+    </div>
+    ${navButtons(cand.name, cand.lat, cand.lng, { mini: true })}
+    <div class="dtAct">
+      <button class="cta wide" type="button" data-mact="detour-share">우회 전환 공유하기</button>
+      <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
+    </div>
+    <div class="dtFoot">
+      <button type="button" class="linkBtn" data-mact="detour-reset">원래 추천으로 되돌리기</button>
+    </div>
+  `, '우회 전환 안내');
+}
+
+/* --- 일행에게 공유하기 --- */
+function shareUrlOf(v) {
+  /* 설치 없이 바로 보는 거점 링크 — 해시 라우트가 거점을 그대로 열어 줍니다. */
+  return `${SHARE_APP_URL}#/venue/${encodeURIComponent(v.id)}`;
+}
+function sharePeakText(v) {
+  const st = statusNow(v, state.date);
+  const p = st.peak || { h: 18, pct: 50 };
+  return `${pad(p.h)}시 전후 · 최고 ${p.pct}%${st.live ? '' : ' (예측)'}`;
+}
+function buildShareData(v, mode, candKey) {
+  const base = baseEntryPlan(v);
+  let chosen = base;
+  let alt = null;
+  if (mode === 'detour') {
+    const det = getActiveDetour(v);
+    if (det && (!candKey || det.key === candKey)) chosen = det;
+    else if (candKey) chosen = sortedDetourCandidates(v).find((c) => c.key === candKey) || det || base;
+    else chosen = det || base;
+    const ex = new Set([base.key, chosen.key]);
+    alt = previewDetour(v, Array.from(ex));
+  } else {
+    chosen = base;
+    alt = previewDetour(v, [base.key]);
+  }
+  const url = shareUrlOf(v);
+  const first = mode === 'detour'
+    ? `🔄 입구가 막혀서 일행이 ${chosen.pair}으로 방향을 바꿨어요!`
+    : `👋 일행이 오늘 ${v.name} 주차를 ${chosen.pair}으로 정했어요!`;
+  const lines = [first, '', `📍 거점: ${v.name}`];
+  if (mode === 'detour') {
+    lines.push(`🚗 바뀐 추천: ${chosen.pair}`);
+    lines.push(`↩️ 원래 추천: ${base.pair}`);
+  } else {
+    lines.push(`🚗 추천 입구·주차장: ${chosen.pair}`);
+  }
+  lines.push(`🔄 막힐 때 우회: ${alt ? alt.pair : '주차지도에서 다른 입출구·우회 확인'}`);
+  lines.push(`⏰ 혼잡 시간대: ${sharePeakText(v)}`);
+  const ev = eventsOn(v, state.date)[0];
+  if (ev) lines.push(`🎤 오늘 행사: ${ev.title} ${ev.start}~${ev.end}`);
+  lines.push(`🗺️ 설치 없이 바로 보기: ${url}`);
+  lines.push('');
+  lines.push('도착할 때 막히면 짜증 나니까 —');
+  lines.push('공연·핫플 갈 때, 주차장 뺑뺑이 3초 컷 「주차각」');
+  lines.push(`📲 주차각 앱 다운받기: ${SHARE_DOWNLOAD_URL}`);
+  return { text: lines.join('\n'), url: url, mode: mode, venue: v };
+}
+function copyTextFallback(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) { /* 아래 폴백 */ }
+  return copyTextFallback(text);
+}
+function openShareFallback(info) {
+  modalOpen('shareModal', `
+    <div class="shTop"><span class="shTag">일행에게 공유하기</span></div>
+    <h2 class="shTitle">${info.mode === 'detour' ? '우회 전환 내용을 그대로 보내세요' : '오늘 주차 계획을 그대로 보내세요'}</h2>
+    <p class="shSub">공유창을 지원하지 않는 환경이라 보낼 내용을 준비했어요. 복사해서 텔레그램·문자로 보내세요.</p>
+    <textarea class="shPreview" id="sharePreview" readonly aria-label="공유할 내용">${escH(info.text)}</textarea>
+    <div class="shAct">
+      <button class="cta wide" type="button" data-mact="share-copy">본문 복사</button>
+      <a class="cta ghost wide shLink" href="https://t.me/share/url?url=${encodeURIComponent(info.url)}&text=${encodeURIComponent(info.text)}" target="_blank" rel="noopener">텔레그램으로 공유</a>
+      <a class="cta ghost wide shLink" href="sms:?&body=${encodeURIComponent(info.text)}">문자로 공유</a>
+      <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
+    </div>
+  `, '일행에게 공유하기');
+  copyText(info.text).then((ok) => {
+    const sub = $('#modalWrap .shSub');
+    if (sub && ok) sub.textContent = '공유할 내용을 클립보드에 복사했어요. 텔레그램·문자로 바로 보내세요.';
+  });
+}
+function doShare(mode, candKey) {
+  const v = venue();
+  const info = buildShareData(v, mode || 'default', candKey);
+  if (navigator.share) {
+    try {
+      navigator.share({ title: `주차각 — ${v.name}`, text: info.text }).catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        openShareFallback(info);
+      });
+      return;
+    } catch (e) { /* 미지원 → 폴백 */ }
+  }
+  openShareFallback(info);
+}
+function copyShareText() {
+  const ta = $('#sharePreview');
+  const text = ta ? ta.value : '';
+  copyText(text).then((ok) => toast(ok ? '공유 내용을 복사했어요' : '본문을 길게 눌러 복사해 주세요'));
 }
 
 /* --------------------------------------------------------------- 실시간 */
@@ -824,6 +1444,10 @@ function onRoute() {
   const prev = state.depth;
   const prevRoute = state.route;
   const { route, arg } = parseHash();
+  if (route === 'venue' && arg) {
+    const vid = decodeURIComponent(arg);
+    if (VENUES.some((x) => x.id === vid)) state.venId = vid;
+  }
   state.route = route;
   state.arg = arg;
   state.depth = ROUTES[route].root ? 0 : 1;
@@ -895,6 +1519,9 @@ function render(dir) {
     }
     renderMapOnly();
   }
+  updateReturnCue();
+  updateAnonBadges(v.id);
+  refreshAnonTotal(v);
 }
 
 /* 미니 지도에는 추천 입구와 추천 주차장만 */
@@ -992,6 +1619,8 @@ function homeHTML(v) {
     </div>
   </article>
 
+  ${blockedNowHTML(v)}
+
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
       <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
@@ -1083,7 +1712,7 @@ function venueHTML(v) {
   const p = mv.price || { main: v.fee, sub: '', note: '' };
   const e = mv.entry || { gate: '–', lot: '–', walk: '', note: '' };
   const ver = computeVerdict(v, state.date);
-  const nav = entryTarget(v);
+  const nav = activeEntryPlan(v);
 
   return `
   <div class="subHero" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
@@ -1105,6 +1734,8 @@ function venueHTML(v) {
     </div>
     ${eventStrip(v, state.date, ver)}
   </section>
+
+  ${blockedNowHTML(v)}
 
   <section class="big4Wrap">
     <div class="b4" data-kind="fee">
@@ -2963,6 +3594,11 @@ function runAction(act, el) {
   }
   if (act === 'ics') { makeAlarm(el.dataset.d, el.dataset.i, false); return; }
   if (act === 'notify' || act === 'alarm') { makeAlarm(el.dataset.d, el.dataset.i, true); return; }
+  if (act === 'blockednow') { doBlockedNow(); return; }
+  if (act === 'resetdetour') {
+    clearActiveDetour(venue()); clearBlocked(venue()); render(null); toast('원래 추천으로 되돌렸어요'); return;
+  }
+  if (act === 'share') { doShare(el.dataset.mode || 'default'); return; }
 }
 
 function bindPage() {
@@ -3023,6 +3659,14 @@ function boot() {
   const view = $('#view');
   if (!view) return;
   state.date = isoDate();
+  loadDetours(); loadBlocked(); loadAnon();
+  const q = new URLSearchParams(location.search);
+  const qv = q.get('v');
+  if (qv && VENUES.some((x) => x.id === qv)) state.venId = qv;
+  const qd = q.get('d');
+  if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) state.date = qd;
+  state.navAway = currentNavAway();
+  if (state.navAway) state.justReturned = true;
   const list = filteredVenues();
   if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
 
@@ -3030,6 +3674,13 @@ function boot() {
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
   $('#liveChip').addEventListener('click', () => loadLive());
   $('#infoBtn').addEventListener('click', openSheet);
+  const rcBox = $('#returnCue');
+  if (rcBox) rcBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rcc]');
+    if (!b) return;
+    if (b.dataset.rcc === 'dismiss') { clearNavAway(); return; }
+    if (b.dataset.rcc === 'now') { clearNavAway(); doBlockedNow(); return; }
+  });
   $('#sheetWrap').addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) { closeSheet(); return; }
     const act = e.target.closest('[data-act]');
@@ -3068,22 +3719,34 @@ function boot() {
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
     if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
     if (k === 'promo-hide') { markPromo(false, true); modalClose(); return; }
+    if (k === 'nav-go') {
+      const info = state.pendingNav;
+      const skip = $('#ngSkipToday');
+      if (skip && skip.checked) setNavGuideSkippedToday();
+      state.pendingNav = null;
+      modalClose();
+      if (info) launchNav(info);
+      return;
+    }
+    if (k === 'detour-share') { doShare('detour'); return; }
+    if (k === 'detour-reset') {
+      clearActiveDetour(venue()); clearBlocked(venue()); modalClose(); render(null);
+      toast('원래 추천으로 되돌렸어요'); return;
+    }
+    if (k === 'share-copy') { copyShareText(); return; }
   });
 
-  /* 가로 탭·칩 류는 문서 레벨에서 한 번만 위임 */
+  /* 가로 탭·칩 류는 문서 레벨에서 한 번만 위임 — 내비 직전 안내 시트를 거칩니다. */
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a.navBtn');
     if (!a) return;
-    /* 앱 스킴이 실패한 브라우저(웹·앱 없는 기기)에서는 카카오맵 길찾기 웹으로 안전하게 넘깁니다.
-       visibilitychange 로 확인하지 않고, 잠깐 떠났다 돌아오면(스킴 성공) 취소하는 방식입니다. */
-    if (!a.dataset.fallback) return;
-    const url = a.dataset.fallback;
-    const timer = setTimeout(() => { window.location.href = url; }, 450);
-    const cancel = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); };
-    const onVis = () => { if (document.visibilityState === 'hidden' || document.visibilityState === 'visible') cancel(); };
-    document.addEventListener('visibilitychange', onVis, { once: true });
-    window.addEventListener('pagehide', cancel, { once: true });
-    window.addEventListener('blur', cancel, { once: true });
+    e.preventDefault();
+    const info = {
+      href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
+      name: a.dataset.navName || '', label: (a.innerText || '').trim() || '내비'
+    };
+    if (navGuideSkippedToday()) { launchNav(info); return; }
+    openNavGuide(a);
   });
 
   /* 문의 이메일 복사 — 미니앱·https 어디서나 동작하도록 대체 경로 포함 */
@@ -3153,6 +3816,11 @@ function boot() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      const na = currentNavAway();
+      if (na && na.venueId === venue().id && (state.route === 'home' || state.route === 'venue')) {
+        state.justReturned = true;
+        updateReturnCue();
+      }
       const at = state.live.at;
       if (!at || Date.now() - at.getTime() > 5 * 60 * 1000) {
         state.hour = new Date().getHours();

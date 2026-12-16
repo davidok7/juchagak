@@ -1585,3 +1585,111 @@ a.cta.ghost{border:1px solid #E9EFF4}
   opacity:0; transition:opacity .2s, transform .2s; pointer-events:none;
 }
 .toast.on{opacity:1; transform:translate(-50%,0)}
+
+/* ============================================================ v6.6
+   내비 직전 안내 · 막힘 제보·우회 전환 · 일행 공유하기 · 내비 복귀 배너 */
+.jamNowCard{
+  margin:12px 0 0; padding:13px 14px 12px; border-radius:20px;
+  background:linear-gradient(145deg,#0F1B2D 0%,#123747 100%);
+  color:#fff; box-shadow:0 10px 26px rgba(13,27,42,.16);
+}
+.jamNowCard.switched{background:linear-gradient(145deg,#0B2D33 0%,#0E4A48 100%)}
+.jamTop{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:9px}
+.jamLive{display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; color:#9FE9E1; letter-spacing:-.01em}
+.jamLive i{width:7px; height:7px; border-radius:50%; background:#2BE3D0; box-shadow:0 0 0 3px rgba(43,227,208,.18)}
+.jamBadge{
+  display:inline-flex; align-items:center; gap:4px; max-width:100%;
+  padding:4px 9px; border-radius:999px; background:rgba(255,255,255,.10);
+  color:#D7E4EC; font-size:10px; font-weight:700; line-height:1.35; word-break:keep-all;
+}
+.jamBadge.on{background:rgba(43,227,208,.18); color:#9BF6EC; font-weight:800}
+.jamBig{
+  display:block; width:100%; min-height:58px; padding:12px 14px; border:0; border-radius:16px;
+  background:linear-gradient(135deg,#25DCCB 0%,#0FB5A6 100%); color:#05262B;
+  font-family:var(--font); font-size:15px; font-weight:900; letter-spacing:-.035em; line-height:1.36;
+  word-break:keep-all; text-align:center; cursor:pointer;
+  box-shadow:0 8px 20px rgba(15,181,166,.26);
+}
+.jamBig:active{transform:scale(.985)}
+.jamBig:focus-visible{outline:2px solid #fff; outline-offset:2px}
+.jamMeta{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:9px}
+.jamCur{font-size:11px; font-weight:600; color:#B7CDD9; letter-spacing:-.01em; word-break:keep-all}
+.jamCur b{color:#fff; font-weight:800}
+.jamReset,.jamShare{
+  flex:0 0 auto; height:30px; padding:0 10px; border-radius:999px;
+  border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.11); color:#fff;
+  font-family:var(--font); font-size:11px; font-weight:800; letter-spacing:-.02em; cursor:pointer;
+}
+.jamShare{margin-left:auto; border-color:rgba(43,227,208,.42); background:rgba(43,227,208,.16); color:#C9FFF9}
+.jamHint{margin-top:7px; font-size:10px; font-weight:500; color:#95AEBE; line-height:1.45; word-break:keep-all}
+
+/* 내비에서 돌아왔을 때 화면 아래 고정 원탭 배너 */
+.returnCue{
+  position:fixed; left:50%; bottom:calc(74px + env(safe-area-inset-bottom));
+  width:min(calc(100vw - 24px), 416px); transform:translateX(-50%); z-index:110;
+}
+.returnCue[hidden]{display:none}
+.rcCard{
+  position:relative; padding:12px 12px 12px; border-radius:20px;
+  background:linear-gradient(145deg,#0F1B2D 0%,#123F4F 100%); color:#fff;
+  box-shadow:0 18px 44px rgba(13,27,42,.34); border:1px solid rgba(43,227,208,.28);
+  animation:rcUp .24s ease-out;
+}
+@keyframes rcUp{from{transform:translateY(12px); opacity:.4} to{transform:none; opacity:1}}
+.rcX{
+  position:absolute; top:6px; right:6px; width:28px; height:28px; border:0; border-radius:50%;
+  background:transparent; color:#B7CDD9; font-size:20px; line-height:1; cursor:pointer;
+}
+.rcKicker{margin:0 28px 2px 2px; font-size:11.5px; font-weight:900; color:#8EF4E9; letter-spacing:-.01em}
+.rcSub{margin:0 0 8px 2px; font-size:11px; font-weight:600; color:#C9DAE4; word-break:keep-all}
+.returnCue .jamBig{min-height:52px; font-size:14px; padding:10px 12px}
+body.hasReturnCue .scroll{padding-bottom:calc(176px + env(safe-area-inset-bottom))}
+
+/* 모달 공통 버튼 */
+.modalBox .cta.wide{width:100%}
+.ngTop,.dtTop,.shTop{display:flex; align-items:center; gap:6px; margin-bottom:6px}
+.ngTag,.dtTag,.shTag{
+  display:inline-flex; align-items:center; height:24px; padding:0 9px; border-radius:999px;
+  background:#E8FAF8; color:#087F75; font-size:10.5px; font-weight:900; letter-spacing:.01em;
+}
+.ngTitle,.dtTitle,.shTitle{margin:0 0 10px; font-size:21px; font-weight:900; letter-spacing:-.045em; line-height:1.28; color:var(--ink); word-break:keep-all}
+.ngBody{margin:0; font-size:14px; font-weight:600; color:var(--ink2); line-height:1.68; word-break:keep-all}
+.ngBody b{color:var(--ink); font-weight:900; background:#E8FAF8; padding:1px 4px; border-radius:6px; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.ngSkip{display:flex; align-items:center; gap:8px; margin:14px 0 2px; font-size:12px; font-weight:700; color:var(--ink2); cursor:pointer}
+.ngSkip input{width:18px; height:18px; margin:0; accent-color:var(--brand); cursor:pointer}
+.ngAct{display:flex; flex-direction:column; gap:8px; margin-top:14px}
+.ngFoot{margin:10px 0 0; font-size:10.5px; font-weight:600; color:var(--ink3); word-break:keep-all}
+
+/* 우회 전환 결과 시트 */
+.detourCount{
+  display:block; margin:0 0 10px; padding:9px 11px; border-radius:12px;
+  background:var(--soft); color:var(--ink2); font-size:11.5px; font-weight:800; line-height:1.45; word-break:keep-all;
+}
+.detourCount.on{background:#E7FBF8; color:#087F75}
+.dtFrom{padding:10px 12px; border-radius:13px; background:var(--soft); border:1px solid var(--line)}
+.dtFrom span,.dtTo span{display:block; font-size:10.5px; font-weight:800; color:var(--ink3); letter-spacing:.01em; margin-bottom:2px}
+.dtFrom b{display:block; font-size:13px; font-weight:800; color:var(--ink2); line-height:1.4; word-break:keep-all}
+.dtArrow{text-align:center; color:var(--brand); font-size:20px; font-weight:900; line-height:1.1; margin:4px 0}
+.dtTo{padding:12px; border-radius:15px; background:linear-gradient(160deg,#ECFCF9,#FFFFFF); border:1.5px solid rgba(15,181,166,.38); margin-bottom:12px}
+.dtTo span{color:#087F75}
+.dtTo b{display:block; font-size:18px; font-weight:900; letter-spacing:-.045em; line-height:1.32; color:var(--ink); word-break:keep-all}
+.dtTo p{margin-top:6px; font-size:12px; font-weight:600; color:var(--ink2); line-height:1.6; word-break:keep-all}
+.dtTo em{display:block; margin-top:6px; font-style:normal; font-size:11px; font-weight:800; color:#087F75}
+.dtAct{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.dtFoot{text-align:center; margin-top:10px}
+.linkBtn{border:0; background:none; padding:6px 8px; font-family:var(--font); font-size:11.5px; font-weight:700; color:var(--ink3); text-decoration:underline; cursor:pointer}
+
+/* 일행 공유 폴백 */
+.shSub{margin:0 0 8px; font-size:12px; font-weight:600; color:var(--ink2); line-height:1.55; word-break:keep-all}
+.shPreview{
+  display:block; width:100%; height:210px; resize:none; overflow:auto;
+  padding:12px; border-radius:14px; border:1px solid var(--line); background:var(--soft);
+  color:var(--ink2); font-family:var(--font); font-size:12px; font-weight:600; line-height:1.6;
+  white-space:pre-wrap; word-break:break-word;
+}
+.shAct{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.shLink{text-decoration:none}
+.premList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
+.premList li{display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); border:1px solid rgba(15,181,166,.16)}
+.premList b{font-size:12px; font-weight:800; color:var(--ink); letter-spacing:-.02em}
+.premList span{font-size:10.5px; font-weight:600; color:var(--ink2); line-height:1.45; word-break:keep-all}
