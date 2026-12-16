@@ -1,0 +1,52 @@
+# GitHub 웹에서 이 파일을 `.github/workflows/seoul-parking.yml` 로 추가하세요.
+# (Pickle의 GitHub 앱에는 `workflows` 권한이 없어 대신 올릴 수 없습니다)
+#
+# 준비: 리포지토리 Settings → Secrets and variables → Actions → New repository secret
+#       이름 `SEOUL_API_KEY`, 값 = 서울 열린데이터광장 인증키
+#
+# 동작: 10분마다 서울 열린데이터광장(8088)을 조회해 `live` 브랜치에 seoul-parking.json 을
+#       덮어씁니다(항상 1개 커밋만 유지). 앱은 아래 주소를 읽습니다.
+#       https://raw.githubusercontent.com/davidok7/juchagak/live/seoul-parking.json
+#
+# 주의: 공개 리포지토리이므로 이 파일에 키를 적지 마세요(반드시 Secrets 사용).
+
+name: seoul-parking
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seoul-parking
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 서울 주차대수 조회
+        env:
+          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+          OUT: seoul-parking.json
+        run: python deploy/github-actions/fetch_seoul.py
+
+      - name: live 브랜치에 발행
+        run: |
+          set -e
+          mkdir -p /tmp/pub && cp seoul-parking.json /tmp/pub/
+          cd /tmp/pub
+          git init -q
+          git add seoul-parking.json
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "seoul-parking $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" HEAD:live
