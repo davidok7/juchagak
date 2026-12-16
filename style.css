@@ -1606,10 +1606,11 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .jamBig{
   display:block; width:100%; min-height:58px; padding:12px 14px; border:0; border-radius:16px;
   background:linear-gradient(135deg,#25DCCB 0%,#0FB5A6 100%); color:#05262B;
-  font-family:var(--font); font-size:15px; font-weight:900; letter-spacing:-.035em; line-height:1.36;
-  word-break:keep-all; text-align:center; cursor:pointer;
+  font-family:var(--font); font-size:14px; font-weight:900; letter-spacing:-.035em; line-height:1.36;
+  word-break:keep-all; text-wrap:balance; text-align:center; cursor:pointer;
   box-shadow:0 8px 20px rgba(15,181,166,.26);
 }
+.jamBig .nw{white-space:nowrap}
 .jamBig:active{transform:scale(.985)}
 .jamBig:focus-visible{outline:2px solid #fff; outline-offset:2px}
 .jamMeta{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:9px}
@@ -1642,7 +1643,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 }
 .rcKicker{margin:0 28px 2px 2px; font-size:11.5px; font-weight:900; color:#8EF4E9; letter-spacing:-.01em}
 .rcSub{margin:0 0 8px 2px; font-size:11px; font-weight:600; color:#C9DAE4; word-break:keep-all}
-.returnCue .jamBig{min-height:52px; font-size:14px; padding:10px 12px}
+.returnCue .jamBig{min-height:52px; font-size:13.5px; padding:10px 12px}
 body.hasReturnCue .scroll{padding-bottom:calc(176px + env(safe-area-inset-bottom))}
 
 /* 모달 공통 버튼 */

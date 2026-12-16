@@ -35,6 +35,7 @@ const ANON_KEY = 'juchagak.anon.v1';
 const ANON_NS = 'juchagak-v66';
 const ANON_ABACUS = 'https://abacus.jasoncameron.dev';
 const ANON_TIMEOUT = 3500;
+const JAM_BTN_HTML = '지금 막히나요? 다른 <span class="nw">입출구 · 우회</span> <span class="nw">주차장 바로 찾기</span>';
 
 const state = {
   venId: 'olpark',
@@ -1072,7 +1073,7 @@ function updateReturnCue() {
     <button class="rcX" type="button" data-rcc="dismiss" aria-label="복귀 안내 닫기">×</button>
     <p class="rcKicker">🧭 내비에서 돌아오셨나요?</p>
     <p class="rcSub">현재 안내: ${escH(na.entry || '')} · 막히면 아래 버튼 하나로 우회해요</p>
-    <button class="jamBig" type="button" data-rcc="now">지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기</button>
+    <button class="jamBig" type="button" data-rcc="now">${JAM_BTN_HTML}</button>
   </div>`;
 }
 
@@ -1086,7 +1087,7 @@ function blockedNowHTML(v) {
       <span class="jamLive"><i></i>막힘 제보 · 익명</span>
       <span class="jamBadge${n >= 1 ? ' on' : ''}" data-anon-venue="${v.id}" data-anon-icon="👥">${escH(anonBadgeText(n))}</span>
     </div>
-    <button class="jamBig" type="button" data-act="blockednow">지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기</button>
+    <button class="jamBig" type="button" data-act="blockednow">${JAM_BTN_HTML}</button>
     <div class="jamMeta">
       <span class="jamCur">${det ? '지금 안내' : '기본 추천'} · <b>${escH(cur.pair)}</b></span>
       ${det ? '<button class="jamReset" type="button" data-act="resetdetour">원래 추천으로</button>' : ''}
