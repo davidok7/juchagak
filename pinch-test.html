@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>주차각</title>
+<meta name="theme-color" content="#F5F7F9" />
+<meta name="color-scheme" content="light" />
+<meta name="description" content="서울·경기·부산 8개 거점의 주차장 안내 지도와 실시간 혼잡 신호등, 금액·진입 동선·빈자리·붐빔 4가지를 한 화면에서. 만차일 때 우회 주차장까지 원탭 길안내." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230FB5A6'/%3E%3Cpath d='M25 47V17h11.5a9.5 9.5 0 0 1 0 19H30' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="style.css?v=6.1.7" />
+<script>
+  /* 진단용: 화면에 콘솔이 없는 환경(미니앱)에서 오류를 확인하기 위한 기록 */
+  window.__errs = [];
+  addEventListener('error', (e) => window.__errs.push(String(e.message) + ' @' + (e.filename || '') + ':' + (e.lineno || '')));
+  addEventListener('unhandledrejection', (e) => window.__errs.push('rejection: ' + e.reason));
+</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="bar">
+    <button class="iconbtn menu" type="button" id="menuBtn" aria-label="지역·종류 메뉴 열기" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+    </button>
+    <button class="back" type="button" id="backBtn" hidden aria-label="뒤로 가기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="brand" id="brand">
+      <svg class="mark" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="1" y="1" width="24" height="24" rx="8" fill="var(--brand)"/>
+        <circle cx="13" cy="8" r="2.4" fill="#fff" opacity=".5"/>
+        <circle cx="13" cy="13" r="2.4" fill="#fff" opacity=".78"/>
+        <circle cx="13" cy="18" r="2.4" fill="#fff"/>
+      </svg>
+      <span class="brandName" id="barTitle">주차각</span>
+    </div>
+    <div class="hstat">
+      <button class="chip" type="button" id="liveChip" aria-label="실시간 정보 새로고침">
+        <i class="dot"></i><span id="liveTxt">확인 중</span>
+      </button>
+      <span class="chip wx" id="wxChip" aria-label="현재 날씨">–</span>
+      <button class="iconbtn" type="button" id="infoBtn" aria-label="주차각 정보와 데이터 출처 보기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="8" r="1.25" fill="currentColor"/><path d="M12 11.2v5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="scroll" id="view" aria-live="polite"></main>
+
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="화면 전환">
+    <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 10v9.2h11.2V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>홈</span>
+    </button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-tab="map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6.2 6.5-11a6.5 6.5 0 1 0-13 0c0 4.8 6.5 11 6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></svg>
+      <span>주차지도</span>
+    </button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-tab="alts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V5h6.5a4.2 4.2 0 0 1 0 8.4H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18.5" cy="17.5" r="1.6" fill="currentColor"/></svg>
+      <span>우회·카페</span>
+    </button>
+    <button class="tab" type="button" role="tab" aria-selected="false" data-tab="calc">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8 7.6h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.6 12.4h.01M12 12.4h.01M15.4 12.4h.01M8.6 16.4h.01M12 16.4h.01M15.4 16.4h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span>요금계산</span>
+    </button>
+  </nav>
+</div>
+
+<!-- 지역·종류 드로어 -->
+<div class="drawer" id="drawer" hidden>
+  <div class="drawerBack" data-dclose="1"></div>
+  <aside class="drawerPanel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drHead">
+      <div>
+        <h2 id="drawerTitle">어디로 갈까요?</h2>
+        <p>지역과 종류로 거점을 좁혀 보세요</p>
+      </div>
+      <button class="x" type="button" data-dclose="1" aria-label="메뉴 닫기">닫기</button>
+    </div>
+    <div class="drBody" id="drBody"></div>
+  </aside>
+</div>
+
+<div class="sheetWrap" id="sheetWrap" hidden>
+  <div class="sheetBack" data-close="1"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <div class="sheetHead">
+      <h2 id="sheetTitle">주차각 정보</h2>
+      <button type="button" class="x" data-close="1" aria-label="닫기">닫기</button>
+    </div>
+    <div class="sheetBody" id="sheetBody"></div>
+  </section>
+</div>
+
+<script src="data.js?v=6.1.7"></script>
+<script src="mapdata.js?v=6.1.7"></script>
+<script src="mapdata_geo.js?v=6.1.7"></script>
+<script src="map.js?v=6.1.7"></script>
+<script src="fee.js?v=6.1.7"></script>
+<script src="app.js?v=6.1.7"></script>
+<script>window.__v4 = 'ok';</script>
+<script src="pinch-test.js"></script>
+</body>
+</html>
