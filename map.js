@@ -552,6 +552,23 @@ function mapSVG(v, opts) {
   const chipOut = [];
   const CH_S = 8.4;
 
+  /* 프레임 밖으로 나갈 핀 수를 먼저 세어 '지도 밖' 칩 자리를 비워 둡니다 */
+  const offChipLabel = (n) => `지도 밖 ${n}곳 · 축소해서 보기`;
+  const offChipBox = (n) => {
+    const wPx = textPx(offChipLabel(n), 8.2) + 26, hPx = 21;
+    return { wPx, hPx };
+  };
+  const outside = (q) => !inFrame(q.x, q.y, 2 * inv);
+  const preOff = lots.filter((p) => outside(pr.xy(p.lat, p.lng))).length
+    + gates.filter((p) => outside(pr.xy(p.lat, p.lng))).length
+    + alts.filter((a) => outside(a.xy)).length;
+  if (preOff && !o.mini) {
+    const b = offChipBox(preOff);
+    const cx2 = vx + (9 + b.wPx / 2) * inv, cy2 = vy + vh - (28 + 7 + b.hPx / 2) * inv;
+    mark({ l: cx2 - b.wPx * inv / 2 - 2 * inv, t: cy2 - b.hPx * inv / 2 - 2 * inv,
+      r: cx2 + b.wPx * inv / 2 + 2 * inv, b: cy2 + b.hPx * inv / 2 + 2 * inv });
+  }
+
   const drawChip = (q, label, opt) => {
     const wPx = 10 + 5.2 + 3.4 + textPx(label, CH_S);
     const hPx = CH_S + 5.4;
@@ -628,9 +645,10 @@ function mapSVG(v, opts) {
 
   /* 8. 지도 밖 핀 안내 칩 (프레임 밖으로 나간 보조 핀) */
   if (offPins.length && !o.mini) {
-    const label = `지도 밖 ${offPins.length}곳 · 축소해서 보기`;
+    const label = offChipLabel(offPins.length);
     const s = 8.2;
-    const wPx = textPx(label, s) + 26, hPx = 21;
+    const b = offChipBox(offPins.length);
+    const wPx = b.wPx, hPx = b.hPx;
     const cx2 = vx + (9 + wPx / 2) * inv, cy2 = vy + vh - (28 + 7 + hPx / 2) * inv;
     const x0 = cx2 - wPx * inv / 2, y0 = cy2 - hPx * inv / 2;
     out.push(`<g class="mpOff" data-act="zoom" data-z="all" role="button" aria-label="지도 밖 주차장·입구 ${offPins.length}곳 보기">
