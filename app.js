@@ -151,8 +151,10 @@ function allEvents(v) {
     const diff = Math.abs(toMin(b.start || '00:00') - toMin(e.start || '00:00'));
     if (diff > 90) return false;
     const bn = normTitle(b.title), en = normTitle(e.title);
-    if (!bn || !en) return bn === en;
-    return bn.includes(en.slice(0, 8)) || en.includes(bn.slice(0, 8));
+    if (bn && en && (bn.includes(en.slice(0, 6)) || en.includes(bn.slice(0, 6)))) return true;
+    /* 같은 홀·같은 시각이면 제목이 달라도 같은 공연(예: 'THE BOYZ 2026 콘서트' ↔ 'THE BOYZ CONCERT') */
+    const bh = normTitle(b.hall), eh = normTitle(e.hall);
+    return !!(bh && eh && bh === eh && diff <= 90);
   }));
   return base.concat(extra);
 }

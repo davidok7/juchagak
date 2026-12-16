@@ -577,10 +577,15 @@ def _parse_dtguidance(text):
                 rules["days"].setdefault(w, []).extend(times)
             continue
         matched = False
-        for ch, w in WEEKDAYS.items():
-            if ch in label:
-                rules["days"].setdefault(w, []).extend(times)
-                matched = True
+        wd_hits = re.findall(r"([월화수목금토일])\s*요일", label)
+        for ch in wd_hits:
+            rules["days"].setdefault(WEEKDAYS[ch], []).extend(times)
+            matched = True
+        if not matched:
+            for ch, w in WEEKDAYS.items():
+                if ch in label and "요일" not in label:
+                    rules["days"].setdefault(w, []).extend(times)
+                    matched = True
         if not matched:
             rules["any"].extend(times)
     return rules
