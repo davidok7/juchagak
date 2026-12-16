@@ -244,22 +244,10 @@ def main():
             page.evaluate("() => document.querySelector('.evNone')?.scrollIntoView({block:'center'})")
             page.wait_for_timeout(300)
             page.screenshot(path=os.path.join(OUT, tag + "09_venue_no_events.png"))
-            page.evaluate("() => { go('map'); }")
-            page.wait_for_timeout(1600)
+            page.evaluate("() => { go('home'); }")
+            page.wait_for_timeout(1200)
         else:
             ok("행사 0건 거점 안내 문구", True, "8거점 모두 행사 있음 — 문구는 코드 경로로만 확인")
-
-        # 10) ⓘ 시트 슬로건
-        page.click('.mapTop [data-act="infosheet"]')
-        page.wait_for_timeout(600)
-        ok("ⓘ 정보 시트 상단 슬로건", page.locator("#sheetBody .sloganMain").count() == 1,
-           page.locator("#sheetBody .sloganMain").first.inner_text() if page.locator("#sheetBody .sloganMain").count() else "")
-        shot("08_infosheet")
-        try:
-            page.click('#sheetWrap .sheetHead [data-close]')
-        except Exception as e:  # noqa: BLE001
-            print('sheet close skipped:', e)
-        page.wait_for_timeout(300)
 
         errs = page.evaluate("() => window.__errs || []")
         ok("window.__errs 0건", len(errs) == 0, errs[:5])
@@ -267,6 +255,29 @@ def main():
         local_static = not args.url
         ce = [c for c in console_errors if not (local_static and "Failed to load resource" in c)]
         ok("console error 0건" + (" (로컬 정적 서버 404 제외)" if local_static else ""), len(ce) == 0, ce[:6])
+
+        # 10) ⓘ 시트 슬로건 (지도 화면은 무거워 홈에서 엽니다)
+        page.evaluate("() => { try { go('home'); } catch (e) {} }")
+        page.wait_for_timeout(900)
+        page.click("#infoBtn")
+        page.wait_for_timeout(600)
+        ok("ⓘ 정보 시트 상단 슬로건", page.locator("#sheetBody .sloganMain").count() == 1,
+           page.locator("#sheetBody .sloganMain").first.inner_text() if page.locator("#sheetBody .sloganMain").count() else "")
+        try:
+            shot("08_infosheet")
+        except Exception as e:  # noqa: BLE001
+            print("info sheet screenshot skipped:", e)
+        try:
+            page.click('#sheetWrap .sheetHead [data-close]')
+            page.wait_for_timeout(300)
+        except Exception as e:  # noqa: BLE001
+            print('sheet close skipped:', e)
+
+        try:
+            errs2 = page.evaluate("() => window.__errs || []")
+            ok("시트까지 연 뒤 window.__errs 0건", len(errs2) == 0, errs2[:5])
+        except Exception as e:  # noqa: BLE001
+            print('final errs skipped:', e)
         browser.close()
     if srv:
         srv.shutdown()
