@@ -321,10 +321,10 @@ function mapSVG(v, opts) {
 
   out.push(`<defs>
     <filter id="sh-${uid}" x="-70%" y="-70%" width="240%" height="240%">
-      <feDropShadow dx="0" dy="${1.6 / z}" stdDeviation="${1.8 / z}" flood-color="#0D1B2A" flood-opacity=".22"/>
+      <feDropShadow dx="0" dy="${1.6 * inv}" stdDeviation="${1.8 * inv}" flood-color="#0D1B2A" flood-opacity=".22"/>
     </filter>
     <filter id="gl-${uid}" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="${3.2 / z}" result="b"/>
+      <feGaussianBlur stdDeviation="${3.2 * inv}" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <marker id="ar-${uid}" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="2.9" markerHeight="2.9"
@@ -368,7 +368,7 @@ function mapSVG(v, opts) {
   /* 겹치지 않는 자리를 찾아 라벨 상자를 놓습니다 (거리·방향 탐색) */
   const place = (ax, ay, wPx, hPx, pref) => {
     const w = wPx * inv, h = hPx * inv;
-    for (const gapPx of [4, 10, 18, 28, 40, 54, 72, 92, 116]) {
+    for (const gapPx of [8, 14, 22, 32, 44, 58, 76, 96, 120]) {
       const dirs = ring(pref);
       for (let i = 0; i < dirs.length; i++) {
         const a = dirs[i] * Math.PI / 180;
@@ -442,12 +442,12 @@ function mapSVG(v, opts) {
 
   /* 3. 거점 본체 (도착지) */
   out.push(`<rect x="${(cpt.x - cw / 2).toFixed(1)}" y="${(cpt.y - chh / 2).toFixed(1)}" width="${cw}" height="${chh}"
-    rx="${8 / z}" fill="#0DA79A" opacity=".16" stroke="#0B8C82" stroke-width="${1.8 / z}" stroke-dasharray="${5 / z} ${3 / z}"/>`);
+    rx="${8 * inv}" fill="#0DA79A" opacity=".16" stroke="#0B8C82" stroke-width="${1.8 * inv}" stroke-dasharray="${5 * inv} ${3 * inv}"/>`);
   /* 목적지 배지를 놓았으면 본체 안 글자는 생략(이름은 배지가 말합니다) */
   const hasDestPill = recPills.some((p) => p.n === '3');
   if (!hasDestPill) {
-    out.push(`<text x="${cpt.x.toFixed(1)}" y="${(cpt.y + 3.4 / z).toFixed(1)}" text-anchor="middle"
-      font-size="${9.6 / z}" font-weight="700" fill="#0B8C82" stroke="#EAF3F1" stroke-width="${3 / z}"
+    out.push(`<text x="${cpt.x.toFixed(1)}" y="${(cpt.y + 3.4 * inv).toFixed(1)}" text-anchor="middle"
+      font-size="${9.6 * inv}" font-weight="700" fill="#0B8C82" stroke="#EAF3F1" stroke-width="${3 * inv}"
       paint-order="stroke" style="letter-spacing:-.02em">${esc(core.label)}</text>`);
   }
 
@@ -460,10 +460,10 @@ function mapSVG(v, opts) {
     const p0 = { x: s.x + nx * off, y: s.y + ny * off };
     const p1 = { x: e.x + nx * off, y: e.y + ny * off };
     const d = `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-    out.push(`<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${12 / z}" stroke-linecap="round" opacity=".96"/>`);
-    out.push(`<g filter="url(#gl-${uid})"><path d="${d}" fill="none" stroke="#079B8E" stroke-width="${6.4 / z}"
+    out.push(`<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${(12 * inv).toFixed(2)}" stroke-linecap="round" opacity=".96"/>`);
+    out.push(`<g filter="url(#gl-${uid})"><path d="${d}" fill="none" stroke="#079B8E" stroke-width="${(6.4 * inv).toFixed(2)}"
       stroke-linecap="round" opacity=".55"/></g>`);
-    out.push(`<path d="${d}" fill="none" stroke="#079B8E" stroke-width="${4.6 / z}" stroke-linecap="round"
+    out.push(`<path d="${d}" fill="none" stroke="#079B8E" stroke-width="${(4.6 * inv).toFixed(2)}" stroke-linecap="round"
       marker-end="url(#ar-${uid})"/>`);
     /* 진행 방향 셰브론 */
     const dx = (p1.x - p0.x) / len, dy = (p1.y - p0.y) / len;
@@ -473,7 +473,7 @@ function mapSVG(v, opts) {
       out.push(`<path d="M${(mx2 - dx * cs - dy * cs).toFixed(1)} ${(my2 - dy * cs + dx * cs).toFixed(1)}
         L${mx2.toFixed(1)} ${my2.toFixed(1)}
         L${(mx2 - dx * cs + dy * cs).toFixed(1)} ${(my2 - dy * cs - dx * cs).toFixed(1)}"
-        fill="none" stroke="#FFFFFF" stroke-width="${2.4 / inv}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        fill="none" stroke="#FFFFFF" stroke-width="${(2.4 * inv).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`);
     });
   }
 
@@ -484,7 +484,7 @@ function mapSVG(v, opts) {
     const dist = Math.hypot(s.x - cpt.x, s.y - cpt.y);
     if (dist > 22 * inv) {
       out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
-        fill="none" stroke="#2F6BFF" stroke-width="${3.4 / z}" stroke-dasharray="${1.8 / z} ${6 / z}"
+        fill="none" stroke="#2F6BFF" stroke-width="${(3.4 * inv).toFixed(2)}" stroke-dasharray="${(1.8 * inv).toFixed(2)} ${(6 * inv).toFixed(2)}"
         stroke-linecap="round" opacity=".9" marker-end="url(#aw-${uid})"/>`);
     }
   }
@@ -505,8 +505,8 @@ function mapSVG(v, opts) {
       if (occ.some((q) => !(l.x + w / 2 < q.l || l.x - w / 2 > q.r || l.y + 3 < q.t || l.y - 9 > q.b))) continue;
       used.add(l.t);
       placed.push({ l: l.x - w / 2, r: l.x + w / 2, t: l.y - 9, b: l.y + 3 });
-      out.push(`<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${7.4 / z}" font-weight="600"
-        fill="#6C7A87" stroke="#F1F3F4" stroke-width="${2.4 / z}" paint-order="stroke" stroke-linejoin="round"
+      out.push(`<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${(7.4 * inv).toFixed(2)}" font-weight="600"
+        fill="#6C7A87" stroke="#F1F3F4" stroke-width="${(2.4 * inv).toFixed(2)}" paint-order="stroke" stroke-linejoin="round"
         text-anchor="middle" transform="rotate(${l.a.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})"
         style="letter-spacing:-.01em">${esc(l.t)}</text>`);
       cnt++;
@@ -517,9 +517,9 @@ function mapSVG(v, opts) {
       if (!roadFits(a.x, a.y, textPx(a.t, size) + 6, size)) return;
       if (occ.some((q) => !(a.x + 20 < q.l || a.x - 20 > q.r || a.y + 3 < q.t || a.y - 9 > q.b))) return;
       placed.push({ l: a.x - 20, r: a.x + 20, t: a.y - 9, b: a.y + 3 });
-      out.push(`<text x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" font-size="${size / z}" font-weight="600"
+      out.push(`<text x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" font-size="${(size * inv).toFixed(2)}" font-weight="600"
         fill="${isWater ? '#5E93B8' : '#5D8B52'}" stroke="${isWater ? '#C6E1F2' : '#D3E8C8'}"
-        stroke-width="${2.6 / z}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle"
+        stroke-width="${(2.6 * inv).toFixed(2)}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle"
         style="letter-spacing:.02em">${esc(a.t)}</text>`);
     });
   }
