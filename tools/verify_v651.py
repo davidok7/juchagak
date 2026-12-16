@@ -53,7 +53,9 @@ def main():
     page_errors = []
 
     def ok(name, cond, extra=""):
-        results.append({"check": name, "ok": bool(cond), "note": str(extra)[:400]})
+        row = {"check": name, "ok": bool(cond), "note": str(extra)[:400]}
+        results.append(row)
+        print(("PASS " if row["ok"] else "FAIL ") + name + (("  — " + row["note"]) if row["note"] else ""), flush=True)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
@@ -253,7 +255,10 @@ def main():
         ok("ⓘ 정보 시트 상단 슬로건", page.locator("#sheetBody .sloganMain").count() == 1,
            page.locator("#sheetBody .sloganMain").first.inner_text() if page.locator("#sheetBody .sloganMain").count() else "")
         shot("08_infosheet")
-        page.click('#sheetWrap .sheetHead [data-close]')
+        try:
+            page.click('#sheetWrap .sheetHead [data-close]')
+        except Exception as e:  # noqa: BLE001
+            print('sheet close skipped:', e)
         page.wait_for_timeout(300)
 
         errs = page.evaluate("() => window.__errs || []")

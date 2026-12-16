@@ -162,7 +162,7 @@ var KM = (function () {
 
     var inst = {
       el: el, map: map, v: v, o: o, stage: !!o.safeTop || !!o.safeBottom,
-      overlays: [], shapes: [], pills: [], level0: map.getLevel(), sig: sigOf(v, o),
+      overlays: [], shapes: [], pills: [], chips: [], level0: map.getLevel(), sig: sigOf(v, o),
       w0: el.clientWidth, h0: el.clientHeight, tiles: false
     };
     lives.set(el, inst);
@@ -213,7 +213,7 @@ var KM = (function () {
   function clear(inst) {
     inst.overlays.forEach(function (c) { try { c.setMap(null); } catch (e) { /* noop */ } });
     inst.shapes.forEach(function (s) { try { s.setMap(null); } catch (e) { /* noop */ } });
-    inst.overlays = []; inst.shapes = []; inst.pills = [];
+    inst.overlays = []; inst.shapes = []; inst.pills = []; inst.chips = [];
   }
 
   function addOverlay(inst, lat, lng, contentEl, opt) {
@@ -353,6 +353,7 @@ var KM = (function () {
         + '<i class="d" style="background:' + c.ink + '"></i>'
         + '<span class="t">' + esc(c.label) + '</span></div>');
       addOverlay(inst, c.lat, c.lng, node, { zIndex: 3 + c.rank });
+      inst.chips.push({ node: node, latlng: new kakao.maps.LatLng(c.lat, c.lng) });
     });
 
     function meters(x) {
@@ -436,6 +437,27 @@ var KM = (function () {
       node.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
       node.classList.toggle('side', best[1] !== -h - 12 && it.kind !== 'dest');
       placed.push({ l: left, t: top, r: left + w, b: top + h });
+    });
+
+    /* 보조 핀(작은 점 + 이름표)도 화면 밖으로 잘리지 않게 — v6.5.1.
+       잠실·전체 필터에서 우측 끝 '우회' 점이 경계를 7px 넘던 문제. */
+    (inst.chips || []).forEach(function (c) {
+      var node = c.node;
+      if (!node || !node.isConnected) return;
+      node.style.visibility = '';
+      var w = node.offsetWidth || 15, h = node.offsetHeight || 15;
+      var p = proj.containerPointFromCoords(c.latlng);
+      /* 화면 밖으로 완전히 나간 점은 숨기고(지도를 옮기면 다시 나옴), 걸친 점은 안으로 누릅니다 */
+      if (p.x < -8 || p.x > W + 8 || p.y < -8 || p.y > H + 8) { node.style.visibility = 'hidden'; return; }
+      var left = p.x - w / 2, top = p.y - h / 2;
+      var nl = Math.min(Math.max(left, 6), W - 6 - w);
+      var nt = Math.min(Math.max(top, topSafe), H - 10 - h);
+      var dx2 = Math.round(nl - left), dy2 = Math.round(nt - top);
+      node.style.transform = (dx2 || dy2) ? 'translate(' + dx2 + 'px,' + dy2 + 'px)' : '';
+      /* 이름표가 오른쪽으로 넘치면 핀 왼쪽으로 뒤집습니다 */
+      var t = node.querySelector('.t');
+      var lw = t ? t.offsetWidth : 0;
+      if (lw && nl + 19 + lw > W - 6 && nl - 19 - lw > 6) node.classList.add('flip');
     });
   }
 
