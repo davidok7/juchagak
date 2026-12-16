@@ -859,3 +859,9 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .legendBar .attr{margin-left:auto; font-size:7.5px; color:#9AA8B4; font-weight:500}
 .zoomCtl{bottom:34px}
 .mapAttr{display:none}
+
+/* 가로 스크롤 줄 오른쪽 끝은 부드럽게 사라져 '더 있음'을 알립니다 */
+.sectorRow .sectors, .dates{
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%);
+}
