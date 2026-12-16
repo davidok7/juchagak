@@ -14,7 +14,12 @@ const LIVE_ENDPOINTS = {
   weather: 'https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286' +
     '&current=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m' +
     '&hourly=precipitation_probability,precipitation,snowfall' +
-    '&timezone=Asia%2FSeoul&forecast_days=2'
+    '&timezone=Asia%2FSeoul&forecast_days=2',
+  /* 서울 열린데이터광장 실시간 주차대수 — Cloud Run 프록시(8088 우회)
+     배포 후 나온 주소를 그대로 넣으면 GitHub Pages에서도 실시간 대수가 켜집니다.
+     예: 'https://juchagak-seoul-proxy-abc123-du.a.run.app'
+     (미니앱 화면은 이 값을 쓰지 않고 백엔드 api/live 를 씁니다) */
+  seoulProxy: ''
 };
 
 const WMO = {

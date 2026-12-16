@@ -883,3 +883,19 @@ a.cta.ghost{border:1px solid #E9EFF4}
 
 /* 미니앱 화면에는 클립보드 API가 없어, 메일 주소는 길게 눌러 복사할 수 있게 둡니다 */
 .bizMail{-webkit-user-select:text; user-select:text; -webkit-touch-callout:default}
+
+/* ---------------------------------------------- 서울 실시간 주차대수 (프록시 연결) */
+.seoulLive{margin:4px 0 14px; padding:12px 14px 10px; border-radius:20px;
+  background:linear-gradient(160deg,#F2FBF8,#F6FAFF); border:1px solid #DDEBE7}
+.slHead{display:flex; flex-direction:column; gap:2px; margin-bottom:9px}
+.slHead b{font-size:12.5px; font-weight:800; letter-spacing:-.02em; color:#0C5B4A}
+.slHead span{font-size:10px; font-weight:600; color:var(--ink3)}
+.slList{display:flex; flex-direction:column; gap:7px}
+.slRow{display:grid; grid-template-columns:1fr auto 84px auto; align-items:center; gap:7px}
+.slName{min-width:0; font-size:12px; font-weight:700; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.slFree{font-size:12px; font-weight:900; letter-spacing:-.02em}
+.slBar{position:relative; height:6px; border-radius:99px; background:#E4EDEA; overflow:hidden}
+.slBar i{position:absolute; inset:0 auto 0 0; border-radius:99px; background:var(--c,var(--brand))}
+.slCap{font-size:10px; font-weight:700; color:var(--ink3)}
+.slNote{margin:9px 0 0; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.5}

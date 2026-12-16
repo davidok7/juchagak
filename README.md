@@ -48,6 +48,7 @@
 | `fee.js` | 공개 요금 문구 파서("10분당 600원 · 최초 10분 무료 · 1일 최대 20,000원")와 계산 |
 | `app.js` | 실시간 연동 · 혼잡 예측 · 신호등 판정 · 해시 라우터 · 섹터 필터 · 지도 제스처 · 렌더 |
 | `assets/` | 거점 사진 8장(1200×760) + 썸네일 8장(260×260) |
+| `deploy/cloudrun/` | 서울 8088 프록시(Cloud Run) 소스·배포 절차·시험 |
 | `app.py` | (미니앱 백엔드) 실시간 프록시 + 공공 API 어댑터 |
 
 ## 지도는 어떻게 그리나
@@ -105,18 +106,34 @@
 | `DATA_GO_KR_API_KEY` | 전국주차장정보 표준데이터 | `https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api` (JSON) | 거점 반경 1.5km 공영주차장을 우회·카페 탭에 카드로 표시 |
 | `DATA_GO_KR_API_KEY` | 기상청 단기예보 조회서비스 | `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst` (nx=60, ny=127) | ⓘ 시트 기상청 단기예보 행, Open-Meteo 실패 시 대체 |
 | `DATA_GO_KR_API_KEY` | 한국관광공사 KorService2 | `https://apis.data.go.kr/B551011/KorService2/searchFestival2` | 거점 반경 3km 축제·행사를 상세 화면에 표시 |
-| `SEOUL_API_KEY` | 서울 열린데이터광장 GetParkingInfo | `http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/` | 공영주차장 실시간 대수(매칭 시 실시간 빈자리로 대체) — **현 배포 환경에서는 8088 포트 차단** |
+| `SEOUL_API_KEY` | 서울 열린데이터광장 GetParkingInfo | `http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/` (프록시 경유 시 `{SEOUL_PROXY_URL}/seoul-parking?start=1&end=1000`) | 공영주차장 실시간 대수(매칭 시 실시간 빈자리로 대체) — **8088 직접은 차단, Cloud Run 프록시로 연결** |
 
 - 모든 응답은 `api/live` 하나로 합쳐지고, 소스별 상태는 `sources` 배열로 내려줍니다.
 - 키는 환경변수 또는 미니앱 데이터 디렉터리의 `keys.json`(0600, git 밖)에서만 읽고 어떤 응답에도 싣지 않습니다.
 - 캐시: 날씨 10분 · KSPONCO 60초 · KMA 10분 · KOPIS 이벤트 1시간 · 축제 3시간 · 전국주차장 12시간(20페이지 1,000건씩 · 페이지별 캐시) · 서울 실시간 3분.
 - `GET api/warm?job=national|kopis|quick|all`: 캐시를 미리 채우는 용도(요청당 10초 제한 대응).
 
-### 서울 열린데이터광장 8088 포트 제약
+### 서울 열린데이터광장 8088 포트 제약 → Cloud Run 프록시
 
-`openapi.seoul.go.kr:8088`은 **미니앱 백엔드와 작업 셸 모두에서 `Connection refused`**로 막힙니다(80·443과 다른 호스트는 정상). 그래서 서울 실시간 대수는 현재 `sources.seoul-parking.status = "blocked"`로 표시되고, 공영주차장 카드에는 표준데이터 기반 목록과 추정 빈자리 %만 나옵니다. 8088이 열리는 프록시(예: AWS Lambda/Google Cloud Run 기반 함수, 또는 8088 아웃바운드를 허용하는 서버)를 거치면 같은 어댑터가 그대로 실시간 대수를 매칭합니다.
-  - 주의: Cloudflare Workers의 `fetch`는 표준 포트(80/443/8080/8443 등)만 허용해 **8088은 막힙니다**. Cloudflare를 쓴다면 Workers에서 8088로 직접 못 가므로 별도 프록시(Cloud Run/Lambda)가 필요합니다.
-- GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → 기존처럼 Open-Meteo·KSPONCO 직접 호출로 동작합니다. 공공 API 연동을 GitHub Pages에서도 쓰려면 위 서버리스 프록시의 URL을 프런트엔드에 연결해야 합니다.
+`openapi.seoul.go.kr:8088`은 **미니앱 백엔드와 작업 셸 모두에서 `Connection refused`**로 막힙니다(80·443과 다른 호스트는 정상). Cloudflare Workers의 `fetch`도 표준 포트만 허용해 8088은 불가합니다.
+
+그래서 **8088 아웃바운드가 열려 있는 Google Cloud Run**에 초소형 프록시를 둡니다.
+
+- 소스·절차: `deploy/cloudrun/` (`main.py`, `requirements.txt`, `Procfile`, `DEPLOY.md`)
+- 엔드포인트: `GET {URL}/seoul-parking?start=1&end=1000[&compact=1]`, `GET {URL}/healthz`
+- 인증키는 **Cloud Run 환경변수 `SEOUL_API_KEY`에만** 있고 응답·로그에 싣지 않습니다. CORS `*`.
+- 캐시 3분(인메모리), 상류 장애 시 마지막 정상 응답을 `X-Cache: STALE`로 계속 제공합니다.
+
+연결은 백엔드에 `SEOUL_PROXY_URL`을 주면 됩니다(환경변수 또는 `.mini-apps/<id>/keys.json`).
+
+```
+SEOUL_PROXY_URL=https://juchagak-seoul-proxy-xxxx-du.a.run.app
+```
+
+- `app.py`는 `SEOUL_PROXY_URL`이 있으면 그 주소로, 없으면 8088 직접 호출을 시도합니다. 프록시가 있으면 서울 인증키가 없어도 `sources.seoul-parking.status = "on"`입니다.
+- GitHub Pages는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy`에 같은 주소를 넣으면 브라우저가 프록시를 직접 호출합니다(백엔드 없어도 실시간 대수 표시).
+- 프록시가 없거나 응답이 없으면 지금처럼 `blocked`/`error`로 표시되고 빈자리는 추정 %로 나옵니다.
+- GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → Open-Meteo·KSPONCO 직접 호출로 동작합니다.
 
 ## 실행
 
@@ -130,7 +147,7 @@ python3 -m http.server 8765   # http://localhost:8765 (정적 페이지만 — a
 
 ## 알려진 제한
 
-1. **서울 열린데이터광장 실시간 주차대수는 8088 포트 차단으로 미연결**입니다(어댑터·매칭 로직은 구현됨). 8088이 열리는 프록시를 두면 바로 켜집니다.
+1. **서울 열린데이터광장 실시간 주차대수는 8088 포트 차단 때문에 Cloud Run 프록시를 거쳐야 합니다.** `deploy/cloudrun/`을 배포하고 `SEOUL_PROXY_URL`을 연결하면 켜지고, 없으면 추정 빈자리 %로 표시됩니다.
 2. 잠실·고척·코엑스·여의도·예술의전당·벡스코·서울대공원은 실시간 주차 데이터를 공개하지 않아 예측으로 표시합니다.
 3. 지도 형상은 OpenStreetMap을 단순화한 것으로, 공사·통제로 실제와 다를 수 있습니다(현장 표지 우선).
 4. 행사 유입 차량(코엑스 전시·여의도 팝업·예술의전당 공연)은 주최 측 공개 자료가 없어 규모 기반 추정입니다. KOPIS 공연의 차량 수는 좌석 수 × 차량 점유 계수(0.22/2.8)로 추정합니다.

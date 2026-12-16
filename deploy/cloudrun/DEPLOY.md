@@ -1,0 +1,116 @@
+# 주차각 서울 주차대수 프록시 — Cloud Run 배포
+
+서울 열린데이터광장 `GetParkingInfo`는 **8088 포트(HTTP)** 로만 열려 있습니다.
+미니앱 백엔드(`app.py`)와 작업 셸은 8088 아웃바운드가 막혀(`Connection refused`) 실시간
+주차대수를 받지 못합니다. **Cloud Run은 8088 아웃바운드가 열려 있어** 이 서비스가 대신
+조회하고 HTTPS로 넘겨줍니다.
+
+- 소스: `deploy/cloudrun/main.py` (+ `requirements.txt`, `Procfile`)
+- 응답 형식: 상류 원본 JSON 그대로 또는 `?compact=1` 축약본
+- 캐시: 인스턴스 메모리 **3분**(`CACHE_TTL`)
+- 키: **Cloud Run 환경변수 `SEOUL_API_KEY`에만** 있고 응답·로그에 싣지 않습니다.
+- CORS: `Access-Control-Allow-Origin: *` (GitHub Pages에서 직접 호출 가능)
+
+## 1. 준비 — 구글 계정으로 Cloud Shell 열기
+
+1. 브라우저에서 https://console.cloud.google.com/ 로그인 (`oring9@naver.com`)
+2. 우측 상단 **Cloud Shell**(`>_`) 아이콘 클릭 → 터미널이 열립니다 (무료, 별도 설치 없음)
+3. 프로젝트가 무료 체험 크레딧 프로젝트인지 확인: `gcloud config get-value project`
+   다르면 `gcloud config set project <프로젝트ID>`
+
+> Cloud Run은 **결제 계정이 연결된 프로젝트**에서만 배포됩니다. 무료 체험 중인 프로젝트는
+> 이미 연결돼 있습니다. 실행 비용은 무료 한도(월 200만 요청·18만 vCPU초) 안에서 사실상 0원입니다.
+> 요청은 3분 캐시로 묶이므로 하루 수백 건 수준입니다.
+
+## 2. 붙여넣기 (한 블록)
+
+아래 블록을 Cloud Shell에 통째로 붙여넣으면 됩니다. 인증키는 스크립트가 화면에 보이지 않게
+직접 물어봅니다(붙여넣고 Enter).
+
+```bash
+# ── 주차각 서울 주차대수 프록시 (Cloud Run) ──────────────────────────────
+set -e
+PROJECT_ID="$(gcloud config get-value project 2>/dev/null | head -1)"
+if [ -z "$PROJECT_ID" ] || [ "$PROJECT_ID" = "(unset)" ]; then
+  echo "프로젝트를 고르세요:"; gcloud projects list --format='value(projectId)'
+  read -rp "PROJECT_ID: " PROJECT_ID
+fi
+echo "프로젝트: $PROJECT_ID   리전: asia-northeast3(서울)"
+gcloud config set project "$PROJECT_ID" -q
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com -q
+
+read -rsp "서울 열린데이터광장 인증키(SEOUL_API_KEY): " SEOUL_KEY; echo
+
+mkdir -p ~/juchagak-proxy && cd ~/juchagak-proxy
+BASE=https://raw.githubusercontent.com/davidok7/juchagak/main/deploy/cloudrun
+curl -fsSL -o main.py          "$BASE/main.py"
+curl -fsSL -o requirements.txt "$BASE/requirements.txt"
+curl -fsSL -o Procfile         "$BASE/Procfile"
+
+gcloud artifacts repositories describe cloud-run-source-deploy --location=asia-northeast3 >/dev/null 2>&1 || \
+gcloud artifacts repositories create cloud-run-source-deploy --repository-format=docker \
+  --location=asia-northeast3 --description="Cloud Run source deploy" -q
+
+gcloud run deploy juchagak-seoul-proxy --source . \
+  --region=asia-northeast3 --allow-unauthenticated \
+  --memory=256Mi --cpu=1 --concurrency=20 --max-instances=3 --timeout=30 \
+  --set-env-vars=SEOUL_API_KEY="$SEOUL_KEY",CACHE_TTL=180 -q
+
+URL=$(gcloud run services describe juchagak-seoul-proxy \
+  --region=asia-northeast3 --format='value(status.url)')
+echo
+echo "================ 프록시 URL ================"
+echo "$URL"
+echo "==========================================="
+curl -s "$URL/healthz"; echo
+curl -s "$URL/seoul-parking?start=1&end=3&compact=1" | head -c 600; echo
+```
+
+배포에 3~5분 걸립니다(첫 빌드). 마지막에 아래처럼 `"status":"on"` 이 나오면 성공입니다.
+
+```
+{"ok":true,"key":true,...}
+{"status":"on","code":"INFO-000","rows":[{"name":"세종로 공영주차장(시)",...,"free":483,"pct":62,...}],...}
+```
+
+## 3. 앱에 연결
+
+`PROXY URL`을 **미니앱 백엔드**에 넘깁니다. 두 가지 방법 중 하나:
+
+- 앱 데이터 디렉터리의 `keys.json`에 넣기 (권장, git 밖 · 0600)
+  ```json
+  { "SEOUL_PROXY_URL": "https://juchagak-seoul-proxy-xxxx-du.a.run.app" }
+  ```
+- 또는 환경변수 `SEOUL_PROXY_URL`
+
+`app.py`는 `SEOUL_PROXY_URL`이 있으면 그 주소로, 없으면 기존처럼 8088 직접 호출을 시도합니다.
+GitHub Pages 프론트는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy` 에 같은 주소를 넣으면 됩니다.
+
+## 4. 확인
+
+```bash
+# 프록시 단독 확인
+curl -s "$URL/healthz"
+curl -s "$URL/seoul-parking?start=1&end=1000&compact=1" | head -c 300
+
+# 미니앱 백엔드가 프록시를 거쳐 연결됐는지
+mini-app call e78720c8-de0b-449b-88a3-68e4546c240d GET api/live
+#  → "seoul_parking":{"status":"on", ... }, counts.seoul_live > 0
+```
+
+## 5. 운영
+
+| 할 일 | 명령 |
+|---|---|
+| 키 교체 | `gcloud run services update juchagak-seoul-proxy --region=asia-northeast3 --update-env-vars SEOUL_API_KEY=새키` |
+| 캐시 시간 변경 | `--update-env-vars CACHE_TTL=300` |
+| 로그 | `gcloud run services logs read juchagak-seoul-proxy --region=asia-northeast3 --limit=50` |
+| 삭제 | `gcloud run services delete juchagak-seoul-proxy --region=asia-northeast3` |
+
+## 한계
+
+- 캐시가 인스턴스별 3분이라, 상류 갱신(약 5분)과 합쳐 **최대 5~8분 지연**이 보일 수 있습니다.
+  화면에는 상류가 준 `updated`(`NOW_PRK_VHCL_UPDT_TM`)를 그대로 표시합니다.
+- 엔드포인트가 공개(`--allow-unauthenticated`)라 누구나 호출할 수 있습니다. 공개 데이터 중계이고
+  상류 호출은 3분 캐시로 묶이지만, 남용이 걱정되면 `--max-instances` 를 낮게 두거나
+  Cloud Run의 "요청당 최대 동시성"·예산 알림을 걸어 두세요.

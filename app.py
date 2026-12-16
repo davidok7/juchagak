@@ -11,9 +11,10 @@
   · 공공데이터포털 ③      기상청 단기예보 (VilageFcstInfoService_2.0/getVilageFcst)  ← DATA_GO_KR_API_KEY
   · 공공데이터포털 ②      한국관광공사 KorService2 (searchFestival2) → 거점 주변 축제·행사  ← DATA_GO_KR_API_KEY
   · 서울 열린데이터광장    GetParkingInfo (http://openapi.seoul.go.kr:8088/...)  ← SEOUL_API_KEY
-      ※ 이 백엔드 실행 환경은 8088 포트 아웃바운드가 막혀(Connection refused) 실시간
-        대수는 연결되지 않습니다. 어댑터는 그대로 두었고, 8088이 열리는 프록시
-        환경에서 이 백엔드를 돌리면 바로 켜집니다.
+      ※ 이 백엔드 실행 환경은 8088 포트 아웃바운드가 막혀(Connection refused) 상류를
+        직접 부를 수 없습니다. 그래서 8088이 열리는 Cloud Run 프록시
+        (deploy/cloudrun/)를 두고 SEOUL_PROXY_URL로 그 주소를 받습니다.
+        SEOUL_PROXY_URL이 있으면 키 없이도 실시간 대수가 켜집니다.
 
 키는 환경변수(SEOUL_API_KEY, DATA_GO_KR_API_KEY, KOPIS_API_KEY) 또는 미니앱
 데이터 디렉터리의 keys.json(0600, git 밖)에서 읽습니다. 키 값은 어떤 응답에도
@@ -55,6 +56,10 @@ WEATHER_URL = (
 KSPONCO_URL = "https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504"
 
 SEOUL_BASE = "http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/"
+# 8088 아웃바운드가 막힌 환경에서는 Cloud Run 프록시(또는 공개된 JSON)를 거칩니다.
+#   SEOUL_PROXY_URL = "https://juchagak-seoul-proxy-xxx-du.a.run.app"  → {URL}/seoul-parking?start=1&end=1000
+#   SEOUL_PROXY_URL = "https://.../seoul-parking.json"               → 그 파일을 그대로
+SEOUL_PROXY = (os.environ.get("SEOUL_PROXY_URL") or os.environ.get("SEOUL_PROXY") or "").rstrip("/")
 NATIONAL_API = "https://api.data.go.kr/openapi/tn_pubr_prkplce_info_api"
 KOPIS_BASE = "https://www.kopis.or.kr/openApi/restful"
 KMA_API = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
@@ -98,6 +103,7 @@ def _load_keys():
         "data_go_kr": env.get("DATA_GO_KR_API_KEY") or env.get("DATA_GO_KR_KEY") or "",
         "kopis": env.get("KOPIS_API_KEY") or env.get("KOPIS_KEY") or "",
         "kma": env.get("KMA_KEY") or env.get("DATA_GO_KR_API_KEY") or env.get("DATA_GO_KR_KEY") or "",
+        "seoul_proxy": env.get("SEOUL_PROXY_URL") or env.get("SEOUL_PROXY") or "",
     }
     # 미니앱 백엔드 프로세스에는 vault 환경변수가 전달되지 않아서, 데이터 디렉터리
     # (git 밖, 0600)에 둔 keys.json에서 받는다. 값은 응답에 절대 싣지 않는다.
@@ -109,6 +115,7 @@ def _load_keys():
             "data_go_kr": ["DATA_GO_KR_API_KEY", "DATA_GO_KR_KEY"],
             "kopis": ["KOPIS_API_KEY", "KOPIS_KEY"],
             "kma": ["KMA_KEY", "DATA_GO_KR_API_KEY", "DATA_GO_KR_KEY"],
+            "seoul_proxy": ["SEOUL_PROXY_URL", "SEOUL_PROXY"],
         }.items():
             if not keys[k]:
                 for n in names:
@@ -121,6 +128,8 @@ def _load_keys():
 
 
 KEYS = _load_keys()
+if not SEOUL_PROXY and KEYS.get("seoul_proxy"):
+    SEOUL_PROXY = str(KEYS["seoul_proxy"]).rstrip("/")
 
 
 def _path(name):
@@ -269,33 +278,73 @@ def src_ksponco():
 
 
 # ------------------------------------------------------------------ 서울 열린데이터광장
-def _fetch_seoul():
-    if not KEYS["seoul"]:
-        raise RuntimeError("SEOUL_API_KEY missing")
-    url = SEOUL_BASE.format(key=urllib.parse.quote(KEYS["seoul"], safe=""))
-    raw = _get_json(url, timeout=3.0)
-    root = raw.get("GetParkingInfo") or {}
+def _seoul_oper_hours(r):
+    """WD_OPER_BGNG_TM/WD_OPER_END_TM → '24시간' 또는 '09:00~22:00'"""
+    o = str(r.get("WD_OPER_BGNG_TM") or "").strip()
+    c = str(r.get("WD_OPER_END_TM") or "").strip()
+    if not o or not c:
+        return ""
+    if o in ("0000", "0001") and c in ("2400", "2359"):
+        return "24시간"
+    return f"{o[:2]}:{o[2:]}~{c[:2]}:{c[2:]}"
+
+
+def _seoul_row(name, total, occ, updated, addr="", code="", typ="", pay="", hours=""):
+    pct = round(occ / total * 100) if total and occ is not None else None
+    return {"code": code, "name": name, "addr": addr, "type": typ, "total": total,
+            "occupied": occ, "free": max(0, total - occ) if total is not None and occ is not None else None,
+            "pct": pct, "updated": updated, "pay": pay, "operDay": hours}
+
+
+def _seoul_from_raw(root):
+    """GetParkingInfo 원본(dict) → 앱 공통 형태"""
     res = root.get("RESULT") or {}
     code = res.get("CODE") or ""
     if code and code != "INFO-000":
         raise RuntimeError(f"Seoul {code} {res.get('MESSAGE', '')}")
-    rows = root.get("row") or []
     out = []
-    for r in rows:
+    for r in root.get("row") or []:
         name = str(r.get("PKLT_NM") or "").strip()
         if not name:
             continue
-        total = _to_int(r.get("TPKCT"))
-        occ = _to_int(r.get("NOW_PRK_VHCL_CNT"))
-        pct = round(occ / total * 100) if total and occ is not None else None
-        out.append({
-            "code": r.get("PKLT_CD") or "", "name": name, "addr": r.get("ADDR") or "",
-            "type": r.get("TYPE_NM") or "", "total": total, "occupied": occ,
-            "free": max(0, total - occ) if total is not None and occ is not None else None,
-            "pct": pct, "updated": r.get("NOW_PRK_VHCL_UPDT_TM") or "",
-            "pay": r.get("PAY_YN") or "", "operDay": r.get("OPER_DAY") or "",
-        })
+        out.append(_seoul_row(
+            name, _to_int(r.get("TPKCT")), _to_int(r.get("NOW_PRK_VHCL_CNT")),
+            r.get("NOW_PRK_VHCL_UPDT_TM") or "", addr=r.get("ADDR") or "",
+            code=r.get("PKLT_CD") or "", typ=r.get("PRK_TYPE_NM") or r.get("TYPE_NM") or "",
+            pay=r.get("PAY_YN_NM") or r.get("PAY_YN") or "", hours=_seoul_oper_hours(r)))
     return {"list_total_count": root.get("list_total_count"), "rows": out}
+
+
+def _seoul_from_compact(raw):
+    """프록시의 ?compact=1 응답 → 앱 공통 형태"""
+    rows = []
+    for r in raw.get("rows") or []:
+        name = str(r.get("name") or "").strip()
+        if not name:
+            continue
+        rows.append(_seoul_row(
+            name, _to_int(r.get("total")), _to_int(r.get("occupied")), r.get("updated") or "",
+            addr=r.get("addr") or "", code=r.get("code") or "", typ=r.get("type") or "",
+            pay=r.get("pay") or "", hours=r.get("operDay") or ""))
+    return {"list_total_count": raw.get("list_total_count"), "rows": rows}
+
+
+def _fetch_seoul():
+    """프록시가 설정돼 있으면 프록시로, 없으면 8088 직접(차단 환경에서는 실패)."""
+    if SEOUL_PROXY:
+        url = SEOUL_PROXY if SEOUL_PROXY.endswith(".json") else f"{SEOUL_PROXY}/seoul-parking?start=1&end=1000"
+        raw = _get_json(url, timeout=6.0)
+        if isinstance(raw, dict) and "GetParkingInfo" in raw:
+            return _seoul_from_raw(raw.get("GetParkingInfo") or {})
+        if isinstance(raw, dict) and isinstance(raw.get("rows"), list):
+            if raw.get("status") not in (None, "on"):
+                raise RuntimeError(f"proxy {raw.get('status')}: {raw.get('error') or raw.get('code') or ''}"[:160])
+            return _seoul_from_compact(raw)
+        raise RuntimeError("proxy 응답 형태를 해석할 수 없음")
+    if not KEYS["seoul"]:
+        raise RuntimeError("SEOUL_API_KEY missing")
+    url = SEOUL_BASE.format(key=urllib.parse.quote(KEYS["seoul"], safe=""))
+    return _seoul_from_raw(_get_json(url, timeout=3.0).get("GetParkingInfo") or {})
 
 
 def src_seoul():
@@ -936,8 +985,9 @@ def _fail_status(rec):
     return "error"
 
 
-def _src_entry(sid, rec, key_name, count=None):
-    if not KEYS.get(key_name):
+def _src_entry(sid, rec, key_name, count=None, force_key=None):
+    has_key = force_key if force_key is not None else bool(KEYS.get(key_name))
+    if not has_key:
         st = "key"
     elif rec and rec.get("ok"):
         st = "on"
@@ -965,7 +1015,7 @@ def _payload_sources(weather_rec, ksponco_rec, seoul_rec, nat_res, kma_rec, kopi
         _src_entry("data-go-kr", {"ok": bool(isinstance(nat_res, dict) and nat_res.get("ok")), "error": (nat_res or {}).get("error") if isinstance(nat_res, dict) else None}, "data_go_kr", nat_res.get("count") if isinstance(nat_res, dict) else None),
         _src_entry("kma", kma_rec, "kma"),
         _src_entry("kor-service2", fest_rec, "data_go_kr", sum(len(v) for v in ((fest_rec or {}).get("data") or {}).values()) if (fest_rec or {}).get("ok") else None),
-        _src_entry("seoul-parking", seoul_rec, "seoul", ((seoul_rec or {}).get("data") or {}).get("list_total_count") if (seoul_rec or {}).get("ok") else None),
+        _src_entry("seoul-parking", seoul_rec, "seoul", ((seoul_rec or {}).get("data") or {}).get("list_total_count") if (seoul_rec or {}).get("ok") else None, force_key=bool(SEOUL_PROXY or KEYS.get("seoul"))),
     ]
 
 
@@ -1027,6 +1077,7 @@ def live():
         "seoul_parking": {
             "status": "on" if srec.get("ok") else _fail_status(srec) if srec else "loading",
             "error": srec.get("error") if not srec.get("ok") else None,
+            "via": "proxy" if SEOUL_PROXY else "direct",
             "rows": seoul_rows[:200],
         },
         "events_kopis": events,
@@ -1071,6 +1122,7 @@ def sources():
         return {"ok": bool(rec and rec.get("ok")), "ts": (rec or {}).get("ts"),
                 "error": (rec or {}).get("error") if rec and not rec.get("ok") else None}
     return jsonify(ok=True, keys=sorted([k for k, v in KEYS.items() if v]),
+                   seoul_proxy=SEOUL_PROXY or None,
                    caches={"weather": st("openmeteo.json"), "ksponco": st("ksponco.json"),
                            "seoul": st("seoul.json"), "kma": st("kma.json"),
                            "kopis": st("kopis_events.json"), "festivals": st("festivals.json"),

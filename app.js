@@ -436,6 +436,27 @@ async function loadLive(isRetry = false) {
     } catch (e) { /* 실패 → 예측치로 */ }
   }
 
+  /* 서울 실시간 주차대수 — 백엔드가 없거나(GitHub Pages) 백엔드가 'blocked'면
+     data.js 의 프록시 주소로 직접 받아옵니다. 프록시가 없으면 아무 일도 일어나지 않습니다. */
+  if ((!state.seoul || state.seoul.status !== 'on') && LIVE_ENDPOINTS.seoulProxy) {
+    try {
+      const base = String(LIVE_ENDPOINTS.seoulProxy).replace(/\/+$/, '');
+      const r = await fetch(base + '/seoul-parking?start=1&end=1000&compact=1', { cache: 'no-store' });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && j.status === 'on' && Array.isArray(j.rows)) {
+          state.seoul = { status: 'on', rows: j.rows, count: j.rows.length, fetched_at: j.fetched_at || '', via: 'proxy' };
+          if (Array.isArray(j.rows) && j.rows.length) {
+            const p = PUBLIC_SOURCES.find((x) => x.id === 'seoul-parking');
+            if (p) p.status = 'on';
+          }
+        } else if (j) {
+          state.seoul = { status: j.status || 'error', error: j.error || j.code || '', via: 'proxy' };
+        }
+      }
+    } catch (e) { /* 프록시 미설정·차단 — 무시하고 추정치로 */ }
+  }
+
   const gotWx = !!weather || !!(state.kma && state.kma.hours), gotPark = parking != null;
   if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
   if (parking == null && state.live.parking != null) parking = state.live.parking;
@@ -1199,11 +1220,69 @@ function pubList(v) {
   });
 }
 
+/* 서울 열린데이터광장 실시간 대수 → 거점별 매칭 (이름·주소 키워드) */
+const SEOUL_MATCH = {
+  olpark: ['올림픽공원', '방이동', '오륜동'],
+  jamsil: ['잠실'],
+  coex: ['코엑스', '삼성동'],
+  sac: ['예술의전당', '서초동'],
+  yeouido: ['여의도'],
+  gocheok: ['고척'],
+  seoulgrand: ['서울대공원', '과천'],
+  bexco: []
+};
+
+function seoulLiveRows(v) {
+  const s = state.seoul;
+  if (!s || s.status !== 'on' || !Array.isArray(s.rows)) return [];
+  const keys = SEOUL_MATCH[v.id] || [];
+  if (!keys.length) return [];
+  return s.rows
+    .filter((r) => r && r.name && r.total != null && r.free != null)
+    .filter((r) => {
+      const t = `${r.name} ${r.addr || ''}`;
+      return keys.some((k) => t.includes(k));
+    })
+    .sort((a, b) => b.free - a.free)
+    .slice(0, 5);
+}
+
+function seoulUpdatedLabel(rows) {
+  const up = rows.map((r) => r.updated).filter(Boolean).sort().pop() || '';
+  return up ? `${up.slice(5, 10)} ${up.slice(11, 16)}` : '';
+}
+
+function seoulLiveHTML(v) {
+  const rows = seoulLiveRows(v);
+  if (!rows.length) return '';
+  const upd = seoulUpdatedLabel(rows);
+  return `<div class="seoulLive">
+    <div class="slHead"><b>서울 실시간 주차대수 ${rows.length}곳</b><span>${upd ? upd + ' 갱신 · ' : ''}서울 열린데이터광장</span></div>
+    <div class="slList">${rows.map((r) => {
+      const pct = r.pct != null ? r.pct : Math.round((r.occupied / r.total) * 100);
+      const lv = pct <= 60 ? LEVELS[0] : pct <= 80 ? LEVELS[1] : pct <= 92 ? LEVELS[2] : LEVELS[3];
+      const col = lv.color === 'var(--green)' ? '#0E9C68' : lv.color;
+      return `<div class="slRow">
+        <span class="slName">${escH(r.name)}</span>
+        <span class="slFree" style="color:${col}">${r.free.toLocaleString()}면</span>
+        <span class="slBar"><i style="width:${clamp(pct, 0, 100)}%;--c:${lv.color}"></i></span>
+        <span class="slCap">/ ${r.total.toLocaleString()}면</span>
+      </div>`;
+    }).join('')}</div>
+    <p class="slNote">서울시 공영주차장 연계 데이터에서 이름·주소가 맞는 곳만 골랐어요 · 잔여면수는 실시간 값</p>
+  </div>`;
+}
+
 function pubAltsHTML(v) {
   const pubs = pubList(v);
   if (!pubs.length) return '';
   const seoulOn = state.seoul && state.seoul.status === 'on';
-  return `<div class="pubHead"><b>주변 공영주차장 ${pubs.length}곳</b><span>공공데이터포털 전국주차장정보 표준데이터 · ${seoulOn ? '서울 실시간 주차대수 연결' : '실시간 대수: 8088 포트 차단으로 미연결(빈자리 %는 추정)'}</span></div>
+  const seoulSt2 = (state.seoul && state.seoul.status) || 'loading';
+  const seoulNote = seoulOn ? '서울 실시간 주차대수 연결'
+    : seoulSt2 === 'blocked' ? '실시간 대수: 8088 포트 차단(빈자리 %는 추정)'
+    : seoulSt2 === 'error' ? '실시간 대수 일시 오류(빈자리 %는 추정)'
+    : '실시간 대수 연결 확인 중(빈자리 %는 추정)';
+  return `<div class="pubHead"><b>주변 공영주차장 ${pubs.length}곳</b><span>공공데이터포털 전국주차장정보 표준데이터 · ${seoulNote}</span></div>
   ${pubs.map((a) => {
     const w = walkMin(v, a);
     const rp = a.realtime && a.realtime.pct != null;
@@ -1255,6 +1334,7 @@ function altsHTML(v) {
     <p class="altsLine">${v.name} · ${md(state.date)} ${dayOf(state.date)}요일 기준</p>
   </div>
 
+  ${isAlt ? seoulLiveHTML(v) : ''}
   ${isAlt ? ((alts.length || pubs.length) ? (alts.length ? alts.map((a, i) => {
     const w = walkMin(v, a);
     const free = freeOf(v, a);
@@ -1515,6 +1595,9 @@ function openSheet() {
     <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
     <div class="kv"><span>공공 API 데이터</span><span>주변 공영주차장 ${counts.national_lots || 0}곳 · KOPIS 공연 ${counts.kopis_events || 0}건(공연 ${counts.kopis_performances || 0}개) · 관광공사 축제 ${counts.festivals || 0}건${seoulSt === 'on' ? ` · 서울 실시간 주차장 ${counts.seoul_live || 0}곳` : ''}</span></div>
+    <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
+      ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}${state.seoul.via === 'proxy' ? ' · Cloud Run 프록시 경유' : ' · 미니앱 백엔드 경유'}`
+      : stLabel[seoulSt] || seoulSt}${seoulSt !== 'on' && state.seoul && state.seoul.error ? ` (${escH(String(state.seoul.error).slice(0, 80))})` : ''}</span></div>
     <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
 
     <h3>공공 API 연동 현황</h3>
@@ -1525,7 +1608,8 @@ function openSheet() {
       </div>`).join('')}
     </div>
     <p style="margin-top:8px">${seoulSt === 'blocked'
-      ? '서울 열린데이터광장 실시간 API는 이 실행 환경에서 <b>8088 포트 아웃바운드가 막혀</b>(Connection refused) 실시간 대수를 표시하지 못합니다. KOPIS 공연·전국 공영주차장·기상청 단기예보·관광공사 축제는 백엔드가 직접 받아 화면에 합칩니다.'
+      ? '서울 열린데이터광장 실시간 API는 포트 8088로만 열려 있고 미니앱 백엔드·작업 셸은 이 포트 아웃바운드가 막혀 있어(Connection refused) 직접 부르지 못합니다. <b>Cloud Run 프록시</b>(SEOUL_PROXY_URL)를 거치면 같은 어댑터가 그대로 실시간 대수를 받아 옵니다.'
+      : seoulSt === 'on' ? '서울 열린데이터광장 실시간 주차대수가 연결됐습니다. 이름·주소가 맞는 공영주차장은 카드의 빈자리가 <b>실시간 대수</b>로 바뀝니다.'
       : '연결된 API에서 받은 값은 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
 
     <h3>${v.name}</h3>
@@ -1548,7 +1632,7 @@ function openSheet() {
     <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
 
     <h3>알려진 제한</h3>
-    <p>서울 열린데이터광장 공영주차장 실시간 대수는 미니앱 백엔드·셸 실행 환경에서 8088 포트 아웃바운드가 막혀(Connection refused) 아직 표시되지 않습니다. 8088이 열리는 서버리스 프록시를 두면 같은 어댑터로 바로 켜집니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>를 거쳐 받아오며, 프록시가 없거나 응답이 없을 때는 면수·요금·거리로 계산한 추정 빈자리 %로 표시합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 
