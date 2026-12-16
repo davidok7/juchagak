@@ -343,7 +343,7 @@ function mapSVG(v, opts) {
 
   /* ------------------------------------------------ 라벨 배치 공간 관리 */
   const occ = [];                       /* 점유 사각형(월드) {l,t,r,b} */
-  const PAD = 1.6 * inv;
+  const PAD = 3 * inv;
   const free = (r) => !occ.some((q) => !(r.r + PAD <= q.l || r.l - PAD >= q.r || r.b + PAD <= q.t || r.t - PAD >= q.b));
   const inside = (r) => r.l >= vx + 3 * inv && r.t >= vy + 3 * inv
     && r.r <= vx + vw - 3 * inv && r.b <= vy + vh - 3 * inv;
@@ -419,6 +419,15 @@ function mapSVG(v, opts) {
   const cw = core.w, chh = core.h;
   mark({ l: cpt.x - cw / 2 - 3 * inv, t: cpt.y - chh / 2 - 3 * inv,
     r: cpt.x + cw / 2 + 3 * inv, b: cpt.y + chh / 2 + 3 * inv });
+
+  /* 진입 동선이 지나는 자리는 비워 둡니다 — 1·2 배지가 동선을 가리지 않게 */
+  if (showRoute && recGate && recLot) {
+    const gq = pr.xy(recGate.lat, recGate.lng), lq = pr.xy(recLot.lat, recLot.lng);
+    for (let t = 0.15; t <= 0.86; t += 0.14) {
+      const mx2 = gq.x + (lq.x - gq.x) * t, my2 = gq.y + (lq.y - gq.y) * t;
+      mark({ l: mx2 - 11 * inv, t: my2 - 11 * inv, r: mx2 + 11 * inv, b: my2 + 11 * inv });
+    }
+  }
 
   if (showRoute && recLot && !o.mini) {
     /* 3 목적지 — 거점 본체 위 */
