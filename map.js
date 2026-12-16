@@ -1,13 +1,16 @@
 /* =========================================================================
-   주차각 v3 · map.js
-   화면 안에서 직접 그리는 '주차장 안내 지도' (외부 타일·CDN 없음).
+   주차각 v4 · map.js
+   화면 안에서 직접 그리는 '내비게이션 지도' (외부 타일·CDN 없음).
 
-   좌표를 실제 위경도에서 미터로 바꿔 투영하고, 그 위에 주차장(P)·진입 입구(문)·
-   거점 본체·추천 동선을 얹습니다. 미니앱은 외부 네트워크가 막혀 있어도 그대로 뜹니다.
+   · 도로망: OpenStreetMap 형상을 거점 좌표 기준 미터로 투영해 담은 GEO(mapdata_geo.js).
+     간선도로는 흰 노면 + 회색 테두리, 고속화도로는 노란 노면, 공원 안 산책로는 점선.
+   · 녹지·물·건물 블록을 실제 형상으로 깔고 도로명 라벨을 길 방향으로 눕혀 그립니다.
+   · 그 위에 거점 본체, 진입 입구 → 추천 주차장 동선(굵은 화살표), 도보 동선, 핀, 범례를 얹습니다.
+   · 확대는 viewBox 창을 좁히는 방식이라 배율이 그대로 화면에 반영됩니다(1 → 1.6 → 2.4 → 3.5).
+     글자·핀은 확대 배율로 나눠 그려 화면에서는 같은 크기로 유지됩니다(진짜 지도처럼).
    ========================================================================= */
 
 const MAPW = 360;
-const MAPH = 300;
 
 /* 위경도 → 원점(core) 기준 동/북 미터 */
 function metersFrom(core, lat, lng) {
@@ -15,18 +18,19 @@ function metersFrom(core, lat, lng) {
   return { x: (lng - core.lng) * kx, y: (lat - core.lat) * 110540 };
 }
 
+/* 핀·물·동선이 모두 들어오도록 축척(k)을 계산 */
 function projection(v, H) {
   const core = v.core;
   const pts = [];
   (v.pins || []).forEach((p) => pts.push(metersFrom(core, p.lat, p.lng)));
   (v.alts || []).forEach((a) => {
     const m = metersFrom(core, a.lat, a.lng);
-    if (Math.hypot(m.x, m.y) < 1200) pts.push(m);
+    if (Math.hypot(m.x, m.y) < 1300) pts.push(m);
   });
-  let mx = 260, my = 220;
+  let mx = 300, my = 260;
   pts.forEach((p) => { mx = Math.max(mx, Math.abs(p.x)); my = Math.max(my, Math.abs(p.y)); });
-  const pad = Math.max(22, Math.min(46, H * 0.12));
-  const k = Math.min((MAPW / 2 - pad) / mx, (H / 2 - pad) / my, 0.5);
+  const pad = Math.max(24, Math.min(52, H * 0.11));
+  const k = Math.min((MAPW / 2 - pad) / mx, (H / 2 - pad) / my, 0.62);
   return {
     k,
     xy(lat, lng) {
@@ -42,37 +46,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function labelW(text, size) {
   let w = 0;
-  for (const ch of String(text)) w += /[ㄱ-힣]/.test(ch) ? size * 1.02 : size * 0.62;
+  for (const ch of String(text)) {
+    if (/[ㄱ-ㅎㅏ-ㅣ가-힣]/.test(ch)) w += size * 1.02;
+    else if (/[A-Z0-9]/.test(ch)) w += size * 0.64;
+    else w += size * 0.55;
+  }
   return w;
-}
-
-function bubble(px, py, label, opt) {
-  const o = Object.assign({
-    fill: '#fff', stroke: '#CBD5E1', ink: '#0D1B2A', size: 10.5, weight: 800,
-    dash: '', active: false, pin: '', cls: 'mp', anchor: null, aria: ''
-  }, opt || {});
-  const w = o.w || Math.max(24, labelW(label, o.size) + 14);
-  const h = o.size + 10;
-  const sw = o.active ? 2.8 : 1.6;
-  const dy = o.active ? -1.5 : 0;
-  const lead = o.anchor
-    ? `<line x1="${(o.anchor.x - px).toFixed(1)}" y1="${(o.anchor.y - py).toFixed(1)}" x2="0" y2="-4"
-        stroke="${o.stroke}" stroke-width="1" opacity=".45" stroke-linecap="round"/>`
-    : '';
-  return `<g class="${o.cls} ${o.active ? 'on' : ''}" data-pin="${esc(o.pin)}" tabindex="0" role="button"
-      aria-label="${esc(o.aria || label)}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
-      ${lead}
-      ${o.active ? `<circle r="12" fill="none" stroke="${o.stroke}" stroke-width="1.2" opacity=".35"/>` : ''}
-      <g transform="translate(0,${dy})">
-        <path d="M-4.6 -4.4 L0 1 L4.6 -4.4 Z" fill="${o.fill}" stroke="${o.stroke}" stroke-width="1.1"/>
-        <rect x="${(-w / 2).toFixed(1)}" y="${(-h - 4.6).toFixed(1)}" width="${w.toFixed(1)}" height="${h}"
-          rx="${(h / 2).toFixed(1)}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw}"
-          ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} class="bb"/>
-        <text x="0" y="${(-h - 4.6 + h / 2 + o.size * 0.36).toFixed(1)}" text-anchor="middle"
-          font-size="${o.size}" font-weight="${o.weight}" fill="${o.ink}"
-          style="letter-spacing:-.02em">${esc(label)}</text>
-      </g>
-    </g>`;
 }
 
 /* 등급 색 */
@@ -81,118 +60,375 @@ function statusInk(pct) {
   return pct >= 90 ? '#FF4D4F' : pct >= 70 ? '#FFB020' : '#16C47F';
 }
 
+/* 도로 등급별 노면 스타일 */
+const ROAD_STYLE = [
+  { w: 6.6, c: '#F4C689', cas: '#E3B173', dash: '' },        // 0 motorway
+  { w: 5.9, c: '#F7D9A6', cas: '#E4BE86', dash: '' },        // 1 trunk
+  { w: 5.0, c: '#FFFFFF', cas: '#D5DCE4', dash: '' },        // 2 primary
+  { w: 4.0, c: '#FFFFFF', cas: '#D9DFE6', dash: '' },        // 3 secondary
+  { w: 3.3, c: '#FFFFFF', cas: '#DDE2E8', dash: '' },        // 4 tertiary
+  { w: 2.6, c: '#FFFFFF', cas: '#E1E6EB', dash: '' },        // 5 residential
+  { w: 2.3, c: '#FDFEFF', cas: '#E2E7EC', dash: '' },        // 6 minor
+  { w: 1.8, c: '#F9FBFC', cas: '#E5E9EE', dash: '' },        // 7 service
+  { w: 2.3, c: '#F7F9FB', cas: '#E3E8ED', dash: '' },        // 8 pedestrian
+  { w: 1.15, c: '#C7D5BF', cas: null, dash: '2.2 2.2' },     // 9 foot
+  { w: 1.35, c: '#BBD2C0', cas: null, dash: '5 3' }          // 10 cycle
+];
+const ROAD_ORDER = [9, 10, 7, 8, 6, 5, 4, 3, 2, 1, 0];
+const GREEN_FILL = {
+  park: ['#CFE7C4', '#B4D6A6'],
+  grass: ['#DCEFD2', '#C6E2B8'],
+  wood: ['#C3DEB4', '#A9CE97'],
+  pitch: ['#D8EBCB', '#C3DFB3'],
+  water: ['#C6E1F2', '#A9CFE8']
+};
+
+/* 길 이름이 붙은 도로의 라벨 자리(폴리라인의 중심 근처, 길 방향) */
+function roadLabelSpot(p, cx, cy) {
+  let total = 0;
+  const seg = [];
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const len = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+    seg.push(len); total += len;
+  }
+  if (total < 46) return null;
+  let best = null, bestD = Infinity, acc = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[i * 2 + 2], y1 = p[i * 2 + 3];
+    const t = 0.5;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const d = Math.hypot(mx - cx, my - cy);
+    if (d < bestD) {
+      bestD = d;
+      let ang = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
+      if (ang > 90) ang -= 180;
+      if (ang < -90) ang += 180;
+      best = { x: mx, y: my, a: ang };
+    }
+    acc += seg[i];
+  }
+  return best;
+}
+
+function centroid(pts) {
+  let x = 0, y = 0, n = 0;
+  for (let i = 0; i < pts.length; i += 2) { x += pts[i]; y += pts[i + 1]; n++; }
+  return { x: x / Math.max(1, n), y: y / Math.max(1, n) };
+}
+
+/* 기본 레이어(도로·녹지·물·건물·철도) — 거점·높이마다 한 번만 만들어 캐시 */
+const layerCache = new Map();
+function baseLayers(v, H) {
+  const key = v.id + '|' + H;
+  if (layerCache.has(key)) return layerCache.get(key);
+  const pr = projection(v, H);
+  const geo = (typeof GEO !== 'undefined' && GEO.venues[v.id]) ? GEO.venues[v.id] : null;
+  const names = (typeof GEO !== 'undefined' && GEO.names) || [];
+  const cx = MAPW / 2, cy = H / 2;
+  const out = [];
+  const labels = [];
+  const areaLabels = [];
+
+  out.push(`<rect x="-260" y="-260" width="${MAPW + 520}" height="${H + 520}" fill="#F1F3F4"/>`);
+
+  if (geo) {
+    const px = (arr) => {
+      let s = '';
+      for (let i = 0; i < arr.length; i += 2) {
+        const q = pr.xyM({ x: arr[i], y: arr[i + 1] });
+        s += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+      }
+      return s + 'Z';
+    };
+
+    /* 공원·녹지 */
+    geo.g.forEach((g) => {
+      const kind = g[0] || 'grass';
+      const [fill, stroke] = GREEN_FILL[kind] || GREEN_FILL.grass;
+      out.push(`<path d="${px(g[3])}" fill="${fill}" stroke="${stroke}" stroke-width=".7"/>`);
+      const nm = names[g[1]];
+      if (nm && nm.length >= 3 && g[2] > 24000) {
+        const c = centroid(g[3]);
+        areaLabels.push({ t: nm, ...pr.xyM(c), s: 'park', a: g[2] });
+      }
+    });
+
+    /* 물 */
+    geo.w.forEach((w) => {
+      out.push(`<path d="${px(w[2])}" fill="#C6E1F2" stroke="#A9CFE8" stroke-width=".8"/>`);
+      const nm = names[w[0]];
+      if (nm && w[1] > 3000) {
+        const c = centroid(w[2]);
+        areaLabels.push({ t: nm, ...pr.xyM(c), s: 'water', a: w[1] });
+      }
+    });
+
+    /* 하천 (선) */
+    geo.s.forEach((s) => {
+      const p = s[1];
+      let d = '';
+      for (let i = 0; i < p.length; i += 2) {
+        const q = pr.xyM({ x: p[i], y: p[i + 1] });
+        d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+      }
+      out.push(`<path d="${d}" fill="none" stroke="#AFD2EA" stroke-width="3.2" stroke-linecap="round" opacity=".85"/>`);
+      const nm = names[s[0]];
+      if (nm && p.length > 12) {
+        const mid = pr.xyM({ x: p[Math.floor(p.length / 4) * 2], y: p[Math.floor(p.length / 4) * 2 + 1] });
+        areaLabels.push({ t: nm, x: mid.x, y: mid.y, s: 'stream', a: 0 });
+      }
+    });
+
+    /* 철도 (지하철) */
+    geo.m.forEach((r) => {
+      const p = r[0];
+      let d = '';
+      for (let i = 0; i < p.length; i += 2) {
+        const q = pr.xyM({ x: p[i], y: p[i + 1] });
+        d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+      }
+      out.push(`<path d="${d}" fill="none" stroke="#B9C2CC" stroke-width="1.6" stroke-dasharray="7 4" opacity=".8"/>`);
+    });
+
+    /* 건물 */
+    geo.b.forEach((b) => {
+      out.push(`<path d="${px(b)}" fill="#E4E8EC" stroke="#D6DCE2" stroke-width=".5"/>`);
+    });
+
+    /* 도로: 등급 낮은 것부터 그려 간선이 위로 오게 */
+    ROAD_ORDER.forEach((cls) => {
+      const st = ROAD_STYLE[cls];
+      geo.r.forEach((r) => {
+        if (r[0] !== cls) return;
+        const p = r[2];
+        let d = '';
+        const pp = [];
+        let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+        for (let i = 0; i < p.length; i += 2) {
+          const q = pr.xyM({ x: p[i], y: p[i + 1] });
+          d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+          pp.push(q.x, q.y);
+          minx = Math.min(minx, q.x); maxx = Math.max(maxx, q.x);
+          miny = Math.min(miny, q.y); maxy = Math.max(maxy, q.y);
+        }
+        if (maxx < -260 || minx > MAPW + 260 || maxy < -260 || miny > H + 260) return;
+        if (st.cas) {
+          out.push(`<path d="${d}" fill="none" stroke="${st.cas}" stroke-width="${(st.w + 1.7).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        }
+        out.push(`<path d="${d}" fill="none" stroke="${st.c}" stroke-width="${st.w}" stroke-linecap="round" stroke-linejoin="round"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''}/>`);
+        const nm = names[r[1]];
+        if (nm && cls <= 6 && p.length >= 4) {
+          const spot = roadLabelSpot(pp, cx, cy);
+          if (spot) labels.push({ t: nm, x: spot.x, y: spot.y, a: spot.a, cls, len: pp.length });
+        }
+      });
+    });
+  }
+
+  const res = { html: out.join(''), labels, areaLabels, pr };
+  layerCache.set(key, res);
+  return res;
+}
+
+/* 말풍선(핀) — 확대 배율로 나눠 화면 크기를 일정하게 유지 */
+function bubble(px, py, label, o) {
+  const w = Math.max(26, labelW(label, o.size) + o.pad * 2 + (o.dot ? 7 : 0));
+  const h = o.size + o.pad * 1.5;
+  const sw = o.active ? 2.6 * o.zs : 1.5 * o.zs;
+  const tail = o.tail === false ? '' : `<path d="M${-4.2 * o.zs} ${-4.4 * o.zs} L0 ${1 * o.zs} L${4.2 * o.zs} ${-4.4 * o.zs} Z"
+      fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw * 0.8}"/>`;
+  const dot = o.dot
+    ? `<circle cx="${(-w / 2 + o.pad + 1.6).toFixed(1)}" cy="${(-h - 4.4 + h / 2).toFixed(1)}" r="${2.1 * o.zs}" fill="${o.dot}"/>`
+    : '';
+  return `<g class="${o.cls || 'mp'} ${o.active ? 'on' : ''}" data-pin="${esc(o.pin || '')}" tabindex="0" role="button"
+      aria-label="${esc(o.aria || label)}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
+      ${o.anchor ? `<line x1="0" y1="0" x2="${(o.anchor.x - px).toFixed(1)}" y2="${(o.anchor.y - py).toFixed(1)}"
+        stroke="${o.stroke}" stroke-width="${1 * o.zs}" opacity=".5" stroke-linecap="round"/>` : ''}
+      ${o.active ? `<circle r="${14 * o.zs}" fill="none" stroke="${o.stroke}" stroke-width="${1.4 * o.zs}" opacity=".3"/>` : ''}
+      ${tail}
+      <rect x="${(-w / 2).toFixed(1)}" y="${(-h - 4.4).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"
+        rx="${(h / 2).toFixed(1)}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw}"
+        ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} class="bb"/>
+      ${dot}
+      <text x="${((o.dot ? 2 : 0)).toFixed(1)}" y="${(-h - 4.4 + h / 2 + o.size * 0.35).toFixed(1)}" text-anchor="middle"
+        font-size="${o.size}" font-weight="${o.ink2 ? 500 : 700}" fill="${o.ink}"
+        style="letter-spacing:-.02em">${esc(label)}</text>
+    </g>`;
+}
+
 /**
- * opts: {H, active, filter:'all'|'lot'|'gate'|'alt', walkTo:alt, mini:false, tone}
+ * opts: H, active, filter, walkTo, onlyGate, onlyAlt, mini,
+ *       z(확대배율), cx, cy(중심), legendX
  */
 function mapSVG(v, opts) {
-  const o = Object.assign({ H: MAPH, active: null, filter: 'all', walkTo: null, mini: false, onlyGate: null, onlyAlt: null }, opts || {});
+  const o = Object.assign({
+    H: 300, active: null, filter: 'all', walkTo: null, mini: false,
+    onlyGate: null, onlyAlt: null, z: 1, cx: null, cy: null
+  }, opts || {});
   const H = o.H;
-  const pr = projection(v, H);
+  const z = o.z || 1;
+  const base = baseLayers(v, H);
+  const pr = base.pr;
   const core = v.core;
   const cpt = { x: MAPW / 2, y: H / 2 };
+  const zs = z;                       /* 글자·핀 크기 보정 계수 */
   const uid = 'm' + Math.random().toString(36).slice(2, 7);
   const out = [];
 
+  /* 확대 창 (viewBox) */
+  const vw = MAPW / z, vh = H / z;
+  const ccx = o.cx == null ? MAPW / 2 : clampN(o.cx, vw / 2, MAPW - vw / 2);
+  const ccy = o.cy == null ? H / 2 : clampN(o.cy, vh / 2, H - vh / 2);
+  const vx = ccx - vw / 2, vy = ccy - vh / 2;
+
   out.push(`<defs>
-    <pattern id="grid-${uid}" width="14" height="14" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" fill="#D8E2EA" opacity=".75"/>
-    </pattern>
     <filter id="sh-${uid}" x="-60%" y="-60%" width="220%" height="220%">
-      <feDropShadow dx="0" dy="1.5" stdDeviation="1.8" flood-color="#0D1B2A" flood-opacity=".18"/>
+      <feDropShadow dx="0" dy="${1.4 / zs}" stdDeviation="${1.6 / zs}" flood-color="#0D1B2A" flood-opacity=".2"/>
     </filter>
-    <marker id="ar-${uid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-      <path d="M0 0 L10 5 L0 10 Z" fill="#0FB5A6"/>
+    <marker id="ar-${uid}" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="3" markerHeight="3"
+      orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M0 0.6 L10 5 L0 9.4 Z" fill="#0EA79A"/>
     </marker>
+    <clipPath id="cp-${uid}"><rect x="-300" y="-300" width="${MAPW + 600}" height="${H + 600}"/></clipPath>
   </defs>`);
 
-  /* 땅 */
-  out.push(`<rect width="${MAPW}" height="${H}" fill="#EDF3F7"/>`);
-  out.push(`<rect width="${MAPW}" height="${H}" fill="url(#grid-${uid})"/>`);
+  /* 1. 바탕 + 실제 지도 형상 */
+  out.push(`<g clip-path="url(#cp-${uid})">${base.html}</g>`);
 
-  /* 물 */
-  (v.water || []).forEach((w) => {
-    if (w.band === 'top') {
-      const y = pr.xyM({ x: 0, y: w.my }).y;
-      out.push(`<path d="M0 ${Math.max(0, y).toFixed(1)} H${MAPW} V0 H0 Z" fill="#CFE7F7"/>`);
-      out.push(`<path d="M0 ${Math.max(0, y).toFixed(1)} H${MAPW}" stroke="#B6D8EE" stroke-width="1.2"/>`);
-      out.push(`<text x="12" y="${(Math.max(0, y) + 15).toFixed(1)}" font-size="9.5" font-weight="800" fill="#5A93B8">${esc(w.label)}</text>`);
-    } else {
-      const p = pr.xyM({ x: w.mx, y: w.my });
-      out.push(`<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(w.rx * pr.k).toFixed(1)}" ry="${(w.ry * pr.k).toFixed(1)}" fill="#CFE7F7" stroke="#B6D8EE" stroke-width="1"/>`);
-      out.push(`<text x="${p.x.toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#5A93B8">${esc(w.label)}</text>`);
+  /* 2. 길 이름 (길 방향으로 눕혀서) */
+  const placed = [];
+  const fits = (x, y, w, h) => {
+    const r = { l: x - w / 2 - 2, r: x + w / 2 + 2, t: y - h - 4, b: y + 4 };
+    return !placed.some((p) => !(r.r < p.l || r.l > p.r || r.b < p.t || r.t > p.b));
+  };
+  const inView = (x, y, m = 26) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m;
+
+  if (!o.mini) {
+    const roadLabels = base.labels
+      .map((l) => ({ ...l, d: Math.hypot(l.x - ccx, l.y - ccy) }))
+      .filter((l) => inView(l.x, l.y, 10))
+      .sort((a, b) => a.cls - b.cls);
+    let cnt = 0;
+    const used = new Set();
+    for (const l of roadLabels) {
+      if (cnt >= 16) break;
+      if (used.has(l.t)) continue;
+      const w = labelW(l.t, 7.6) + 6;
+      if (!fits(l.x, l.y, w, 9)) continue;
+      used.add(l.t);
+      placed.push({ l: l.x - w / 2, r: l.x + w / 2, t: l.y - 9, b: l.y + 3 });
+      out.push(`<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${7.6 / zs}" font-weight="600"
+        fill="#6C7A87" stroke="#F1F3F4" stroke-width="${2.4 / zs}" paint-order="stroke" stroke-linejoin="round"
+        text-anchor="middle" transform="rotate(${l.a.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})"
+        style="letter-spacing:-.01em">${esc(l.t)}</text>`);
+      cnt++;
     }
-  });
+    /* 공원·물·하천 이름 */
+    base.areaLabels.filter((a) => inView(a.x, a.y, 0)).sort((a, b) => b.a - a.a).slice(0, 8).forEach((a) => {
+      const isWater = a.s === 'water' || a.s === 'stream';
+      const size = a.a > 200000 ? 9.6 : 8.2;
+      if (!fits(a.x, a.y, labelW(a.t, size) + 6, size)) return;
+      placed.push({ l: a.x - 20, r: a.x + 20, t: a.y - 9, b: a.y + 3 });
+      out.push(`<text x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" font-size="${size / zs}" font-weight="600"
+        fill="${isWater ? '#5E93B8' : '#5D8B52'}" stroke="${isWater ? '#C6E1F2' : '#D3E8C8'}"
+        stroke-width="${2.6 / zs}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle"
+        style="letter-spacing:.02em">${esc(a.t)}</text>`);
+    });
+  }
 
-  /* 거점 본체 */
-  out.push(`<rect x="${(cpt.x - core.w / 2).toFixed(1)}" y="${(cpt.y - core.h / 2).toFixed(1)}"
-    width="${core.w}" height="${core.h}" rx="11" fill="#0FB5A6" opacity=".16" stroke="#0FB5A6" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+  /* 3. 거점 본체 */
+  const cw = core.w, chh = core.h;
+  out.push(`<rect x="${(cpt.x - cw / 2).toFixed(1)}" y="${(cpt.y - chh / 2).toFixed(1)}" width="${cw}" height="${chh}"
+    rx="${8 / zs}" fill="#0DA79A" opacity=".13" stroke="#0DA79A" stroke-width="${1.6 / zs}" stroke-dasharray="${5 / zs} ${3 / zs}"/>`);
 
-  /* 거점 이름 (핀보다 먼저 — 핀이 위에 오도록). 본체와 같은 자리에 주차장 핀이 있으면 생략 */
   const lotOnCore = (v.pins || []).some((p) => {
     if (p.kind !== 'lot') return false;
     const m = metersFrom(core, p.lat, p.lng);
-    return Math.hypot(m.x, m.y) < 60;
+    return Math.hypot(m.x, m.y) < 55;
   });
   if (!lotOnCore || o.walkTo) {
-    out.push(`<text x="${cpt.x}" y="${(cpt.y + 4).toFixed(1)}" text-anchor="middle"
-      font-size="9.4" font-weight="900" fill="#0B8C82" stroke="#EDF3F7" stroke-width="3"
-      paint-order="stroke" style="letter-spacing:-.03em">${esc(core.label)}</text>`);
+    out.push(`<text x="${(cpt.x).toFixed(1)}" y="${(cpt.y + 3.4 / zs).toFixed(1)}" text-anchor="middle"
+      font-size="${9.6 / zs}" font-weight="700" fill="#0B8C82" stroke="#EAF3F1" stroke-width="${3 / zs}"
+      paint-order="stroke" style="letter-spacing:-.02em">${esc(core.label)}</text>`);
   }
 
-  /* 추천 진입 동선 (입구 → 주차장) */
+  /* 4. 진입 동선 (입구 → 주차장) — 굵은 화살표 */
   const route = v.route;
-  let routeLabel = null;
   if (route && o.filter !== 'alt') {
     const a = (v.pins || []).find((p) => p.id === route.from);
     const b = (v.pins || []).find((p) => p.id === route.to);
     if (a && b) {
       const s = pr.xy(a.lat, a.lng), e = pr.xy(b.lat, b.lng);
-      const mx = (s.x + e.x) / 2, my = (s.y + e.y) / 2;
       const len = Math.hypot(e.x - s.x, e.y - s.y) || 1;
-      if (len >= 55) {
       const nx = -(e.y - s.y) / len, ny = (e.x - s.x) / len;
-      out.push(`<path d="M${(s.x + nx * 6).toFixed(1)} ${(s.y + ny * 6).toFixed(1)} L${(e.x + nx * 6).toFixed(1)} ${(e.y + ny * 6).toFixed(1)}"
-        fill="none" stroke="#0FB5A6" stroke-width="2.2" stroke-linecap="round"
-        stroke-dasharray="7 5" marker-end="url(#ar-${uid})" opacity=".85"/>`);
-      const lx = mx + nx * 15, ly = my + ny * 15;
-      out.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="8.4" font-weight="800"
-        fill="#0B9A8D" stroke="#EDF3F7" stroke-width="3" paint-order="stroke" style="letter-spacing:-.02em">추천 진입</text>`);
-      routeLabel = { x: lx, y: ly - 4 };
-      }
+      const off = 5.5;
+      const p0 = { x: s.x + nx * off, y: s.y + ny * off };
+      const p1 = { x: e.x + nx * off, y: e.y + ny * off };
+      const midx = (p0.x + p1.x) / 2, midy = (p0.y + p1.y) / 2;
+      /* 흰 테두리 → 진한 청록 본선 → 화살촉 */
+      out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
+        fill="none" stroke="#FFFFFF" stroke-width="${9.5 / zs}" stroke-linecap="round" opacity=".92"/>`);
+      out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
+        fill="none" stroke="#0EA79A" stroke-width="${5.2 / zs}" stroke-linecap="round"
+        stroke-dasharray="${11 / zs} ${7 / zs}" marker-end="url(#ar-${uid})"/>`);
+      /* 중간 진행 화살표 */
+      const dx = (p1.x - p0.x) / len, dy = (p1.y - p0.y) / len;
+      [0.34, 0.62].forEach((t) => {
+        const mx2 = p0.x + (p1.x - p0.x) * t, my2 = p0.y + (p1.y - p0.y) * t;
+        const cs = 4.4 / zs;
+        out.push(`<path d="M${(mx2 - dx * cs - dy * cs * 0.7).toFixed(1)} ${(my2 - dy * cs + dx * cs * 0.7).toFixed(1)}
+          L${mx2.toFixed(1)} ${my2.toFixed(1)}
+          L${(mx2 - dx * cs + dy * cs * 0.7).toFixed(1)} ${(my2 - dy * cs - dx * cs * 0.7).toFixed(1)}"
+          fill="none" stroke="#0EA79A" stroke-width="${2 * zs}" stroke-linecap="round" stroke-linejoin="round"/>`);
+      });
+      /* '진입 동선' 라벨 */
+      const lw = labelW('진입 동선', 8.4) + 12;
+      const lx = clampN(midx + nx * (16 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
+      const ly = clampN(midy + ny * (16 / zs), 14, H - 8);
+      out.push(`<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
+        <rect x="${(-lw / 2).toFixed(1)}" y="${(-7.6 / zs).toFixed(1)}" width="${lw.toFixed(1)}" height="${15 / zs}"
+          rx="${7.5 / zs}" fill="#FFFFFF" stroke="#0EA79A" stroke-width="${1.2 / zs}"/>
+        <text x="0" y="${(3 / zs).toFixed(1)}" text-anchor="middle" font-size="${8.4 / zs}" font-weight="700"
+          fill="#0B8C82" style="letter-spacing:-.02em">진입 동선</text></g>`);
+      placed.push({ l: lx - lw / 2, r: lx + lw / 2, t: ly - 9, b: ly + 9 });
     }
   }
 
-  /* 도보 동선 (우회 주차장 상세) */
+  /* 5. 주차장 → 거점 도보 동선 (STEP 3) */
+  const walkFrom = o.walkTo || (route && (v.pins || []).find((p) => p.id === route.to));
+  if (walkFrom && o.filter !== 'alt') {
+    const s = pr.xy(walkFrom.lat, walkFrom.lng);
+    const d = Math.hypot(s.x - cpt.x, s.y - cpt.y);
+    if (d > 26) {
+      out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
+        fill="none" stroke="#2F6BFF" stroke-width="${2.6 / zs}" stroke-dasharray="${1.5 / zs} ${5 / zs}"
+        stroke-linecap="round" opacity=".8"/>`);
+    }
+  }
   if (o.walkTo) {
-    const s = pr.xy(o.walkTo.lat, o.walkTo.lng), e = cpt;
-    out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${e.x.toFixed(1)} ${e.y.toFixed(1)}"
-      fill="none" stroke="#2F6BFF" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".75"/>`);
+    const s = pr.xy(o.walkTo.lat, o.walkTo.lng);
+    out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
+      fill="none" stroke="#2F6BFF" stroke-width="${2.6 / zs}" stroke-dasharray="${1.6 / zs} ${5.4 / zs}"
+      stroke-linecap="round" opacity=".85"/>`);
   }
 
-  /* --- 핀 자리 배치: 겹치면 바깥 방향으로 밀고 지시선을 긋습니다 --- */
-  const placed = [];
-  const fits = (x, y, w, h) => {
-    const r = { l: x - w / 2 - 3, r: x + w / 2 + 3, t: y - h - 7, b: y + 3 };
-    return !placed.some((o2) => !(r.r < o2.l || r.l > o2.r || r.b < o2.t || r.t > o2.b));
-  };
-  const put = (p, label, size) => {
-    const w = Math.max(24, labelW(label, size) + 14), h = size + 10;
+  /* 6. 핀 자리 배치 (겹치면 바깥으로 밀고 지시선) */
+  placed.push({ l: cpt.x - 32, r: cpt.x + 32, t: cpt.y - 8, b: cpt.y + 8 });
+  const put = (p, label, size, pad) => {
+    const w = Math.max(26, labelW(label, size) + pad * 2), h = size + pad * 1.5;
     const dx = p.x - cpt.x, dy = p.y - cpt.y;
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
     let bx = p.x, by = p.y, moved = false;
-    for (const step of [0, 20, 34, 48, 62]) {
-      const tx = clampN(p.x + ux * step, w / 2 + 5, MAPW - w / 2 - 5);
-      const ty = clampN(p.y + uy * step, h + 14, H - 14);
+    for (const step of [0, 22, 36, 52, 68]) {
+      const tx = clampN(p.x + ux * step, w / 2 + 6, MAPW - w / 2 - 6);
+      const ty = clampN(p.y + uy * step, h + 14, H - 12);
       bx = tx; by = ty;
       if (fits(tx, ty, w, h)) { moved = step > 0; break; }
     }
     placed.push({ l: bx - w / 2, r: bx + w / 2, t: by - h - 6, b: by + 2 });
     return { x: bx, y: by, moved, w, h };
   };
-  /* 거점 이름 자리와 '추천 진입' 라벨 자리도 미리 잡아 둡니다 */
-  placed.push({ l: cpt.x - 34, r: cpt.x + 34, t: cpt.y - 7, b: cpt.y + 7 });
-  if (routeLabel) placed.push({ l: routeLabel.x - 22, r: routeLabel.x + 22, t: routeLabel.y - 9, b: routeLabel.y + 3 });
 
   const showLots = o.filter === 'all' || o.filter === 'lot';
   const showGates = o.filter === 'all' || o.filter === 'gate' || !!o.onlyGate;
@@ -203,76 +439,74 @@ function mapSVG(v, opts) {
     ? (v.pins || []).filter((p) => p.kind === 'gate' && (!o.onlyGate || p.id === o.onlyGate))
     : [];
   const alts = (o.filter === 'all' || o.filter === 'alt')
-    ? (v.alts || []).map((a, i) => Object.assign({}, a, { i, xy: pr.xy(a.lat, a.lng) }))
-        .filter((a) => o.onlyAlt == null || a.i === o.onlyAlt)
-        .filter((a) => {
-          const m = metersFrom(core, a.lat, a.lng);
-          if (Math.hypot(m.x, m.y) > 1200) return false;
-          /* 이미 본체 주차장으로 찍힌 자리(예: P4)는 우회 핀을 겹쳐 찍지 않습니다 */
-          return !lots.some((p) => {
-            const q = metersFrom(core, p.lat, p.lng);
-            return Math.hypot(q.x - m.x, q.y - m.y) < 90;
-          });
-        })
+    ? (v.alts || []).map((a, i) => ({ ...a, i, xy: pr.xy(a.lat, a.lng) }))
+      .filter((a) => o.onlyAlt == null || a.i === o.onlyAlt)
+      .filter((a) => {
+        const m = metersFrom(core, a.lat, a.lng);
+        if (Math.hypot(m.x, m.y) > 1300) return false;
+        return !lots.some((p) => {
+          const q = metersFrom(core, p.lat, p.lng);
+          return Math.hypot(q.x - m.x, q.y - m.y) < 80;
+        });
+      })
     : [];
 
-  const lotPlaced = lots.map((p) => ({ p, g: put(pr.xy(p.lat, p.lng), p.label, p.active ? 10.6 : 10) }));
-  const gatePlaced = gates.map((p) => ({ p, g: put(pr.xy(p.lat, p.lng), p.label, 9.2) }));
-  const altPlaced = alts.map((a) => ({ a, g: put(a.xy, '우회', 9) }));
+  /* 가장 가까운 핀부터 자리를 잡아 중심 쪽 핀이 우선권을 갖게 */
+  const order = (arr) => arr.slice().sort((a, b) => {
+    const pa = pr.xy(a.lat, a.lng), pb = pr.xy(b.lat, b.lng);
+    return Math.hypot(pa.x - cpt.x, pa.y - cpt.y) - Math.hypot(pb.x - cpt.x, pb.y - cpt.y);
+  });
 
-  /* 우회 주차장 (뒤) */
-  altPlaced.forEach(({ a, g }) => {
-    const active = o.active === 'alt' + a.i;
-    out.push(`<circle cx="${a.xy.x.toFixed(1)}" cy="${a.xy.y.toFixed(1)}" r="2.2" fill="#2F6BFF"/>`);
+  const gatePl = new Map(), lotPl = new Map(), altPl = new Map();
+  order(gates).forEach((p) => gatePl.set(p.id, put(pr.xy(p.lat, p.lng), p.label, 9.4 / zs, 6 / zs)));
+  order(lots).forEach((p) => lotPl.set(p.id, put(pr.xy(p.lat, p.lng), p.label, 10.6 / zs, 6.5 / zs)));
+  order(alts).forEach((a) => altPl.set(a.i, put(a.xy, '우회', 9.2 / zs, 6 / zs)));
+
+  /* 7. 핀 그리기: 우회(뒤) → 입구 → 주차장(앞) */
+  alts.forEach((a) => {
+    const g = altPl.get(a.i);
+    out.push(`<circle cx="${a.xy.x.toFixed(1)}" cy="${a.xy.y.toFixed(1)}" r="${2.6 / zs}" fill="#2F6BFF"/>`);
     out.push(bubble(g.x, g.y, '우회', {
-      fill: '#fff', stroke: '#2F6BFF', ink: '#23408F', size: 9, weight: 800,
-      dash: '3.5 2.5', active, pin: 'alt' + a.i, cls: 'mp mpAlt', w: g.w,
+      fill: '#F4F7FF', stroke: '#2F6BFF', ink: '#23408F', size: 9.2 / zs, pad: 6 / zs, zs,
+      dash: `${3.5 / zs} ${2.5 / zs}`, active: o.active === 'alt' + a.i, pin: 'alt' + a.i, cls: 'mp mpAlt',
       anchor: g.moved ? a.xy : null, aria: `우회 주차장 ${a.name}`
     }));
   });
 
-  /* 입구 */
-  gatePlaced.forEach(({ p, g }) => {
-    const q = pr.xy(p.lat, p.lng);
-    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.2" fill="#1D2B3A"/>`);
+  gates.forEach((p) => {
+    const g = gatePl.get(p.id), q = pr.xy(p.lat, p.lng);
+    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${2.8 / zs}" fill="#1D2B3A" stroke="#fff" stroke-width="${1.2 / zs}"/>`);
     out.push(bubble(g.x, g.y, p.label, {
-      fill: '#1D2B3A', stroke: '#1D2B3A', ink: '#fff', size: 9.2, weight: 800,
-      active: o.active === p.id, pin: p.id, cls: 'mp mpGate', w: g.w,
-      anchor: g.moved ? q : null, aria: p.name
+      fill: '#1D2B3A', stroke: '#1D2B3A', ink: '#FFFFFF', size: 9.4 / zs, pad: 6 / zs, zs,
+      active: o.active === p.id, pin: p.id, cls: 'mp mpGate', anchor: g.moved ? q : null, aria: p.name
     }));
   });
 
-  /* 주차장 (앞) */
-  lotPlaced.forEach(({ p, g }) => {
-    const q = pr.xy(p.lat, p.lng);
+  lots.forEach((p) => {
+    const g = lotPl.get(p.id), q = pr.xy(p.lat, p.lng);
     const ink = p.blocked ? '#8B9AA8' : statusInk(p.pct);
-    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="2.4" fill="${ink}"/>`);
+    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${3 / zs}" fill="${ink}" stroke="#fff" stroke-width="${1.4 / zs}"/>`);
     out.push(bubble(g.x, g.y, p.label, {
-      fill: '#fff', stroke: ink, ink: '#0D1B2A', size: o.active === p.id ? 10.6 : 10, weight: 800,
-      active: o.active === p.id, pin: p.id, cls: 'mp mpLot', w: g.w,
-      anchor: g.moved ? q : null, aria: `${p.name} ${p.cap ? p.cap + '면' : ''}`
+      fill: o.active === p.id ? '#0D1B2A' : '#FFFFFF',
+      stroke: o.active === p.id ? '#0D1B2A' : ink,
+      ink: o.active === p.id ? '#FFFFFF' : '#0D1B2A',
+      size: (o.active === p.id ? 10.8 : 10.2) / zs, pad: 6.5 / zs, zs, dot: o.active === p.id ? null : ink,
+      active: o.active === p.id, pin: p.id, cls: 'mp mpLot', anchor: g.moved ? q : null,
+      aria: `${p.name} ${p.cap ? p.cap + '면' : ''}`
     }));
   });
 
-
-  /* 북쪽·축척 (미니 지도에선 생략) */
+  /* 8. 북쪽 화살표 */
   if (!o.mini) {
-    out.push(`<g transform="translate(${MAPW - 22},24)">
-      <path d="M0 -9 L5.5 6 L0 2.6 L-5.5 6 Z" fill="#5A6B7B"/>
-      <text y="17" text-anchor="middle" font-size="9" font-weight="800" fill="#5A6B7B">N</text>
-    </g>`);
-    const target = [1000, 500, 300, 200, 100, 50];
-    let m = 100;
-    for (const c of target) { const pxc = c * pr.k; if (pxc >= 36 && pxc <= 100) { m = c; break; } }
-    const px = m * pr.k;
-    const by = H - 16;
-    out.push(`<g transform="translate(12,${by})">
-      <path d="M0 0 H${px.toFixed(1)}" stroke="#5A6B7B" stroke-width="2" stroke-linecap="round"/>
-      <path d="M0 -3.5 V0 M${px.toFixed(1)} -3.5 V0" stroke="#5A6B7B" stroke-width="2" stroke-linecap="round"/>
-      <text x="${(px + 5).toFixed(1)}" y="3.5" font-size="8.6" font-weight="800" fill="#5A6B7B">${m}m</text>
+    const nx2 = MAPW / z * 0 + vx + vw - 18 / zs, ny2 = vy + 20 / zs;
+    out.push(`<g transform="translate(${nx2.toFixed(1)},${ny2.toFixed(1)})">
+      <circle r="${10 / zs}" fill="#FFFFFF" opacity=".85"/>
+      <path d="M0 ${-6.4 / zs} L${4 / zs} ${4 / zs} L0 ${1.8 / zs} L${-4 / zs} ${4 / zs} Z" fill="#5A6B7B"/>
+      <text y="${9.4 / zs}" text-anchor="middle" font-size="${6.4 / zs}" font-weight="700" fill="#5A6B7B">N</text>
     </g>`);
   }
 
-  return `<svg class="map" viewBox="0 0 ${MAPW} ${H}" preserveAspectRatio="xMidYMid meet"
-    role="group" aria-label="${esc(v.name)} 주차장 안내 지도">${out.join('')}</svg>`;
+  return `<svg class="map" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}"
+    data-mw="${MAPW}" data-mh="${H}" data-z="${z}" data-cx="${ccx.toFixed(2)}" data-cy="${ccy.toFixed(2)}"
+    preserveAspectRatio="xMidYMid slice" role="group" aria-label="${esc(v.name)} 주차장 안내 지도">${out.join('')}</svg>`;
 }

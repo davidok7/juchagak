@@ -326,7 +326,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 
 .card{background:#fff; border-radius:22px; padding:14px 16px; margin-top:12px; box-shadow:var(--shadow)}
 .mapBox .mapStage{height:258px; margin:0 -6px; overflow:hidden}
-.mapStage.short{height:258px; margin:0 -6px; overflow:hidden}
+.mapStage.short{height:auto; aspect-ratio:360/300; margin:0 -6px; overflow:hidden}
 .mapStage svg{width:100%; height:100%; display:block}
 .mapNote{margin-top:6px; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.5; text-align:center}
 .mapStage{position:relative}
@@ -546,3 +546,263 @@ a.cta.ghost{border:1px solid #E9EFF4}
 @media (prefers-reduced-motion:reduce){
   *{animation:none !important; transition:none !important}
 }
+
+/* =========================================================================
+   v4 — 지역/종류 섹터 · 4탭 · 실제 도로 지도 · 요금 계산기 · 드로어
+   (v3의 화이트 톤·고딕 타이포(Pretendard 계열) 그대로, 굵기는 700~800까지)
+   ========================================================================= */
+
+/* 상단 바: ☰ + 브랜드 + 퀵액션 */
+.bar{gap:6px}
+.iconbtn.menu{margin-left:-6px}
+.back{margin-left:-6px}
+.bar .brandName{font-weight:700}
+.app.sub .brand .mark{display:none}
+
+/* 4탭 */
+.tabbar{grid-template-columns:repeat(4,1fr)}
+.tab{font-size:10px; font-weight:600}
+.tab span{white-space:nowrap}
+.tab.on{font-weight:700}
+
+/* ---------------------------------------------- 지역·종류 섹터 (홈 상단) */
+.sectorBar{margin-top:2px}
+.sectors{display:flex; gap:6px; overflow-x:auto; margin:0 -16px; padding:2px 16px 4px;
+  scrollbar-width:none}
+.sectors::-webkit-scrollbar{display:none}
+.sector{
+  flex:0 0 auto; height:31px; padding:0 12px; border-radius:999px;
+  border:1px solid var(--line); background:#fff;
+  font-family:var(--font); font-size:11.5px; font-weight:600; color:var(--ink2);
+  white-space:nowrap; cursor:pointer; transition:.15s;
+}
+.sector .n{font-size:10px; font-weight:600; color:var(--ink3); margin-left:3px}
+.sector.on{background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700}
+.sector.on .n{color:rgba(255,255,255,.6)}
+.sectorRow{display:flex; align-items:center; gap:7px; margin-top:2px}
+.sectorRow > b{flex:0 0 26px; font-size:10px; font-weight:700; color:var(--ink3); letter-spacing:.02em}
+
+/* ------------------------------------------------------------------ 날짜 칩 */
+/* 요일 + 날짜 + 행사 배지를 누르기 전부터 한눈에 — 잘리지 않게 폭·여백 확보 */
+.when{margin-top:10px}
+.dates{gap:7px; padding:2px 22px 4px 0; margin-right:-16px;
+  -webkit-mask-image:none; mask-image:none; scroll-padding-left:16px}
+.date{
+  flex:0 0 auto; min-width:62px; height:54px; padding:7px 10px 6px;
+  border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  border:1px solid var(--line); background:#fff; cursor:pointer; overflow:hidden; transition:.16s;
+}
+.date b{font-size:13px; font-weight:700; color:var(--ink); letter-spacing:-.03em; line-height:1.1;
+  font-variant-numeric:tabular-nums; white-space:nowrap}
+.date .dn{font-size:10.5px; font-weight:600; color:var(--ink3); letter-spacing:-.01em; line-height:1.15;
+  font-variant-numeric:tabular-nums; white-space:nowrap}
+.date .drow{display:flex; align-items:center; gap:4px; white-space:nowrap}
+.date .evb{display:inline-block; font-size:8.5px; font-weight:700; letter-spacing:-.01em;
+  color:#23408F; background:rgba(47,107,255,.12); border-radius:5px; padding:1px 4px; line-height:1.35}
+.date.on{background:var(--ink); border-color:var(--ink)}
+.date.on b, .date.on .dn{color:#fff}
+.date.ev:not(.on) b{color:var(--brand2)}
+.date.on .evb{background:rgba(255,255,255,.2); color:#fff}
+.date.ev:not(.on){border-color:rgba(47,107,255,.3); background:#F5F8FF}
+
+/* ------------------------------------------------------- 결론 영역: 행사 줄 */
+.vEvent{
+  margin-top:9px; display:flex; align-items:center; gap:7px; min-width:0;
+  padding:8px 10px; border-radius:13px;
+  background:linear-gradient(100deg, rgba(47,107,255,.09), rgba(15,181,166,.09));
+  border:1px solid rgba(47,107,255,.14);
+}
+.vEvent .evK{flex:0 0 auto; font-size:9.5px; font-weight:700; color:#23408F; background:#fff;
+  border-radius:6px; padding:2px 5px; letter-spacing:-.01em}
+.vEvent .evT{flex:1 1 auto; min-width:0; font-size:11.5px; font-weight:700; color:#16305C;
+  letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.vEvent .evT em{font-style:normal; font-weight:600; color:#3A5378}
+.vEvent .evA{flex:0 0 auto; font-size:10.5px; font-weight:700; color:#0B8C82; white-space:nowrap}
+.vEvent.warn{background:linear-gradient(100deg, rgba(255,176,32,.14), rgba(255,77,79,.10));
+  border-color:rgba(255,176,32,.28)}
+.vEvent.warn .evK{color:#8A5200}
+.vEvent.warn .evA{color:#B26A00}
+
+/* --------------------------------------------------------- 4요소 번호 고정 */
+.bread4 .bk .n{display:inline-block; margin-right:4px; color:var(--brand); font-weight:700}
+.b4h .n{display:inline-block; margin-right:3px; color:var(--brand); font-weight:700}
+
+/* --------------------------------------------------------- STEP 1→2→3 도식 */
+.stepsWrap{margin-top:2px}
+.steps{display:grid; grid-template-columns:1fr 14px 1fr 14px 1fr; align-items:stretch; gap:0}
+.step{
+  background:var(--soft); border:1px solid #E9EFF4; border-radius:14px;
+  padding:9px 9px 10px; min-width:0; display:flex; flex-direction:column; gap:1px;
+}
+.step .sk{font-size:8.5px; font-weight:700; color:#0B8C82; letter-spacing:.04em}
+.step .sh{font-size:9px; font-weight:600; color:var(--ink3); margin-top:1px}
+.step .sv{font-size:11.5px; font-weight:700; color:var(--ink); letter-spacing:-.03em;
+  line-height:1.25; margin-top:2px; word-break:keep-all}
+.step .ss{font-size:9.5px; font-weight:500; color:var(--ink2); line-height:1.35; margin-top:2px; word-break:keep-all}
+.step.s1{border-color:rgba(29,43,58,.18); background:#F4F6F9}
+.step.s2{border-color:rgba(15,181,166,.28); background:#F1FAF8}
+.step.s3{border-color:rgba(47,107,255,.18); background:#F4F7FF}
+.sArrow{display:grid; place-items:center; color:#B9C6D2}
+.sArrow svg{width:12px; height:12px}
+
+/* 체크리스트 */
+.checkList{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:7px}
+.checkList li{display:flex; gap:7px; font-size:11.5px; font-weight:500; color:var(--ink2); line-height:1.5}
+.checkList li .ck{flex:0 0 auto; width:14px; height:14px; margin-top:1px; border-radius:50%;
+  background:rgba(15,181,166,.14); color:#0B8C82; display:grid; place-items:center; font-size:9px; font-weight:700}
+
+/* ------------------------------------------------------------------ 드로어 */
+.drawer{position:fixed; inset:0; z-index:70}
+.drawer[hidden]{display:none}
+.drawerBack{position:absolute; inset:0; background:rgba(9,20,32,.42); animation:fade .18s ease-out}
+.drawerPanel{
+  position:absolute; left:0; top:0; bottom:0; width:min(86%,336px);
+  display:flex; flex-direction:column; background:#fff;
+  border-radius:0 24px 24px 0; box-shadow:18px 0 50px rgba(9,20,32,.24);
+  animation:slideIn .26s cubic-bezier(.2,.85,.2,1);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+@keyframes slideIn{from{transform:translateX(-102%)} to{transform:none}}
+.drHead{display:flex; align-items:flex-start; justify-content:space-between; gap:8px;
+  padding:calc(16px + env(safe-area-inset-top)) 18px 12px}
+.drHead h2{font-size:17px; font-weight:700; letter-spacing:-.035em}
+.drHead p{margin-top:3px; font-size:11px; font-weight:500; color:var(--ink3)}
+.drHead .x{flex:0 0 auto; height:28px; padding:0 12px; border:0; border-radius:999px;
+  background:var(--soft); color:var(--ink2); font-size:11.5px; font-weight:700; cursor:pointer}
+.drBody{flex:1 1 auto; min-height:0; overflow-y:auto; padding:0 14px 22px}
+.drBody h3{font-size:10.5px; font-weight:700; color:var(--ink3); letter-spacing:.04em; margin:14px 4px 7px}
+.drItem{
+  display:flex; align-items:center; gap:9px; width:100%; padding:10px 11px; margin-bottom:6px;
+  border:1px solid var(--line); border-radius:13px; background:#fff; cursor:pointer; text-align:left;
+}
+.drItem .di{flex:0 0 auto; width:26px; height:26px; border-radius:9px; background:var(--soft);
+  display:grid; place-items:center; font-size:12px}
+.drItem .dt{flex:1; min-width:0; font-size:12.5px; font-weight:600; color:var(--ink); letter-spacing:-.02em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.drItem .dc{flex:0 0 auto; font-size:10.5px; font-weight:600; color:var(--ink3)}
+.drItem.on{border-color:var(--ink); background:var(--ink)}
+.drItem.on .dt{color:#fff} .drItem.on .dc{color:rgba(255,255,255,.65)}
+.drItem.on .di{background:rgba(255,255,255,.14)}
+.drNote{margin:14px 4px 0; font-size:10px; font-weight:500; color:var(--ink3); line-height:1.6}
+.drVenues{display:flex; flex-direction:column; gap:7px}
+.drV{display:flex; align-items:center; gap:9px; width:100%; padding:8px; border:1px solid var(--line);
+  border-radius:14px; background:#fff; cursor:pointer; text-align:left}
+.drV .th{flex:0 0 auto; width:40px; height:40px; border-radius:11px; overflow:hidden; background:var(--soft)}
+.drV .th img{width:100%; height:100%; object-fit:cover}
+.drV .vm{flex:1; min-width:0}
+.drV .vm b{display:block; font-size:12.5px; font-weight:700; letter-spacing:-.03em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.drV .vm span{display:block; font-size:10px; font-weight:500; color:var(--ink3);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+/* --------------------------------------------------------------- 지도 화면 */
+.mapStage{position:relative; -webkit-user-select:none; user-select:none}
+.mapStage.tall{touch-action:none; -webkit-user-select:none; user-select:none}
+.mapStage.tall svg{touch-action:none}
+.mapStage.grabbing{cursor:grabbing}
+.mapStage.tall{flex:1 1 auto; min-height:0}
+.mapPage{padding:0}
+.mapTop{padding:2px 0 5px}
+.mapBottomSheet{border-radius:22px 22px 0 0}
+.zoomCtl{
+  position:absolute; right:11px; bottom:14px; display:flex; flex-direction:column; gap:1px;
+  background:#fff; border-radius:13px; overflow:hidden; z-index:5;
+  box-shadow:0 4px 16px rgba(13,27,42,.18);
+}
+.zoomCtl button{width:42px; height:40px; border:0; background:#fff; font-size:19px; font-weight:500;
+  color:var(--ink); cursor:pointer; display:grid; place-items:center; line-height:1}
+.zoomCtl button + button{border-top:1px solid var(--line)}
+.zoomCtl button:active{background:var(--soft)}
+.zoomPct{
+  position:absolute; right:11px; top:11px; z-index:5;
+  height:24px; padding:0 9px; border-radius:999px; background:rgba(255,255,255,.94);
+  border:1px solid var(--line); display:grid; place-items:center;
+  font-size:10px; font-weight:700; color:var(--ink2); font-variant-numeric:tabular-nums;
+}
+.mapOverlay{position:absolute; left:10px; bottom:12px; z-index:4; display:flex; flex-direction:column; gap:5px; pointer-events:none}
+.legend{
+  background:rgba(255,255,255,.95); border:1px solid var(--line); border-radius:11px;
+  padding:7px 9px; display:flex; flex-direction:column; gap:4px;
+  box-shadow:0 2px 10px rgba(13,27,42,.08);
+}
+.legend div{display:flex; align-items:center; gap:6px; font-size:9.5px; font-weight:600; color:var(--ink2); white-space:nowrap}
+.lgDot{width:9px; height:9px; border-radius:50%; flex:0 0 auto; box-shadow:0 0 0 1.6px #fff}
+.lgDash{width:15px; height:0; border-top:2.4px dashed #2F6BFF; flex:0 0 auto}
+.lgRoute{width:15px; height:0; border-top:3px solid #0EA79A; flex:0 0 auto}
+.lgGate{width:9px; height:9px; border-radius:2.5px; background:#1D2B3A; flex:0 0 auto}
+.mapAttr{position:absolute; right:10px; bottom:2px; z-index:4; font-size:7.5px; font-weight:500;
+  color:#8B9AA8; background:rgba(255,255,255,.7); padding:1px 4px; border-radius:4px; pointer-events:none}
+.mapHint{
+  position:absolute; left:50%; top:10px; transform:translateX(-50%); z-index:4;
+  background:rgba(13,27,42,.78); color:#fff; font-size:10px; font-weight:600;
+  padding:5px 11px; border-radius:999px; opacity:0; transition:opacity .3s; pointer-events:none;
+}
+.mapHint.show{opacity:1}
+
+/* 지도 미리보기 (홈) */
+.miniMap{position:relative; height:auto; aspect-ratio:360/210}
+.miniMap .mapBadge{position:absolute; left:10px; top:10px; height:23px; padding:0 9px; border-radius:999px;
+  background:rgba(255,255,255,.95); border:1px solid var(--line); display:grid; place-items:center;
+  font-size:9.5px; font-weight:700; color:var(--ink2)}
+
+/* 핀 카드 STEP 요약 */
+.pcSteps{margin-top:9px; display:flex; align-items:center; gap:5px; font-size:10px; font-weight:600; color:var(--ink2); min-width:0}
+.pcSteps b{font-weight:700; color:var(--ink)}
+.pcSteps .ar2{color:#B9C6D2}
+
+/* ------------------------------------------------------------- 요금 계산기 */
+.calcTop{padding-top:2px}
+.calcCard{background:#fff; border-radius:22px; padding:15px 16px 16px; box-shadow:var(--shadow); margin-top:11px}
+.calcLabel{font-size:10.5px; font-weight:700; color:var(--ink3); letter-spacing:.02em}
+.calcLotRow{display:flex; gap:7px; overflow-x:auto; margin:7px 0 0; padding-bottom:2px}
+.calcLot{flex:0 0 auto; height:34px; padding:0 12px; border-radius:11px; border:1px solid var(--line);
+  background:#fff; font-size:11.5px; font-weight:600; color:var(--ink2); cursor:pointer; white-space:nowrap}
+.calcLot.on{background:var(--ink); border-color:var(--ink); color:#fff; font-weight:700}
+.hoursRow{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px}
+.hBtn{height:38px; border-radius:11px; border:1px solid var(--line); background:#fff;
+  font-size:12px; font-weight:600; color:var(--ink2); cursor:pointer; font-variant-numeric:tabular-nums}
+.hBtn.on{background:rgba(15,181,166,.13); border-color:rgba(15,181,166,.45); color:#0B8C82; font-weight:700}
+.calcResult{margin-top:13px; border-radius:18px; background:linear-gradient(140deg,#0D1B2A,#1D3B4F);
+  padding:15px 16px 16px; color:#fff}
+.calcResult .crK{font-size:10.5px; font-weight:600; color:rgba(255,255,255,.6)}
+.calcResult .crV{font-size:27px; font-weight:700; letter-spacing:-.045em; margin-top:3px;
+  font-variant-numeric:tabular-nums; line-height:1.1}
+.calcResult .crS{margin-top:5px; font-size:11px; font-weight:500; color:rgba(255,255,255,.72); line-height:1.5}
+.saveRow{display:flex; align-items:center; gap:8px; margin-top:11px; padding:9px 11px; border-radius:12px;
+  background:rgba(22,196,127,.14); border:1px solid rgba(22,196,127,.28)}
+.saveRow b{font-size:12px; font-weight:700; color:#0E9C68}
+.saveRow span{font-size:11px; font-weight:500; color:var(--ink2)}
+.cmpTable{margin-top:11px; display:flex; flex-direction:column; gap:6px}
+.cmp{display:flex; align-items:center; gap:8px; padding:9px 11px; border-radius:12px;
+  border:1px solid var(--line); background:#fff; cursor:pointer; text-align:left; width:100%}
+.cmp.on{border-color:var(--ink); box-shadow:0 0 0 1.5px rgba(13,27,42,.08)}
+.cmp .cn{flex:1; min-width:0; font-size:11.5px; font-weight:600; color:var(--ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cmp .ct{flex:0 0 auto; font-size:11.5px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums}
+.cmp .cz{flex:0 0 auto; font-size:9px; font-weight:700; color:#0B8C82; background:rgba(15,181,166,.13);
+  border-radius:5px; padding:2px 5px}
+.cmp .cz.up{color:#B26A00; background:rgba(255,176,32,.16)}
+
+/* 데이터 없음 안내 */
+.emptyBox{padding:16px 14px; border-radius:16px; background:var(--soft);
+  font-size:11.5px; font-weight:500; color:var(--ink2); line-height:1.6; text-align:center}
+
+/* 정보 시트: API 현황 */
+.apiRow{display:flex; align-items:flex-start; gap:8px; padding:7px 0; border-bottom:1px solid var(--line)}
+.apiRow:last-child{border-bottom:0}
+.apiRow .an{flex:1; min-width:0; font-size:11.5px; font-weight:600; color:var(--ink); line-height:1.4}
+.apiRow .an span{display:block; font-size:10px; font-weight:500; color:var(--ink3); margin-top:1px}
+.apiSt{flex:0 0 auto; font-size:9px; font-weight:700; border-radius:5px; padding:2px 5px; height:16px}
+.apiSt.on{background:rgba(22,196,127,.15); color:#0E9C68}
+.apiSt.key{background:rgba(255,176,32,.18); color:#8A5200}
+
+/* 넓은 화면(폴드·태블릿) */
+@media (min-width:520px){
+  .app{max-width:480px}
+  .shell{max-width:480px}
+}
+
+/* 섹터 행 안에서는 음수 마진을 쓰지 않습니다(가로 오버플로 방지) */
+.sectorRow .sectors{margin:0; padding:2px 4px 4px 0; flex:1 1 auto; min-width:0}
+.venue b{max-width:74px}
+.emptyBox b{color:var(--ink); font-weight:700}

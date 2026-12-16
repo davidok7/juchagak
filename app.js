@@ -1,8 +1,9 @@
 /* =========================================================================
-   주차각 v3 · app.js
-   - 홈(신호등 + 기본빵 4요소) → 상세 페이지로 슬라이드 전환
-   - 주차장 안내 지도(자체 벡터) 탭 → 핀을 누르면 아래 카드가 그 핀으로 바뀜
-   - 우회 주차장 카드 → 상세(도보 동선 지도)
+   주차각 v4 · app.js
+   - 홈(섹터 필터 · 날짜 · 신호등 결론 + 행사 시간 · 4요소) → 상세 슬라이드 전환
+   - 주차지도(도로·공원·동선·핀·범례, 확대/이동/핀치) → 핀 카드
+   - 우회·카페, 요금계산기 탭
+   - ☰ 드로어: 지역별 · 종류별 섹터
    ========================================================================= */
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -10,13 +11,17 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
-const ASSET = {
-  olpark:  { hero: 'assets/olpark.jpg',  thumb: 'assets/olpark-t.jpg',  c1: '#2F6BFF', c2: '#86D8FF', short: '올림픽공원' },
-  jamsil:  { hero: 'assets/jamsil.jpg',  thumb: 'assets/jamsil-t.jpg',  c1: '#0FA3B1', c2: '#9AE6D4', short: '잠실운동장' },
-  gocheok: { hero: 'assets/gocheok.jpg', thumb: 'assets/gocheok-t.jpg', c1: '#6C5CE7', c2: '#BBAAFF', short: '고척돔' },
-  coex:    { hero: 'assets/coex.jpg',    thumb: 'assets/coex-t.jpg',    c1: '#FF8A3D', c2: '#FFCE8A', short: '코엑스' },
-  yeouido: { hero: 'assets/yeouido.jpg', thumb: 'assets/yeouido-t.jpg', c1: '#E4572E', c2: '#FFB08A', short: '여의도' }
+const SHORT = {
+  olpark: '올림픽공원', jamsil: '잠실', gocheok: '고척돔', coex: '코엑스',
+  yeouido: '여의도', sac: '예술의전당', bexco: '벡스코', seoulgrand: '서울대공원'
 };
+const shortOf = (v) => SHORT[v.id] || v.name;
+
+const ASSET = {};
+function assetOf(id) {
+  if (!ASSET[id]) ASSET[id] = { hero: 'assets/' + id + '.jpg', thumb: 'assets/' + id + '-t.jpg', short: '거점' };
+  return ASSET[id];
+}
 
 const state = {
   venId: 'olpark',
@@ -30,16 +35,24 @@ const state = {
   depth: 0,
   mapFilter: 'all',
   mapPin: null,
-  zoom: 1
+  zoom: 1,
+  mx: null,
+  my: null,
+  region: 'all',
+  type: 'all',
+  altTab: 'alts',
+  calcLot: null,
+  calcHours: 2,
+  extra: 0
 };
 
 const ROUTES = {
   home:  { title: '주차각', root: true },
   map:   { title: '주차장 지도', root: true },
-  alts:  { title: '우회 주차장', root: true },
+  alts:  { title: '우회·카페', root: true },
+  calc:  { title: '요금계산기', root: true },
   venue: { title: '상세' },
-  alt:   { title: '우회 주차장' },
-  cafes: { title: '주변 카페' }
+  alt:   { title: '우회 주차장' }
 };
 
 /* ------------------------------------------------------------------ 시간 */
@@ -58,6 +71,7 @@ function hhmm(min) {
 }
 const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const md = (d) => `${new Date(d + 'T00:00:00').getMonth() + 1}/${new Date(d + 'T00:00:00').getDate()}`;
+const dayOf = (d) => DAY_KO[new Date(d + 'T00:00:00').getDay()];
 
 /* -------------------------------------------------------------- 거리/위치 */
 function haversine(a, b) {
@@ -108,7 +122,7 @@ function parkedFraction(e, minute) {
   const d = cdf(DEPART, minute - toMin(e.end));
   return Math.max(0, a - d);
 }
-const eventsOn = (v, date) => v.events.filter((e) => e.date === date);
+const eventsOn = (v, date) => (v.events || []).filter((e) => e.date === date);
 
 function weatherFactor(hour, date) {
   const wx = state.wx;
@@ -124,13 +138,13 @@ function weatherFactor(hour, date) {
 }
 
 function occupancy(v, date, hour) {
-  const base = v.capacity * v.curve[dayType(date)][hour] / 100;
+  const curve = (v.curve && v.curve[dayType(date)]) || v.curve.weekday;
+  const base = v.capacity * curve[hour] / 100;
   const t = hour * 60 + 30;
   let ev = 0;
   eventsOn(v, date).forEach((e) => { ev += e.cars * parkedFraction(e, t); });
   const mult = weatherFactor(hour, date).mult;
-  const raw = (base + ev) * mult;
-  return { pct: clamp(Math.round(raw / v.capacity * 100), 0, 100) };
+  return { pct: clamp(Math.round((base + ev) * mult / v.capacity * 100), 0, 100) };
 }
 function series(v, date) {
   return Array.from({ length: 24 }, (_, h) => ({ h, ...occupancy(v, date, h) }));
@@ -140,7 +154,6 @@ function liveNowPct(v, date) {
   return clamp(Math.round(state.live.parking / v.capacity * 100), 0, 100);
 }
 
-/* ------------------------------------------------------- 지금 상태 한 덩어리 */
 function statusNow(v, date) {
   const now = new Date();
   const today = date === isoDate();
@@ -160,45 +173,63 @@ function statusNow(v, date) {
 
 function computeVerdict(v, date) {
   const st = statusNow(v, date);
-  if (st.blocked) {
-    return { tone: 'blocked', word: '주차 불가', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`, meta: '우회 주차장 3곳으로 안내할게요' };
-  }
   const openMin = toMin(v.openFrom || '00:00');
   const arriveFor = (h, lead) => Math.max(openMin - 30, h * 60 - lead);
+  const curMin = new Date().getHours() * 60 + new Date().getMinutes();
   const metaNow = st.today
     ? `지금 ${st.pct}%${st.live ? ` · 실시간 ${state.live.parking.toLocaleString()}대` : ''} · 최고 ${st.peak.pct}% (${pad(st.peak.h)}시)`
     : `최고 ${st.peak.pct}% (${pad(st.peak.h)}시) · 예상`;
-  const curMin = new Date().getHours() * 60 + new Date().getMinutes();
 
+  if (st.blocked) {
+    return { tone: 'blocked', word: '주차 불가', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`,
+      meta: '우회 주차장으로 안내할게요', arrive: null };
+  }
   if (st.peakLevel.k === 4) {
     if (st.today && st.pct >= 90) {
-      return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요', meta: `지금 ${st.pct}%${st.live ? ' 실시간' : ''}` };
+      return { tone: 'bad', word: '만차', line: '지금 만차예요 · 우회주차를 보세요',
+        meta: `지금 ${st.pct}%${st.live ? ' 실시간' : ''}`, arrive: null };
     }
     const arrive = arriveFor(st.peak.h, 90);
     const past = st.today && arrive <= curMin;
-    return {
-      tone: 'bad', word: '만차',
+    return { tone: 'bad', word: '만차',
       line: past ? `${pad(st.peak.h)}시부터 만차예요 · 우회주차를 보세요` : `${hhmm(arrive)}까지 도착하면 여유`,
-      meta: metaNow
-    };
+      meta: metaNow, arrive };
   }
   if (st.peakLevel.k === 3) {
     const arrive = arriveFor(st.peak.h, 60);
     const past = st.today && arrive <= curMin;
-    return {
-      tone: 'warn', word: '혼잡',
+    return { tone: 'warn', word: '혼잡',
       line: past ? '지금이 가장 붐벼요' : `${hhmm(arrive)}까지 도착하면 한산해요`,
-      meta: metaNow
-    };
+      meta: metaNow, arrive };
   }
   if (st.peakLevel.k === 2) {
-    return { tone: 'ok', word: '보통', line: st.today ? `${pad(st.peak.h)}시 ${st.peak.pct}%까지 올라요` : `${pad(st.peak.h)}시에 가장 붐벼요`, meta: metaNow };
+    const arrive = arriveFor(st.peak.h, 30);
+    return { tone: 'ok', word: '보통',
+      line: st.today ? `${pad(st.peak.h)}시 ${st.peak.pct}%까지 올라요` : `${pad(st.peak.h)}시에 가장 붐벼요`,
+      meta: metaNow, arrive };
   }
-  return { tone: 'ok', word: '여유', line: st.today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요', meta: metaNow };
+  return { tone: 'ok', word: '여유', line: st.today ? '지금 여유로워요 · 바로 가도 좋아요' : '하루 종일 여유로워요',
+    meta: metaNow, arrive: null };
+}
+
+/* 행사일 결론 줄: 행사명 + 시작~종료 + 추천 도착 */
+function eventStrip(v, date, ver) {
+  const evs = eventsOn(v, date);
+  if (!evs.length) return '';
+  const main = evs.slice().sort((a, b) => b.cars - a.cars)[0];
+  const extra = evs.length - 1;
+  const arrive = ver.arrive;
+  const tone = (ver.tone === 'bad' || ver.tone === 'blocked' || ver.tone === 'warn') ? ' warn' : '';
+  return `<div class="vEvent${tone}">
+    <span class="evK">${main.hall}</span>
+    <span class="evT">${main.title} <em>${main.start}~${main.end}</em>${extra > 0 ? ` <em>+${extra}</em>` : ''}</span>
+    ${arrive ? `<span class="evA">${hhmm(arrive)}까지 도착</span>` : '<span class="evA">우회 주차</span>'}
+  </div>`;
 }
 
 /* ------------------------------------------------------------ 기본빵 4요소 */
-const venue = () => VENUES.find((v) => v.id === state.venId);
+const venue = () => VENUES.find((v) => v.id === state.venId) || VENUES[0];
+
 function mven(v) {
   const m = Object.assign({}, v, V3[v.id] || {});
   const st = statusNow(v, state.date);
@@ -223,17 +254,32 @@ function seatsOf(v, date) {
 
 function breadHTML(v, date, big) {
   const mv = mven(v);
-  const p = mv.price || { main: v.fee, sub: '', note: '' };
-  const e = mv.entry || { gate: '', lot: '', walk: '', note: '' };
+  const p = mv.price || { main: v.fee, sub: '', note: '', short: '' };
+  const e = mv.entry || { gate: '–', lot: '–', walk: '', note: '' };
   const s = seatsOf(v, date);
   const st = statusNow(v, date);
   const cls = big ? 'bread4 big4' : 'bread4';
   return `<div class="${cls}">
-    <div class="bc bFee"><span class="bk">금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
-    <div class="bc bPath"><span class="bk">진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
-    <div class="bc bSeat"><span class="bk">자리</span><b>${s.main}</b><i>${s.sub}</i></div>
-    <div class="bc bBusy"><span class="bk">붐빔</span><b>${st.blocked ? '불가' : st.level.label} · ${pad(st.peak.h)}시 피크</b><i>최고 ${st.peak.pct}%</i></div>
+    <div class="bc bFee"><span class="bk"><i class="n">①</i>금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
+    <div class="bc bPath"><span class="bk"><i class="n">②</i>진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
+    <div class="bc bSeat"><span class="bk"><i class="n">③</i>자리</span><b>${s.main}</b><i>${s.sub}</i></div>
+    <div class="bc bBusy"><span class="bk"><i class="n">④</i>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%</i></div>
   </div>`;
+}
+
+/* STEP 1 → 2 → 3 */
+function stepsHTML(v) {
+  const mv = mven(v);
+  const st = (mv.steps || []).slice(0, 3);
+  if (!st.length) return '';
+  const arrow = '<span class="sArrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l7 8-7 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  return `<div class="steps">${st.map((s, i) => `
+      <div class="step s${i + 1}">
+        <span class="sk">${s.k}</span>
+        <span class="sh">${s.h}</span>
+        <span class="sv">${s.v}</span>
+        <span class="ss">${s.s}</span>
+      </div>${i < st.length - 1 ? arrow : ''}`).join('')}</div>`;
 }
 
 /* -------------------------------------------------------------- 길안내 URL */
@@ -245,9 +291,9 @@ function navUrls(name, lat, lng) {
     web: `https://map.kakao.com/link/to/${n},${lat},${lng}`
   };
 }
-function navButtons(name, lat, lng, small) {
+function navButtons(name, lat, lng) {
   const u = navUrls(name, lat, lng);
-  return `<div class="nav3 ${small ? 'sm' : ''}">
+  return `<div class="nav3">
     <a class="navBtn" href="${u.tmap}" aria-label="티맵으로 ${name} 길안내">
       <span class="ico tmap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c6 0 5-14 11-14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="5" cy="19" r="2.6" fill="currentColor"/></svg></span>
       <span>티맵</span></a>
@@ -282,11 +328,11 @@ let retryTimer = null;
 
 async function loadLive(isRetry = false) {
   const chip = $('#liveChip');
-  chip.classList.add('spin');
+  if (chip) chip.classList.add('spin');
   state.hour = new Date().getHours();
   let weather = null, parking = null, mode = 'fail';
 
-  if (typeof window.initialData !== 'undefined') {
+  if (typeof window.initialData !== 'undefined' || location.protocol.startsWith('http')) {
     try {
       const r = await fetch('api/live', { cache: 'no-store' });
       if (r.ok) {
@@ -294,8 +340,15 @@ async function loadLive(isRetry = false) {
         weather = j.weather || null;
         parking = (j.parking && typeof j.parking.olpark === 'number') ? j.parking.olpark : null;
         if (weather) mode = 'backend';
+        if (Array.isArray(j.sources)) {
+          j.sources.forEach((s) => {
+            const p = PUBLIC_SOURCES.find((x) => x.id === s.id);
+            if (p) p.status = s.status;
+          });
+        }
+        state.extra = Array.isArray(j.venues_extra) ? j.venues_extra.length : 0;
       }
-    } catch (e) { /* 백엔드 없음 — 직접 호출로 */ }
+    } catch (e) { /* 백엔드 없음 — 직접 호출 */ }
   }
 
   if (!weather) {
@@ -322,9 +375,9 @@ async function loadLive(isRetry = false) {
 
   state.live = { weather, parking, at: (gotWx || gotPark) ? new Date() : (state.live.at || new Date()), mode };
   state.wx = normalizeWeather(weather);
-  chip.classList.remove('spin');
+  if (chip) chip.classList.remove('spin');
   renderLiveChips();
-  render();
+  render(null);
 
   const failed = !gotWx || !gotPark;
   if (failed && !isRetry) {
@@ -336,6 +389,7 @@ async function loadLive(isRetry = false) {
 
 function renderLiveChips() {
   const chip = $('#liveChip'), txt = $('#liveTxt'), wxChip = $('#wxChip');
+  if (!chip) return;
   const { weather, at } = state.live;
   chip.classList.remove('on', 'fail');
   if (weather && at) {
@@ -348,17 +402,14 @@ function renderLiveChips() {
   wxChip.textContent = weather ? `${Math.round(weather.current.temperature_2m)}°` : '–';
 }
 
-/* ------------------------------------------------------------------- 라우터 */
-function go(route) {
-  location.hash = '#/' + route;
-}
-
+/* ------------------------------------------------------------------ 라우터 */
+const navStack = [];
+function go(route) { location.hash = '#/' + route; }
 function parseHash() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home';
   const [route, arg] = h.split('/');
   return { route: ROUTES[route] ? route : 'home', arg };
 }
-
 function onRoute() {
   const prev = state.depth;
   const prevRoute = state.route;
@@ -368,91 +419,132 @@ function onRoute() {
   state.depth = ROUTES[route].root ? 0 : 1;
   const dir = state.depth > prev ? 'push' : state.depth < prev ? 'pop' : 'fade';
   if (route === 'alt') state.mapPin = null;
-  if (route !== 'map') state.zoom = 1;
+  if (route !== 'map') { state.zoom = 1; state.mx = null; state.my = null; }
   if (state.depth > prev && ROUTES[prevRoute] && ROUTES[prevRoute].root) navStack.push(prevRoute);
-  render(dir);
-  $('#view').scrollTop = 0;
   window.scrollTo(0, 0);
+  render(dir);
+  const view = $('#view');
+  if (view) view.scrollTop = 0;
 }
 
-const navStack = [];
-
 /* ------------------------------------------------------------------- 렌더 */
-let animClass = '';
-
 function render(dir) {
   const view = $('#view');
+  if (!view) return;
   const v = venue();
   let html = '';
-
   if (state.route === 'home') html = homeHTML(v);
   else if (state.route === 'map') html = mapPageHTML(v);
   else if (state.route === 'alts') html = altsHTML(v);
+  else if (state.route === 'calc') html = calcHTML(v);
   else if (state.route === 'venue') html = venueHTML(v);
   else if (state.route === 'alt') html = altDetailHTML(v, Number(state.arg || 0));
-  else if (state.route === 'cafes') html = cafesHTML(v);
 
   view.innerHTML = html;
   view.classList.toggle('noscroll', state.route === 'map');
   document.getElementById('app').classList.toggle('sub', state.depth > 0);
   $('#backBtn').hidden = state.depth === 0;
-  $('#barTitle').textContent = state.depth === 0 ? '주차각' : (ROUTES[state.route].title === '상세' ? ASSET[v.id].short : ROUTES[state.route].title);
+  $('#menuBtn').hidden = state.depth > 0;
+  const t = ROUTES[state.route].title;
+  $('#barTitle').textContent = state.depth === 0 ? '주차각'
+    : (state.route === 'venue' ? v.name : (state.route === 'alt' ? '우회 주차장' : t));
+
   $$('#tabbar .tab').forEach((b) => {
     const on = (state.route === 'map' && b.dataset.tab === 'map')
       || (state.route === 'alts' && b.dataset.tab === 'alts')
-      || (['home', 'venue', 'cafes', 'alt'].includes(state.route) && b.dataset.tab === 'home');
+      || (state.route === 'calc' && b.dataset.tab === 'calc')
+      || (['home', 'venue', 'alt'].includes(state.route) && b.dataset.tab === 'home');
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', String(on));
   });
-  if (state.zoom !== 1 && state.route === 'map') applyZoom();
 
   if (dir && dir !== 'fade') {
-    animClass = dir === 'push' ? 'anim-push' : 'anim-pop';
     view.classList.remove('anim-push', 'anim-pop');
     void view.offsetWidth;
-    view.classList.add(animClass);
-  } else if (dir === 'fade') {
+    view.classList.add(dir === 'push' ? 'anim-push' : 'anim-pop');
+  } else {
     view.classList.remove('anim-push', 'anim-pop');
   }
   bindPage();
+  if (state.route === 'map') { bindMapGestures(); updateZoomBadge(); }
 }
 
-/* 미니 지도에는 추천 입구와 추천 주차장만 (핀 겹침 없이 크게) */
+/* 미니 지도에는 추천 입구와 추천 주차장만 */
 function miniVenue(mv) {
   const keep = new Set([(mv.route || {}).from, (mv.route || {}).to].filter(Boolean));
   return Object.assign({}, mv, { pins: (mv.pins || []).filter((p) => keep.has(p.id)), alts: [] });
+}
+
+/* ----------------------------------------------------------- 섹터(지역·종류) */
+const regionsOf = (v) => v.regions || [];
+const typesOf = (v) => v.types || [];
+function filteredVenues() {
+  return VENUES.filter((v) => (state.region === 'all' || regionsOf(v).includes(state.region))
+    && (state.type === 'all' || typesOf(v).includes(state.type)));
+}
+function regionName(id) { const r = REGIONS.find((x) => x.id === id); return r ? r.name : '전체'; }
+function typeName(id) { const t = TYPES.find((x) => x.id === id); return t ? t.name : '전체'; }
+function typeLabels(v) { return typesOf(v).map(typeName).join(' · '); }
+
+function sectorRows() {
+  const regs = [{ id: 'all', name: '전체 지역' }].concat(REGIONS);
+  const tys = [{ id: 'all', name: '전체 종류' }].concat(TYPES);
+  const cntR = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => regionsOf(v).includes(id)).length);
+  const cntT = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => typesOf(v).includes(id)).length);
+  return `
+  <div class="sectorBar">
+    <div class="sectorRow"><b>지역</b>
+      <div class="sectors" role="group" aria-label="지역 선택">
+        ${regs.map((r) => `<button class="sector ${state.region === r.id ? 'on' : ''}" type="button"
+          data-act="region" data-r="${r.id}" aria-pressed="${state.region === r.id}">${r.name}<span class="n">${cntR(r.id)}</span></button>`).join('')}
+      </div>
+    </div>
+    <div class="sectorRow"><b>종류</b>
+      <div class="sectors" role="group" aria-label="종류 선택">
+        ${tys.map((t) => `<button class="sector ${state.type === t.id ? 'on' : ''}" type="button"
+          data-act="type" data-t="${t.id}" aria-pressed="${state.type === t.id}">${t.name}<span class="n">${cntT(t.id)}</span></button>`).join('')}
+      </div>
+    </div>
+  </div>`;
 }
 
 /* --------------------------------------------------------------- 홈 화면 */
 function homeHTML(v) {
   const st = statusNow(v, state.date);
   const ver = computeVerdict(v, state.date);
-  const a = ASSET[v.id];
+  const a = assetOf(v.id);
   const mv = mven(v);
-  const nextAlt = v.alts[0];
-  const w = walkMin(v, nextAlt);
-  const cafe = v.cafes[0];
-  const cw = walkMin(v, cafe);
+  const list = filteredVenues();
+  const nextAlt = (v.alts || [])[0];
+  const w = nextAlt ? walkMin(v, nextAlt) : null;
+  const cafe = (v.cafes || [])[0];
+  const cw = cafe ? walkMin(v, cafe) : null;
 
   return `
-  <section class="pick">
-    <div class="secHead"><h2>어디 가나요?</h2><span class="secTag">5개 거점</span></div>
-    <div class="rail" id="venueRail" role="group" aria-label="거점 선택">${venueChips(v)}</div>
+  ${sectorRows()}
+
+  <section class="pick" style="margin-top:8px">
+    <div class="secHead"><h2>어디 가나요?</h2>
+      <span class="secTag">${list.length}곳 · ${regionName(state.region)} · ${typeName(state.type)}</span></div>
+    <div class="rail" id="venueRail" role="group" aria-label="거점 선택">${venueChips(list, v)}</div>
+    ${list.length ? '' : `<div class="emptyBox" style="margin:8px 0 4px">이 조합에 해당하는 거점이 없습니다. <b>${v.name}</b> 화면을 그대로 보여드릴게요.<br>
+      <button class="more wide" type="button" data-act="resetfilter" style="margin-top:8px">전체 거점 보기</button></div>`}
   </section>
 
   <section class="when">
-    <div class="secHead"><h2>언제 가나요?</h2><span class="secTag">${md(state.date)} ${DAY_KO[new Date(state.date + 'T00:00:00').getDay()]}요일</span></div>
+    <div class="secHead"><h2>언제 가나요?</h2>
+      <span class="secTag">${md(state.date)} ${dayOf(state.date)}요일${eventsOn(v, state.date).length ? ' · 행사' : ''}</span></div>
     <div class="rail dates" id="dateRail" role="group" aria-label="날짜 선택">${dateChips(v)}</div>
   </section>
 
   <article class="heroCard" data-tone="${ver.tone}">
-    <div class="heroPhoto" style="background:linear-gradient(140deg,${a.c1},${a.c2})">
+    <div class="heroPhoto" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
       <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
       <div class="shade"></div>
       <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
       <div class="heroTitle">
         <h1>${v.name}</h1>
-        <p>${v.sub}</p>
+        <p>${typeLabels(v)} · ${v.sub}</p>
       </div>
     </div>
     <div class="heroBody">
@@ -464,6 +556,7 @@ function homeHTML(v) {
           <p class="vMeta">${ver.meta}</p>
         </div>
       </div>
+      ${eventStrip(v, state.date, ver)}
       ${breadHTML(v, state.date)}
       <div class="heroCta">
         <button class="cta" type="button" data-act="page" data-route="venue">상세 동선·요금 보기</button>
@@ -473,53 +566,58 @@ function homeHTML(v) {
   </article>
 
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
-    <div class="miniMap">${mapSVG(mv, { H: 226, mini: true, filter: 'lot', active: (mv.route || {}).to || null })}</div>
+    <div class="miniMap">
+      <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
+      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null })}
+    </div>
     <div class="mpFoot">
-      <div><b>주차장 안내 지도</b><span>입구 → 추천 주차장 → 우회 3곳</span></div>
+      <div><b>주차장 안내 지도</b><span>도로·공원 위에 입구 → 추천 주차장 동선</span></div>
       <span class="mpGo">열기</span>
     </div>
   </div>
 
-  <article class="listCard">
-    <div class="cardTop"><b>만차면 여기</b><span>도보 ${w.min != null ? w.min + '분' : '10분+'} · ${nextAlt.cap.toLocaleString()}면</span></div>
+  ${nextAlt ? `<article class="listCard">
+    <div class="cardTop"><b>만차면 여기</b><span>도보 ${w.min != null ? w.min + '분' : '10분+'}${nextAlt.cap ? ' · ' + nextAlt.cap.toLocaleString() + '면' : ''}</span></div>
     <button class="rowBtn" type="button" data-act="alt" data-i="0" aria-label="${nextAlt.name} 상세 보기">
       <span class="rank">1</span>
-      <span class="rowMain">
-        <b>${nextAlt.name}</b>
-        <em>${nextAlt.fee.replace(/\\([^)]*\\)/g, '').split('·')[0].trim()} · ${nextAlt.hours.split('·')[0].trim()}</em>
-      </span>
+      <span class="rowMain"><b>${nextAlt.name}</b>
+        <em>${nextAlt.fee.replace(/\([^)]*\)/g, '').split('·')[0].trim()} · ${nextAlt.hours.split('·')[0].trim()}</em></span>
       <span class="ar">›</span>
     </button>
     <button class="more" type="button" data-act="page" data-route="alts">우회 주차장 ${v.alts.length}곳 전체 보기</button>
-  </article>
+  </article>` : `<article class="listCard">
+    <div class="cardTop"><b>만차면 여기</b><span>확인 중</span></div>
+    <p class="evNone" style="padding:4px 0 8px">${v.altPending || '이 거점은 우회 주차장을 아직 확인하지 못했습니다.'}</p>
+  </article>`}
 
-  <article class="listCard">
+  ${cafe ? `<article class="listCard">
     <div class="cardTop"><b>일찍 왔다면</b><span>도보 ${cw.min != null ? cw.min + '분' : '10분+'}</span></div>
-    <button class="rowBtn" type="button" data-act="page" data-route="cafes" aria-label="주변 카페 보기">
+    <button class="rowBtn" type="button" data-act="page" data-route="alts" aria-label="주변 카페 보기">
       <span class="rank cafe">☕</span>
       <span class="rowMain"><b>${cafe.name}</b><em>${cafe.addr}</em></span>
       <span class="ar">›</span>
     </button>
-    <button class="more" type="button" data-act="page" data-route="cafes">주변 카페 ${v.cafes.length}곳</button>
-  </article>
+    <button class="more" type="button" data-act="page" data-route="alts">주변 카페 ${v.cafes.length}곳</button>
+  </article>` : ''}
 
   <p class="footNote">금액·면수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
+  <p class="footNote">지도 형상 © OpenStreetMap contributors (ODbL)</p>
   `;
 }
 
-function venueChips(v) {
-  return VENUES.map((x) => {
-    const a = ASSET[x.id];
+function venueChips(list, v) {
+  return list.map((x) => {
+    const a = assetOf(x.id);
     const on = x.id === v.id;
     const st = statusNow(x, state.date);
     const dot = st.blocked ? '#8B9AA8' : toneColor(st.level.tone);
     return `<button class="venue ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}"
       aria-pressed="${on}" aria-label="${x.name} 주차각 보기">
-      <span class="th" style="background:linear-gradient(140deg,${a.c1},${a.c2})">
+      <span class="th" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
         <img src="${a.thumb}" alt="${x.name} 사진" onerror="this.remove()" />
         <i class="vdot" style="background:${dot}"></i>
       </span>
-      <b>${a.short}</b>
+      <b>${shortOf(x)}</b>
     </button>`;
   }).join('');
 }
@@ -528,18 +626,19 @@ function dateChips(v) {
   const today = isoDate();
   const tomorrow = isoDate(new Date(Date.now() + 864e5));
   const base = Array.from({ length: 7 }, (_, i) => isoDate(new Date(Date.now() + i * 864e5)));
-  const extra = [...new Set(v.events.map((e) => e.date))]
+  const extra = [...new Set((v.events || []).map((e) => e.date))]
     .filter((d) => !base.includes(d) && d >= today).sort().slice(0, 3);
   const days = [...base, ...extra];
   return days.map((d) => {
-    const dObj = new Date(d + 'T00:00:00');
-    const hasEv = v.events.some((e) => e.date === d);
-    const label = d === today ? '오늘' : d === tomorrow ? '내일' : extra.includes(d) ? '행사' : DAY_KO[dObj.getDay()] + '요일';
+    const hasEv = (v.events || []).some((e) => e.date === d);
+    const dn = d === today ? '오늘·' + dayOf(d) : d === tomorrow ? '내일·' + dayOf(d) : dayOf(d);
     const on = d === state.date;
     return `<button class="date ${on ? 'on' : ''} ${hasEv ? 'ev' : ''}" type="button"
       data-act="date" data-d="${d}" aria-pressed="${on}"
-      aria-label="${dObj.getMonth() + 1}월 ${dObj.getDate()}일 ${label}">
-      <b>${label}</b><span>${md(d)}</span></button>`;
+      aria-label="${md(d)} ${dayOf(d)}요일${hasEv ? ' 행사 있음' : ''}">
+      <b>${md(d)}</b>
+      <span class="drow"><span class="dn">${dn}</span>${hasEv ? '<i class="evb">행사</i>' : ''}</span>
+    </button>`;
   }).join('');
 }
 
@@ -548,49 +647,67 @@ function venueHTML(v) {
   const mv = mven(v);
   const st = statusNow(v, state.date);
   const s = seatsOf(v, state.date);
-  const a = ASSET[v.id];
-  const p = mv.price;
-  const e = mv.entry;
+  const p = mv.price || { main: v.fee, sub: '', note: '' };
+  const e = mv.entry || { gate: '–', lot: '–', walk: '', note: '' };
   const ver = computeVerdict(v, state.date);
 
   return `
-  <div class="subHero" style="background:linear-gradient(140deg,${a.c1},${a.c2})">
-    <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
+  <div class="subHero" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
+    <img src="${assetOf(v.id).hero}" alt="${v.name} 사진" onerror="this.remove()" />
     <div class="shade"></div>
     <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${ver.word}</b></span>
-    <div class="heroTitle"><h1>${v.name}</h1><p>${v.sub}</p></div>
+    <div class="heroTitle"><h1>${v.name}</h1><p>${typeLabels(v)} · ${v.sub}</p></div>
   </div>
+
+  <section class="card" style="margin-top:0">
+    <div class="verdict2">
+      <div class="light" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
+      <div class="vTxt">
+        <p class="vWord">${ver.word}</p>
+        <p class="vLine">${ver.line}</p>
+        <p class="vMeta">${ver.meta}</p>
+      </div>
+    </div>
+    ${eventStrip(v, state.date, ver)}
+  </section>
 
   <section class="big4Wrap">
     <div class="b4" data-kind="fee">
-      <div class="b4h"><span class="b4i">₩</span>금액</div>
+      <div class="b4h"><i class="n">①</i>금액</div>
       <div class="b4m">${p.main}</div>
       <p class="b4s">${p.sub}</p>
       <p class="b4n">${p.note}</p>
     </div>
     <div class="b4" data-kind="path">
-      <div class="b4h"><span class="b4i">↱</span>위치 & 진입 동선</div>
+      <div class="b4h"><i class="n">②</i>위치 & 진입 동선</div>
       <div class="b4m">${e.gate} → ${e.lot}</div>
       <p class="b4s">${e.walk}</p>
       <p class="b4n">${e.note}</p>
     </div>
     <div class="b4" data-kind="seat">
-      <div class="b4h"><span class="b4i">P</span>자리</div>
+      <div class="b4h"><i class="n">③</i>자리</div>
       <div class="b4m">${s.main}</div>
       <p class="b4s">${s.sub}</p>
       <div class="seatBar"><i style="width:${Math.max(4, 100 - st.pct)}%;--c:${toneColor(s.tone)}"></i></div>
     </div>
     <div class="b4" data-kind="busy">
-      <div class="b4h"><span class="b4i">●</span>붐빔</div>
+      <div class="b4h"><i class="n">④</i>붐빔</div>
       <div class="b4m">${st.blocked ? '주차 불가' : st.level.label}</div>
-      <p class="b4s">${st.blocked ? '공연일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}</p>
+      <p class="b4s">${st.blocked ? '행사일 통대관' : `${pad(st.peak.h)}시 최고 ${st.peak.pct}%`}</p>
       <div class="light big" aria-hidden="true"><span class="lamp l1"></span><span class="lamp l2"></span><span class="lamp l3"></span></div>
     </div>
   </section>
 
+  <section class="card stepsWrap">
+    <div class="cardTop"><b>진입 동선 3단계</b><span>입구 → 주차 → 도보</span></div>
+    ${stepsHTML(v)}
+  </section>
+
   <section class="card mapBox">
     <div class="cardTop"><b>주차장 안내 지도</b><span>핀을 눌러보세요</span></div>
-    <div class="mapStage short" id="mapStage">${mapSVG(mv, { H: 280, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from })}</div>
+    <div class="mapStage short" id="mapStage" data-map-h="300">
+      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from })}
+    </div>
     <p class="mapNote">${mv.mapNote || ''}</p>
     <button class="more wide" type="button" data-act="page" data-route="map">지도 크게 보기</button>
   </section>
@@ -604,6 +721,11 @@ function venueHTML(v) {
     <div class="cardTop"><b>행사</b><span>${st.events.length ? st.events.length + '건' : '없음'}</span></div>
     ${eventsHTML(v)}
   </section>
+
+  ${(mv.check || []).length ? `<section class="card">
+    <div class="cardTop"><b>입·출차 실전 체크</b><span>${v.name}</span></div>
+    <ul class="checkList">${mv.check.map((c) => `<li><span class="ck">✓</span><span>${c}</span></li>`).join('')}</ul>
+  </section>` : '' }
 
   <section class="card">
     <div class="cardTop"><b>길안내</b><span>${v.anchor.label}</span></div>
@@ -619,7 +741,7 @@ function stripHTML(v) {
   const today = state.date === isoDate();
   const blocked = eventsOn(v, state.date).some((e) => e.blocksLot);
   if (blocked) {
-    return `<div class="blockedNote">공연 준비로 주차장을 일반 차량에 열지 않는 날이에요 · 우회주차 3곳을 보세요</div>`;
+    return `<div class="blockedNote">공연 준비로 주차장을 일반 차량에 열지 않는 날이에요 · 우회주차를 보세요</div>`;
   }
   const peak = s.reduce((a, b) => (b.pct > a.pct ? b : a), s[0]);
   const sel = state.pickHour;
@@ -644,49 +766,58 @@ function stripHTML(v) {
 function eventsHTML(v) {
   const evs = eventsOn(v, state.date);
   if (!evs.length) {
-    const next = v.events.filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-    return next
-      ? `<button class="evNext" type="button" data-act="date" data-d="${next.date}">
+    const next = (v.events || []).filter((e) => e.date > state.date).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    if (next) {
+      return `<button class="evNext" type="button" data-act="date" data-d="${next.date}">
            <span class="tag2">다음 행사</span>
-           <span class="t">${md(next.date)} ${DAY_KO[new Date(next.date + 'T00:00:00').getDay()]}</span>
+           <span class="t">${md(next.date)} ${dayOf(next.date)}</span>
            <span class="n">${next.title}</span><span class="ar">›</span>
-         </button>`
-      : `<p class="evNone">이 날짜엔 확인된 행사가 없어요</p>`;
+         </button>
+         <p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}</p>`;
+    }
+    return `<p class="evNone">${(mven(v).evNote) || '이 날짜엔 확인된 행사가 없어요'}</p>`;
   }
-  return evs.slice(0, 4).map((e) => `<div class="ev">
-      <span class="t">${e.start}</span>
+  return evs.slice(0, 6).map((e) => `<div class="ev">
+      <span class="t">${e.start}~${e.end}</span>
       <span class="n">${e.title}</span>
       <span class="h">${e.hall}</span>
-    </div>`).join('');
+    </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}</p>`;
 }
 
 /* --------------------------------------------------------------- 지도 페이지 */
 function mapPageHTML(v) {
   const mv = mven(v);
   const pin = currentPin(v);
+  const list = filteredVenues();
   return `
   <div class="mapPage">
     <div class="mapTop">
-      <div class="rail mini" role="group" aria-label="거점 선택">${VENUES.map((x) => {
-        const a = ASSET[x.id];
-        const on = x.id === v.id;
-        return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
-          <span class="mth" style="background:linear-gradient(140deg,${a.c1},${a.c2})"><img src="${a.thumb}" alt="" onerror="this.remove()" /></span>
-          ${a.short}</button>`;
-      }).join('')}</div>
-      <div class="filters" role="group" aria-label="지도 필터">
+      <div class="filters" style="padding:2px 16px 6px">
+        <button class="filter" type="button" data-act="drawer" aria-label="지역·종류 메뉴">☰ 섹터</button>
         ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
           `<button class="filter ${state.mapFilter === k ? 'on' : ''}" type="button" data-act="filter" data-f="${k}" aria-pressed="${state.mapFilter === k}">${t}</button>`).join('')}
       </div>
     </div>
 
-    <div class="mapStage tall" id="mapStage">
-      ${mapSVG(mv, { H: 420, active: state.mapPin, filter: state.mapFilter })}
+    <div class="mapStage tall" id="mapStage" data-map-h="430">
+      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, z: state.zoom, cx: state.mx, cy: state.my })}
+      <div class="zoomPct" id="zoomPct">100%</div>
+      <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
+      <div class="mapOverlay">
+        <div class="legend" aria-hidden="true">
+          <div><span class="lgDot" style="background:#16C47F"></span>공식 주차장 (여유)</div>
+          <div><span class="lgDot" style="background:#FFB020"></span>혼잡 · <span class="lgDot" style="background:#FF4D4F"></span>만차</div>
+          <div><span class="lgDash"></span>우회 주차장</div>
+          <div><span class="lgGate"></span>진입 입구</div>
+          <div><span class="lgRoute"></span>추천 진입 동선</div>
+        </div>
+      </div>
       <div class="zoomCtl">
         <button type="button" data-act="zoom" data-z="in" aria-label="지도 확대">＋</button>
         <button type="button" data-act="zoom" data-z="out" aria-label="지도 축소">−</button>
         <button type="button" data-act="zoom" data-z="reset" aria-label="지도 원래대로">⌖</button>
       </div>
+      <div class="mapAttr">© OpenStreetMap</div>
     </div>
 
     <div class="pinCard" id="pinCard">${pinCardHTML(v, pin)}</div>
@@ -697,7 +828,7 @@ function currentPin(v) {
   if (!state.mapPin) return null;
   if (state.mapPin.startsWith('alt')) {
     const i = Number(state.mapPin.slice(3));
-    return v.alts[i] ? { kind: 'alt', i, data: v.alts[i] } : null;
+    return (v.alts || [])[i] ? { kind: 'alt', i, data: v.alts[i] } : null;
   }
   const p = (mven(v).pins || []).find((x) => x.id === state.mapPin);
   return p ? { kind: 'pin', data: p } : null;
@@ -708,7 +839,7 @@ function pinCardHTML(v, pin) {
   const rec = (mv.route || {}).to;
   if (!pin) {
     const p = (mv.pins || []).find((x) => x.id === rec) || (mv.pins || [])[0];
-    return p ? pinBodyHTML(v, p, true) : '';
+    return p ? pinBodyHTML(v, p, true) : '<p class="evNone">이 거점은 등록된 주차장 핀이 없습니다.</p>';
   }
   if (pin.kind === 'alt') {
     const a = pin.data;
@@ -740,6 +871,7 @@ function pinBodyHTML(v, p, isDefault) {
   const s = seatsOf(v, state.date);
   const isRec = p.id === rec;
   const navName = `${v.name} ${p.label}`;
+  const mvSteps = (mv.steps || []);
 
   if (p.kind === 'gate') {
     return `<div class="pcHead">
@@ -747,12 +879,7 @@ function pinBodyHTML(v, p, isDefault) {
         ${isDefault ? '' : '<button class="pcClose" type="button" data-act="pin" data-pin="" aria-label="닫기">×</button>'}
       </div>
       <p class="pcNote">${p.note}</p>
-      <div class="pc4">
-        <div><span>연결 구역</span><b>${(mv.entry || {}).lot || '–'}</b></div>
-        <div><span>진입 동선</span><b>${p.label} → ${(mv.entry || {}).lot || '–'}</b></div>
-        <div><span>자리</span><b>${s.main}</b></div>
-        <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label}</b></div>
-      </div>
+      ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
       <div class="pcAct">
         <a class="cta" href="${navUrls(navName, v.anchor.lat, v.anchor.lng).tmap}">티맵</a>
         <a class="cta ghost" href="${navUrls(navName, v.anchor.lat, v.anchor.lng).web}" target="_blank" rel="noopener">카카오맵</a>
@@ -765,11 +892,12 @@ function pinBodyHTML(v, p, isDefault) {
       ${isDefault ? '' : '<button class="pcClose" type="button" data-act="pin" data-pin="" aria-label="닫기">×</button>'}
     </div>
     <div class="pc4">
-      <div><span>금액</span><b>${mv.price.main}</b></div>
+      <div><span>금액</span><b>${(mv.price || {}).main || v.fee}</b></div>
       <div><span>진입</span><b>${p.gate === p.label ? p.label + ' 진입' : p.gate + ' → ' + p.label}</b></div>
       <div><span>자리</span><b>${p.cap ? '약 ' + Math.round(p.cap * (100 - st.pct) / 100).toLocaleString() + '면' : s.main}</b></div>
       <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
     </div>
+    ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
     <p class="pcNote">${p.note}</p>
     <div class="pcAct">
       <a class="cta" href="${navUrls(navName, v.anchor.lat, v.anchor.lng).tmap}">티맵</a>
@@ -778,12 +906,169 @@ function pinBodyHTML(v, p, isDefault) {
     </div>`;
 }
 
-function applyZoom() {
-  const svg = $('#mapStage svg');
-  if (!svg) return;
-  const H = 420;
-  const s = state.zoom;
-  svg.setAttribute('viewBox', `${(MAPW - MAPW / s) / 2} ${(H - H / s) / 2} ${MAPW / s} ${H / s}`);
+/* ---------------------------------------------------- 지도 확대·이동·핀치 */
+const ZOOM_STEPS = [1, 1.6, 2.4, 3.5];
+
+function mapHeight() {
+  const stage = $('#mapStage');
+  return Number(stage && stage.dataset.mapH) || 430;
+}
+function renderMapOnly() {
+  const stage = $('#mapStage');
+  if (!stage) return;
+  const v = mven(venue());
+  stage.querySelectorAll('svg').forEach((s) => s.remove());
+  stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
+    H: mapHeight(), active: state.mapPin, filter: state.mapFilter,
+    z: state.zoom, cx: state.mx, cy: state.my
+  }));
+  updateZoomBadge();
+}
+function updateZoomBadge() {
+  const el = $('#zoomPct');
+  if (el) el.textContent = Math.round(state.zoom * 100) + '%';
+}
+function applyViewBox(svg, x, y, w, h) {
+  const H = Number(svg.dataset.mh) || 430;
+  const vw = clamp(w, MAPW / 3.5, MAPW);
+  const vh = vw * h / w;
+  const cx = clamp(x, vw / 2, MAPW - vw / 2);
+  const cy = clamp(y, vh / 2, H - vh / 2);
+  svg.setAttribute('viewBox', `${(cx - vw / 2).toFixed(2)} ${(cy - vh / 2).toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+  state.zoom = MAPW / vw;
+  state.mx = cx; state.my = cy;
+  updateZoomBadge();
+}
+function bindMapGestures() {
+  const stage = $('#mapStage');
+  if (!stage || stage.dataset.bound === '1') { if (stage) stage.dataset.bound = '1'; return; }
+  stage.dataset.bound = '1';
+  let pts = new Map();
+  let st0 = null;
+  let lastTap = 0;
+
+  const rect = () => stage.getBoundingClientRect();
+  const vbOf = (svg) => {
+    const p = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    return { x: p[0], y: p[1], w: p[2], h: p[3] };
+  };
+  const scaleOf = (svg, vb) => Math.max(rect().width / vb.w, rect().height / vb.h);
+  const unitOf = (svg, vb) => 1 / scaleOf(svg, vb);
+
+  stage.addEventListener('pointerdown', (e) => {
+    const svg = stage.querySelector('svg');
+    if (!svg) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      st0 = { mode: 'pan', x: e.clientX, y: e.clientY, vb: vbOf(svg), moved: false };
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const vb = vbOf(svg);
+      const sc = scaleOf(svg, vb);
+      const r = rect();
+      const offX = (r.width - vb.w * sc) / 2, offY = (r.height - vb.h * sc) / 2;
+      st0 = {
+        mode: 'pinch', vb, d: Math.hypot(a.x - b.x, a.y - b.y), moved: true,
+        ux: vb.x + (mx - r.left - offX) / sc, uy: vb.y + (my - r.top - offY) / sc
+      };
+    }
+    stage.classList.add('grabbing');
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId) || !st0) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const svg = stage.querySelector('svg');
+    if (!svg) return;
+    if (st0.mode === 'pan' && pts.size === 1) {
+      const dx = e.clientX - st0.x, dy = e.clientY - st0.y;
+      if (Math.hypot(dx, dy) > 5) st0.moved = true;
+      if (!st0.moved) return;
+      const u = unitOf(svg, st0.vb);
+      applyViewBox(svg, st0.vb.x + st0.vb.w / 2 - dx * u, st0.vb.y + st0.vb.h / 2 - dy * u,
+        st0.vb.w, st0.vb.h);
+    } else if (st0.mode === 'pinch' && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const k = clamp(st0.d / d, MAPW / (st0.vb.w * 3.5), MAPW / (st0.vb.w * 1));
+      const nw = st0.vb.w * k, nh = st0.vb.h * k;
+      const r = rect();
+      const sc2 = Math.max(r.width / nw, r.height / nh);
+      const offX = (r.width - nw * sc2) / 2, offY = (r.height - nh * sc2) / 2;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const nx = st0.ux - (mx - r.left - offX) / sc2;
+      const ny = st0.uy - (my - r.top - offY) / sc2;
+      applyViewBox(svg, nx + nw / 2, ny + nh / 2, nw, nh);
+    }
+  });
+
+  const end = (e) => {
+    const svg = stage.querySelector('svg');
+    const moved = st0 && st0.moved;
+    pts.delete(e.pointerId);
+    stage.classList.remove('grabbing');
+    if (pts.size === 0) {
+      const tap = !moved;
+      st0 = null;
+      if (svg) {
+        /* 배율이 바뀌었으면 글자·핀 크기를 다시 계산해 그립니다 */
+        const vb = vbOf(svg);
+        const z = MAPW / vb.w;
+        if (Math.abs(z - Number(svg.dataset.z || 1)) > 0.02) {
+          state.zoom = z;
+          state.mx = vb.x + vb.w / 2;
+          state.my = vb.y + vb.h / 2;
+          renderMapOnly();
+        }
+      }
+      if (tap) {
+        const now = Date.now();
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        const pinEl = hit && hit.closest ? hit.closest('.mp[data-pin]') : null;
+        if (pinEl && pinEl.dataset.pin) {
+          stage.dataset.tapped = String(now);
+          lastTap = now;
+          selectPin(pinEl.dataset.pin);
+          return;
+        }
+        if (now - lastTap < 320) {
+          state.zoom = state.zoom >= 2.4 ? 1 : Math.min(3.5, state.zoom * 1.6);
+          if (state.zoom === 1) { state.mx = null; state.my = null; }
+          renderMapOnly();
+        }
+        lastTap = now;
+      }
+    } else {
+      st0 = null;
+    }
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('pointerleave', (e) => { if (pts.size <= 1) end(e); });
+
+  const stageEl = stage;
+  stageEl.addEventListener('dblclick', (e) => { e.preventDefault(); });
+  setTimeout(() => {
+    const h = $('#mapHint');
+    if (h) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 2600); }
+  }, 300);
+}
+
+function zoomAction(kind) {
+  if (kind === 'reset') {
+    state.zoom = 1; state.mx = null; state.my = null;
+  } else if (kind === 'in') {
+    const next = ZOOM_STEPS.find((z) => z > state.zoom + 0.01) || 3.5;
+    state.zoom = next;
+  } else {
+    const lower = ZOOM_STEPS.filter((z) => z < state.zoom - 0.01);
+    state.zoom = lower.length ? lower[lower.length - 1] : 1;
+    if (state.zoom === 1) { state.mx = null; state.my = null; }
+  }
+  renderMapOnly();
 }
 
 /* ------------------------------------------------------------- 우회 주차장 */
@@ -792,23 +1077,32 @@ function freeOf(v, a) {
   const peak = Math.max(...s.map((x) => x.pct));
   const isWeekend = ['saturday', 'sunday'].includes(dayType(state.date));
   const rain = weatherFactor(12, state.date).mult > 1;
-  return clamp(Math.round(a.freeBase + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
+  return clamp(Math.round((a.freeBase || 30) + (65 - peak) * 0.2 - (isWeekend ? 8 : 0) - (rain ? 5 : 0)), 3, 92);
 }
 
 function altsHTML(v) {
-  const a0 = ASSET[v.id];
+  const alts = v.alts || [];
+  const cafes = v.cafes || [];
+  const isAlt = state.altTab !== 'cafe';
+  const chips = filteredVenues();
   return `
   <div class="altsHead">
-    <div class="rail mini" role="group" aria-label="거점 선택">${VENUES.map((x) => {
-      const a = ASSET[x.id];
-      const on = x.id === v.id;
-      return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
-        <span class="mth" style="background:linear-gradient(140deg,${a.c1},${a.c2})"><img src="${a.thumb}" alt="" onerror="this.remove()" /></span>
-        ${a.short}</button>`;
-    }).join('')}</div>
-    <p class="altsLine">${v.name}이 만차일 때 · ${md(state.date)} 기준</p>
+    <div class="rail mini" role="group" aria-label="거점 선택" style="margin:0 -16px; padding:2px 16px 6px">
+      ${chips.map((x) => {
+        const a = assetOf(x.id);
+        const on = x.id === v.id;
+        return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
+          <span class="mth"><img src="${a.thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
+      }).join('')}
+    </div>
+    <div class="filters" style="padding:4px 0 8px">
+      <button class="filter ${isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="alts">우회 주차장 ${alts.length}</button>
+      <button class="filter ${!isAlt ? 'on' : ''}" type="button" data-act="alttab" data-t="cafe">주변 카페 ${cafes.length}</button>
+    </div>
+    <p class="altsLine">${v.name} · ${md(state.date)} ${dayOf(state.date)}요일 기준</p>
   </div>
-  ${v.alts.map((a, i) => {
+
+  ${isAlt ? (alts.length ? alts.map((a, i) => {
     const w = walkMin(v, a);
     const free = freeOf(v, a);
     const lv = free >= 55 ? LEVELS[0] : free >= 30 ? LEVELS[1] : free >= 12 ? LEVELS[2] : LEVELS[3];
@@ -821,7 +1115,7 @@ function altsHTML(v) {
       </button>
       <div class="alt4">
         <div><span>금액</span><b>${fee}</b></div>
-        <div><span>면수</span><b>${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''}</b></div>
+        <div><span>면수</span><b>${a.cap ? a.cap.toLocaleString() + '면' : '미공개'}</b></div>
         <div><span>빈자리</span><b style="color:${lv.color === 'var(--green)' ? '#0E9C68' : lv.color}">약 ${free}%</b></div>
         <div><span>운영</span><b>${a.hours.split('·')[0].trim()}</b></div>
       </div>
@@ -831,49 +1125,62 @@ function altsHTML(v) {
         <a class="cta ghost" href="${navUrls(a.name, a.lat, a.lng).tmap}">티맵</a>
       </div>
     </article>`;
-  }).join('')}
+  }).join('') : `<div class="emptyBox">${v.altPending || '이 거점의 우회 주차장은 아직 확인하지 못했습니다.'}</div>`) : (cafes.length ? cafes.map((c) => {
+    const w = walkMin(v, c);
+    return `<article class="cafeCard">
+      <div class="cafeTop"><b>${c.name}</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
+      <p class="cafeAddr">${c.addr}</p>
+      <p class="cafeNote">${c.note}</p>
+      <div class="altActions">
+        <a class="cta" href="${navUrls(c.name, c.lat, c.lng).tmap}">티맵</a>
+        <a class="cta ghost" href="${navUrls(c.name, c.lat, c.lng).web}" target="_blank" rel="noopener">카카오맵</a>
+      </div>
+    </article>`;
+  }).join('') : '<div class="emptyBox">이 거점 주변 카페는 아직 확인하지 못했습니다.</div>')}
+
   <p class="footNote">빈자리 %는 면수·요금·거리로 계산한 추정치예요 · 실시간 잔여면수 아님</p>
   <p class="footNote">출처: ${v.sources}</p>
   `;
 }
 
 function altDetailHTML(v, i) {
-  const a = v.alts[i] || v.alts[0];
+  const a = (v.alts || [])[i] || (v.alts || [])[0];
+  if (!a) return '<div class="emptyBox">우회 주차장 정보가 없습니다.</div>';
   const w = walkMin(v, a);
   const free = freeOf(v, a);
   const mv = mven(v);
   return `
-  <div class="subHero small" style="background:linear-gradient(140deg,${ASSET[v.id].c1},${ASSET[v.id].c2})">
+  <div class="subHero small" style="background:linear-gradient(140deg,#2F6BFF,#86D8FF)">
     <div class="heroTitle"><h1>${a.name}</h1><p>${a.kind} · ${a.addr}</p></div>
   </div>
 
   <section class="card mapBox">
     <div class="cardTop"><b>${v.name}에서 걷는 길</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
-    <div class="mapStage short">${mapSVG(mv, { H: 280, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i })}</div>
-    <p class="mapNote">파란 점선이 도보 동선, 초록 원이 거점 본체입니다. 핀 위치는 실제 좌표 기준 약도예요.</p>
+    <div class="mapStage short" data-map-h="300">${mapSVG(mv, { H: 300, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i })}</div>
+    <p class="mapNote">파란 점선이 도보 동선, 청록 영역이 거점 본체입니다. 핀 위치는 실제 좌표 기준이에요.</p>
   </section>
 
   <section class="big4Wrap">
     <div class="b4" data-kind="fee">
-      <div class="b4h"><span class="b4i">₩</span>금액</div>
+      <div class="b4h"><i class="n">①</i>금액</div>
       <div class="b4m">${a.fee.split('·')[0].trim()}</div>
       <p class="b4s">${a.fee.split('·').slice(1).join('·').trim() || '추가 요금 없음'}</p>
       <p class="b4n">${a.hours}</p>
     </div>
     <div class="b4" data-kind="path">
-      <div class="b4h"><span class="b4i">↱</span>위치 & 동선</div>
+      <div class="b4h"><i class="n">②</i>위치 & 동선</div>
       <div class="b4m">${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</div>
       <p class="b4s">${v.anchor.label} 기준 직선 ${w.m}m</p>
       <p class="b4n">${a.addr}</p>
     </div>
     <div class="b4" data-kind="seat">
-      <div class="b4h"><span class="b4i">P</span>자리</div>
+      <div class="b4h"><i class="n">③</i>자리</div>
       <div class="b4m">약 ${free}%</div>
-      <p class="b4s">${a.cap.toLocaleString()}면${a.capEst ? ' (추정)' : ''} · 추정</p>
+      <p class="b4s">${a.cap ? a.cap.toLocaleString() + '면' : '면수 미공개'}${a.capEst ? ' (추정)' : ''} · 추정</p>
       <div class="seatBar"><i style="width:${free}%;--c:${free >= 55 ? 'var(--green)' : free >= 30 ? 'var(--amber)' : 'var(--red)'}"></i></div>
     </div>
     <div class="b4" data-kind="busy">
-      <div class="b4h"><span class="b4i">●</span>이럴 때 씀</div>
+      <div class="b4h"><i class="n">④</i>이럴 때 씀</div>
       <div class="b4m">${a.kind}</div>
       <p class="b4s">${v.name} 만차·통대관일</p>
     </div>
@@ -891,25 +1198,198 @@ function altDetailHTML(v, i) {
   `;
 }
 
-/* ------------------------------------------------------------------ 카페 */
-function cafesHTML(v) {
+/* ------------------------------------------------------------- 요금계산기 */
+function lotOptions(v) {
+  const mv = mven(v);
+  const opts = [];
+  const officialFee = [mv.price?.main, mv.price?.sub].filter(Boolean).join(' · ') || v.fee;
+  const gates = (mv.pins || []).filter((p) => p.kind === 'lot');
+  if (gates.length) {
+    gates.forEach((p) => opts.push({
+      id: 'off:' + p.id, name: (p.label ? p.label + ' · ' : '') + '공식 주차장', kind: 'official', fee: officialFee
+    }));
+  } else {
+    opts.push({ id: 'off:main', name: '공식 주차장', kind: 'official', fee: officialFee });
+  }
+  (v.alts || []).forEach((a, i) => opts.push({
+    id: 'alt:' + i, name: '우회 · ' + a.name, kind: 'alt', fee: a.fee, idx: i
+  }));
+  return opts;
+}
+
+function calcHTML(v) {
+  const opts = lotOptions(v);
+  const sel = opts.find((o) => o.id === state.calcLot) || opts[0];
+  const minutes = state.calcHours * 60;
+  const rows = opts.map((o) => {
+    const r = parseFee(o.fee);
+    return { ...o, rule: r, won: feeFor(r, minutes) };
+  }).sort((a, b) => a.won - b.won);
+  const mine = rows.find((r) => r.id === (sel ? sel.id : '')) || rows[0];
+  const best = rows[0];
+  const diff = mine.won - best.won;
+  const mv = mven(v);
+  const cap = capText((mv.price || {}).sub || v.fee);
+
   return `
-  <div class="altsHead">
-    <p class="altsLine">${v.name} 근처 · 도보 10분 안쪽</p>
+  <div class="calcTop">
+    <div class="rail mini" role="group" aria-label="거점 선택" style="margin:0 -16px; padding:2px 16px 6px">
+      ${filteredVenues().map((x) => {
+        const on = x.id === v.id;
+        return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
+          <span class="mth"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
+      }).join('')}
+    </div>
   </div>
-  ${v.cafes.map((c) => {
-    const w = walkMin(v, c);
-    return `<article class="cafeCard">
-      <div class="cafeTop"><b>${c.name}</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
-      <p class="cafeAddr">${c.addr}</p>
-      <p class="cafeNote">${c.note}</p>
-      <div class="altActions">
-        <a class="cta" href="${navUrls(c.name, c.lat, c.lng).tmap}">티맵</a>
-        <a class="cta ghost" href="${navUrls(c.name, c.lat, c.lng).web}" target="_blank" rel="noopener">카카오맵</a>
-      </div>
-    </article>`;
-  }).join('')}
+
+  <div class="calcCard">
+    <span class="calcLabel">주차장 (공식 vs 우회)</span>
+    <div class="calcLotRow">
+      ${opts.map((o) => `<button class="calcLot ${mine.id === o.id ? 'on' : ''}" type="button" data-act="calclot" data-lot="${o.id}">
+        ${o.kind === 'alt' ? '우회 · ' + (o.name.split('· ')[1] || o.name) : (o.name.split(' · ')[0] || o.name)}</button>`).join('')}
+    </div>
+    <div style="margin-top:13px"><span class="calcLabel">머무는 시간</span></div>
+    <div class="hoursRow">
+      ${[1, 2, 3, 4, 6, 8, 12].concat([0.5]).sort((a, b) => a - b).map((h) => `<button class="hBtn ${state.calcHours === h ? 'on' : ''}" type="button" data-act="calch" data-h="${h}">
+        ${h < 1 ? '30분' : h + '시간'}</button>`).join('')}
+    </div>
+    <div class="calcResult">
+      <div class="crK">${state.calcHours < 1 ? '30분' : state.calcHours + '시간'} 기준 추정 요금 · ${mine.kind === 'alt' ? '우회' : '공식'}</div>
+      <div class="crV">${fmtWon(mine.won)}</div>
+      <div class="crS">${mine.rule.raw.replace(/·/g, ' · ')}${mine.rule.cap ? ' · 상한 적용' : ''}</div>
+    </div>
+    ${diff > 0 ? `<div class="saveRow"><b>${fmtWon(diff)} 절약</b><span>${best.name} 이용 시</span></div>`
+      : `<div class="saveRow"><b>이 거점 최저가</b><span>지금 고른 주차장이 가장 쌉니다</span></div>`}
+  </div>
+
+  <div class="calcCard">
+    <div class="cardTop" style="margin-bottom:8px"><b>같은 시간, 전체 비교</b><span>${cap || '상한 없음'}</span></div>
+    <div class="cmpTable">
+      ${rows.map((r) => `<button class="cmp ${mine.id === r.id ? 'on' : ''}" type="button" data-act="calclot" data-lot="${r.id}">
+        <span class="cn">${r.name}</span>
+        ${r.id === best.id && rows.length > 1 ? '<span class="cz">최저</span>' : (r.won > mine.won ? '<span class="cz up">+ ' + Math.round((r.won - best.won)).toLocaleString() + '</span>' : '')}
+        <span class="ct">${fmtWon(r.won)}</span>
+      </button>`).join('')}
+    </div>
+    <p class="b4n" style="margin-top:9px">요금은 운영기관 공개 문구로만 계산합니다. 할인·정액권(공연관객 정액 등)은 주차장에서 현장 확인하세요.</p>
+  </div>
+
+  ${(mv.check || []).length ? `<div class="calcCard">
+    <div class="cardTop" style="margin-bottom:8px"><b>출차 공략</b><span>${v.name}</span></div>
+    <ul class="checkList">${mv.check.map((c) => `<li><span class="ck">✓</span><span>${c}</span></li>`).join('')}</ul>
+  </div>` : ''}
+
+  <p class="footNote">출처: ${v.sources}</p>
   `;
+}
+
+/* ------------------------------------------------------------------ 드로어 */
+function renderDrawer() {
+  const body = $('#drBody');
+  if (!body) return;
+  const regs = [{ id: 'all', name: '전체 지역' }].concat(REGIONS);
+  const tys = [{ id: 'all', name: '전체 종류' }].concat(TYPES);
+  const cntR = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => regionsOf(v).includes(id)).length);
+  const cntT = (id) => (id === 'all' ? VENUES.length : VENUES.filter((v) => typesOf(v).includes(id)).length);
+  const list = filteredVenues();
+  body.innerHTML = `
+    <h3>지역</h3>
+    ${regs.map((r) => `<button class="drItem ${state.region === r.id ? 'on' : ''}" type="button" data-act="region" data-r="${r.id}">
+      <span class="di">${r.id === 'all' ? '◎' : '⌖'}</span>
+      <span class="dt">${r.name}</span><span class="dc">${cntR(r.id)}곳</span></button>`).join('')}
+    <h3>종류</h3>
+    ${tys.map((t) => `<button class="drItem ${state.type === t.id ? 'on' : ''}" type="button" data-act="type" data-t="${t.id}">
+      <span class="di">${({ all: '◇', arena: '▲', show: '♪', expo: '▦', shop: '▣', park: '❋' })[t.id]}</span>
+      <span class="dt">${t.name}</span><span class="dc">${cntT(t.id)}곳</span></button>`).join('')}
+    <h3>${regionName(state.region)} · ${typeName(state.type)} (${list.length})</h3>
+    <div class="drVenues">
+      ${list.map((x) => `<button class="drV" type="button" data-act="pickvenue" data-id="${x.id}">
+        <span class="th"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>
+        <span class="vm"><b>${x.name}</b><span>${regionName(regionsOf(x)[0])} · ${typeLabels(x)}</span></span>
+        <span class="dc">›</span>
+      </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
+    </div>
+    <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. 공공 API 키가 들어오면 서울·전국 주차장과 공연 일정이 같은 섹터에 자동으로 더해집니다.</p>
+  `;
+}
+function openDrawer() {
+  const d = $('#drawer');
+  if (!d) return;
+  renderDrawer();
+  d.hidden = false;
+  $('#menuBtn').setAttribute('aria-expanded', 'true');
+}
+function closeDrawer() {
+  const d = $('#drawer');
+  if (!d) return;
+  d.hidden = true;
+  $('#menuBtn').setAttribute('aria-expanded', 'false');
+}
+
+/* ------------------------------------------------------------- 정보 시트 */
+const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개' };
+
+function openSheet() {
+  const v = venue();
+  const w = state.wx;
+  const { parking, at, mode } = state.live;
+  const f = weatherFactor(state.hour, state.date);
+  const evs = eventsOn(v, state.date);
+  const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
+  const mv = mven(v);
+
+  $('#sheetBody').innerHTML = `
+    <h3>이 화면의 숫자</h3>
+    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo, 올림픽공원 주차대수 한국체육산업개발 공개 API.</p>
+    <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
+    <p><span class="tag guess">추정</span>우회 주차장 빈자리와 다른 거점의 잔여면수는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.</p>
+
+    <h3>지도</h3>
+    <p>화면 안의 지도는 <b>OpenStreetMap 실제 도로·공원·물 형상</b>을 거점 좌표 기준으로 투영해 그립니다. 확대(＋)는 100% → 160% → 240% → 350%로 커지고, 손가락으로 끌어 이동하거나 두 손가락으로 확대할 수 있습니다.</p>
+
+    <h3>지금 연결</h3>
+    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
+    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
+    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '연결 실패 — 예측으로 표시'}</span></div>
+    <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
+
+    <h3>연동 가능 공공 API 현황</h3>
+    <div>
+      ${PUBLIC_SOURCES.map((s) => `<div class="apiRow">
+        <span class="an">${s.name}<span>${s.scope} · ${s.feeds}</span></span>
+        <span class="apiSt ${s.status}">${s.status === 'on' ? '연결됨' : '키 필요'}</span>
+      </div>`).join('')}
+    </div>
+    <p style="margin-top:8px">키가 들어오면 백엔드가 같은 규격으로 값을 채우고, 지역·종류 섹터에 자동으로 병합됩니다. 지금은 연결된 두 곳(날씨·올림픽공원 주차)만 실시간으로 표시합니다.${state.extra ? ` <b>공공 API에서 ${state.extra}곳을 받아 두었습니다.</b>` : ''}</p>
+
+    <h3>${v.name}</h3>
+    <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
+    <div class="kv"><span>요금</span><span>${v.fee}</span></div>
+    <div class="kv"><span>운영</span><span>${v.hours}</span></div>
+    <div class="kv"><span>행사</span><span>${evs.length ? evs.map((e) => `${e.start}~${e.end} ${e.title} (${e.hall})`).join(' / ') : '이 날짜에 확인된 행사 없음'}</span></div>
+    <div class="kv"><span>메모</span><span>${mv.evNote || '–'}</span></div>
+
+    <h3>주차장 구역</h3>
+    <ul>${(mv.pins || []).filter((p) => p.kind === 'lot').map((p) => `<li><b>${p.label}</b> ${p.name} — ${p.cap ? p.cap.toLocaleString() + '면' : '면수 미공개'} · ${p.gate} 진입</li>`).join('')}</ul>
+
+    ${(v.alts || []).length ? `<h3>우회 주차장</h3>
+    <ul>${v.alts.map((a) => `<li><b>${a.name}</b> — ${a.cap ? a.cap.toLocaleString() + '면' : '면수 미공개'} · ${a.fee} · ${a.hours}<br>${a.why}</li>`).join('')}</ul>` : ''}
+
+    <h3>출처</h3>
+    <p>${v.sources}</p>
+    <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
+
+    <h3>알려진 제한</h3>
+    <p>서울시 공영주차장 실시간 잔여면수·전국 주차장 표준데이터·KOPIS 공연 일정은 인증키가 필요해 아직 붙이지 않았습니다. 올림픽공원 외 거점은 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+
+    <p style="margin-top:18px;color:var(--ink3);font-size:11px">주차각 v4 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+  `;
+  $('#sheetWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  $('#sheetWrap').hidden = true;
+  document.body.style.overflow = '';
 }
 
 /* ------------------------------------------------------------- 이벤트 바인딩 */
@@ -919,25 +1399,40 @@ function bindPage() {
   view.onclick = (e) => {
     const mp = e.target.closest('.mp[data-pin]');
     if (mp) {
-      const pin = mp.dataset.pin;
-      if (state.route === 'map') { selectPin(pin); return; }
-      /* 다른 화면의 핀을 누르면 그 핀을 연 채로 지도 화면으로 넘어갑니다 */
-      state.mapPin = pin; go('map'); return;
+      if (state.route === 'map') {
+        const stage = $('#mapStage');
+        if (stage && Date.now() - Number(stage.dataset.tapped || 0) < 400) return;
+        selectPin(mp.dataset.pin); return;
+      }
+      state.mapPin = mp.dataset.pin;
+      go('map');
+      return;
     }
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
 
-    if (act === 'venue') {
+    if (act === 'venue' || act === 'pickvenue') {
       const id = el.dataset.id;
-      if (id === state.venId) return;
       state.venId = id;
-      state.pickHour = null;
-      state.mapPin = null;
-      state.zoom = 1;
+      if (act === 'pickvenue') { closeDrawer(); }
+      if (state.route === 'venue' || state.route === 'alt') { state.pickHour = null; render(null); return; }
+      state.pickHour = null; state.mapPin = null; state.zoom = 1; state.mx = null; state.my = null;
       render(null);
-      if (state.route === 'home' || state.route === 'map' || state.route === 'alts') $('#view').scrollTop = 0;
+      const vw = $('#view'); if (vw) vw.scrollTop = 0;
       return;
+    }
+    if (act === 'region') {
+      state.region = el.dataset.r;
+      const list = filteredVenues();
+      if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
+      closeDrawer(); render(null); return;
+    }
+    if (act === 'type') {
+      state.type = el.dataset.t;
+      const list = filteredVenues();
+      if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
+      closeDrawer(); render(null); return;
     }
     if (act === 'date') {
       state.date = el.dataset.d;
@@ -945,14 +1440,10 @@ function bindPage() {
       render(null);
       return;
     }
-    if (act === 'page') {
-      go(el.dataset.route);
-      return;
-    }
-    if (act === 'alt') {
-      go('alt/' + el.dataset.i);
-      return;
-    }
+    if (act === 'page') { go(el.dataset.route); return; }
+    if (act === 'resetfilter') { state.region = 'all'; state.type = 'all'; render(null); return; }
+    if (act === 'alt') { go('alt/' + el.dataset.i); return; }
+    if (act === 'alttab') { state.altTab = el.dataset.t; render(null); return; }
     if (act === 'hour') {
       const h = Number(el.dataset.h);
       state.pickHour = state.pickHour === h ? null : h;
@@ -970,22 +1461,17 @@ function bindPage() {
       render(null);
       return;
     }
-    if (act === 'pin') {
-      selectPin(el.dataset.pin || null);
-      return;
-    }
-    if (act === 'zoom') {
-      const z = el.dataset.z;
-      state.zoom = z === 'reset' ? 1 : clamp(state.zoom + (z === 'in' ? 0.35 : -0.35), 1, 2.4);
-      applyZoom();
-      return;
-    }
+    if (act === 'drawer') { openDrawer(); return; }
+    if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
+    if (act === 'zoom') { zoomAction(el.dataset.z); return; }
+    if (act === 'calclot') { state.calcLot = el.dataset.lot; render(null); return; }
+    if (act === 'calch') { state.calcHours = Number(el.dataset.h); render(null); return; }
   };
 
   view.onkeydown = (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const mp = e.target.closest('.mp[data-pin]');
-    if (mp) { e.preventDefault(); mp.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+    if (mp && state.route === 'map') { e.preventDefault(); selectPin(mp.dataset.pin); return; }
     const el = e.target.closest('[role="button"][data-act], [data-act][tabindex]');
     if (!el) return;
     e.preventDefault();
@@ -996,102 +1482,54 @@ function bindPage() {
 /* 지도 핀 선택 — 지도와 아래 카드만 다시 그립니다 */
 function selectPin(pin) {
   state.mapPin = pin || null;
-  const v = venue();
-  const mv = mven(v);
-  const stage = $('#mapStage');
-  if (stage) {
-    stage.querySelectorAll('svg').forEach((s) => s.remove());
-    stage.insertAdjacentHTML('afterbegin', mapSVG(mv, {
-      H: state.route === 'map' ? 420 : 300,
-      active: state.mapPin, filter: state.mapFilter
-    }));
-    if (state.zoom !== 1) applyZoom();
-  }
+  const v = mven(venue());
+  renderMapOnly();
   const card = $('#pinCard');
-  if (card) card.innerHTML = pinCardHTML(v, currentPin(v));
-}
-
-/* ------------------------------------------------------------- 정보 시트 */
-const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개' };
-
-function openSheet() {
-  const v = venue();
-  const w = state.wx;
-  const { parking, at, mode } = state.live;
-  const f = weatherFactor(state.hour, state.date);
-  const evs = eventsOn(v, state.date);
-  const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
-
-  $('#sheetBody').innerHTML = `
-    <h3>이 화면의 숫자</h3>
-    <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo, 올림픽공원 주차대수 한국체육산업개발 공개 API.</p>
-    <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
-    <p><span class="tag guess">추정</span>우회 주차장 빈자리와 다른 거점의 잔여면수는 공개 면수·요금·거리로 계산한 추정치이며 실시간 잔여면수가 아닙니다.</p>
-
-    <h3>지도</h3>
-    <p>화면 안의 지도는 외부 지도 서비스 없이 좌표를 직접 그린 <b>약도</b>입니다. 핀의 방향·거리는 실제 좌표 기준이고, 도로·건물 윤곽은 단순화했습니다. 핀을 눌러 길안내를 열면 거점 공식 좌표로 안내합니다.</p>
-
-    <h3>지금 연결</h3>
-    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
-    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
-    <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계 (2,200면 기준 ${Math.round(parking / 2200 * 100)}%)` : '연결 실패 — 예측으로 표시'}</span></div>
-    <div class="kv"><span>갱신</span><span>${at ? `${pad(at.getHours())}:${pad(at.getMinutes())} · ${mode === 'backend' ? '미니앱 백엔드 경유' : mode === 'direct' ? '브라우저 직접 호출' : '실시간 실패'}` : '–'}</span></div>
-
-    <h3>${v.name}</h3>
-    <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
-    <div class="kv"><span>요금</span><span>${v.fee}</span></div>
-    <div class="kv"><span>운영</span><span>${v.hours}</span></div>
-    <div class="kv"><span>행사</span><span>${evs.length ? evs.map((e) => `${e.start} ${e.title} (${e.hall})`).join(' / ') : '이 날짜에 확인된 행사 없음'}</span></div>
-    <div class="kv"><span>메모</span><span>${v.evNote}</span></div>
-
-    <h3>주차장 구역</h3>
-    <ul>${(mven(v).pins || []).filter((p) => p.kind === 'lot').map((p) => `<li><b>${p.label}</b> ${p.name} — ${p.cap ? p.cap.toLocaleString() + '면' : '면수 미공개'} · ${p.gate} 진입</li>`).join('')}</ul>
-
-    <h3>우회 주차장</h3>
-    <ul>${v.alts.map((a) => `<li><b>${a.name}</b> — ${a.cap.toLocaleString()}면${a.capEst ? '(추정)' : ''} · ${a.fee} · ${a.hours}<br>${a.why}</li>`).join('')}</ul>
-
-    <h3>출처</h3>
-    <p>${v.sources}</p>
-    <p>지도 핀 좌표는 공개 지도 기준 근사값 · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
-
-    <h3>알려진 제한</h3>
-    <p>서울시 공영주차장 실시간 잔여면수는 인증키가 필요해 아직 연동하지 않았습니다. 잠실·고척·코엑스·여의도는 행사 정보 기반 예측만 제공합니다. 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
-
-    <p style="margin-top:18px;color:var(--ink3);font-size:11px">주차각 v3 · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
-  `;
-  $('#sheetWrap').hidden = false;
-  document.body.style.overflow = 'hidden';
-}
-function closeSheet() {
-  $('#sheetWrap').hidden = true;
-  document.body.style.overflow = '';
+  if (card) card.innerHTML = pinCardHTML(venue(), currentPin(venue()));
 }
 
 /* --------------------------------------------------------------------- 시작 */
-state.date = isoDate();
-window.addEventListener('hashchange', onRoute);
-$('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
-$('#liveChip').addEventListener('click', () => loadLive());
-$('#infoBtn').addEventListener('click', openSheet);
-$('#sheetWrap').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet(); });
-$$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
-  const t = b.dataset.tab;
-  if (state.route === t) { $('#view').scrollTop = 0; return; }
-  go(t === 'home' ? 'home' : t);
-}));
+function boot() {
+  const view = $('#view');
+  if (!view) return;
+  state.date = isoDate();
+  const list = filteredVenues();
+  if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
 
-if (!location.hash) history.replaceState(null, '', '#/home');
-onRoute();
-renderLiveChips();
-loadLive();
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    const at = state.live.at;
-    if (!at || Date.now() - at.getTime() > 5 * 60 * 1000) {
-      state.hour = new Date().getHours();
-      loadLive();
+  $('#menuBtn').addEventListener('click', openDrawer);
+  $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
+  $('#liveChip').addEventListener('click', () => loadLive());
+  $('#infoBtn').addEventListener('click', openSheet);
+  $('#sheetWrap').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  $('#drawer').addEventListener('click', (e) => { if (e.target.closest('[data-dclose]')) closeDrawer(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!$('#sheetWrap').hidden) closeSheet();
+      if (!$('#drawer').hidden) closeDrawer();
     }
-  }
-});
+  });
+  $$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
+    const t = b.dataset.tab;
+    if (state.route === t) { $('#view').scrollTop = 0; return; }
+    state.zoom = 1; state.mx = null; state.my = null;
+    go(t === 'home' ? 'home' : t);
+  }));
+
+  if (!location.hash) history.replaceState(null, '', '#/home');
+  window.addEventListener('hashchange', onRoute);
+  onRoute();
+  renderLiveChips();
+  loadLive();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      const at = state.live.at;
+      if (!at || Date.now() - at.getTime() > 5 * 60 * 1000) {
+        state.hour = new Date().getHours();
+        loadLive();
+      }
+    }
+  });
+}
+
+boot();
