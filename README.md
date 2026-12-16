@@ -138,11 +138,13 @@
 연결은 백엔드에 `SEOUL_PROXY_URL`을 주면 됩니다(환경변수 또는 `.mini-apps/<id>/keys.json`).
 
 ```
-SEOUL_PROXY_URL=https://juchagak-seoul-proxy-xxxx-du.a.run.app
+SEOUL_PROXY_URL=https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/seoul-parking
 ```
 
+(base 주소 `https://…run.app` 든 엔드포인트 `…/seoul-parking` 이든 둘 다 받습니다 — `app.py`·`app.js` 가 `?start=1&end=1000` 을 알맞게 붙입니다.)
+
 - `app.py`는 `SEOUL_PROXY_URL`이 있으면 그 주소로, 없으면 8088 직접 호출을 시도합니다. 프록시가 있으면 서울 인증키가 없어도 `sources.seoul-parking.status = "on"`입니다.
-- GitHub Pages는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy`에 같은 주소를 넣으면 브라우저가 프록시를 직접 호출합니다(백엔드 없어도 실시간 대수 표시).
+- GitHub Pages는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy`에 같은 주소를 넣으면 브라우저가 프록시를 직접 호출합니다(백엔드 없어도 실시간 대수 표시). **2026-12-16 현재 위 Cloud Run 엔드포인트로 설정돼 있어 24시간 무중단 실시간 대수**를 받고, 프록시가 실패하면 `data/seoul_parking_live.json`(노트북 5분 갱신) → raw 순으로 폴백합니다.
 - 프록시가 없거나 응답이 없으면 지금처럼 `blocked`/`error`로 표시되고 빈자리는 추정 %로 나옵니다.
 - GitHub Pages(정적)에는 백엔드가 없어 `api/live`가 404 → Open-Meteo·KSPONCO 직접 호출로 동작합니다.
 
@@ -156,7 +158,7 @@ SEOUL_PROXY_URL=https://juchagak-seoul-proxy-xxxx-du.a.run.app
 - 키 파일: 노트북 `C:\pickle-pc-runner\work\seoul_key.txt` 한 줄(비었거나 20자 미만이면 조용히 대기, exit 0)
 - 주소: GitHub Pages `https://davidok7.github.io/juchagak/data/seoul_parking_live.json` · raw `https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json`
 - 프론트엔드 `app.js` 는 백엔드가 없거나 `blocked`/`key`일 때 ① `LIVE_ENDPOINTS.seoulProxy` → ② `LIVE_ENDPOINTS.seoulLive`(`data/seoul_parking_live.json` 상대 경로, GitHub Pages에서는 위 Pages 주소) → ③ `LIVE_ENDPOINTS.seoulLiveRaw`(raw 폴백) 순서로 읽습니다.
-- 미니앱 백엔드는 `.mini-apps/<id>/keys.json` 의 `SEOUL_PROXY_URL` 에 `https://raw.githubusercontent.com/davidok7/juchagak/main/data/seoul_parking_live.json`(또는 Pages `.json` 주소)을 넣으면 `app.py` 가 그 파일을 그대로 읽습니다(`.json` 이면 프록시 경로 대신 정적 파일로 해석). 2026-12-16 현재 이 값이 설정돼 있어, 노트북이 파일을 커밋하는 순간 미니앱도 자동으로 `on` 이 됩니다(그 전까지는 404 → `error` 상태).
+- 미니앱 백엔드는 `.mini-apps/<id>/keys.json` 의 `SEOUL_PROXY_URL` 로 서울 실시간을 받습니다. **2026-12-16 16:50 현재 Cloud Run 프록시 엔드포인트 `https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/seoul-parking`** 으로 설정돼 있습니다(키는 Cloud Run 환경변수 `SEOUL_API_KEY`, 노트북 `seoul_key.txt` 는 `sync_seoul.py` 5분 백업용). 프록시가 응답하지 않으면 `.json` 으로 끝나는 정적 파일 주소를 넣어 `data/seoul_parking_live.json` 을 그대로 읽게 할 수도 있습니다.
 - 파일 형식은 `deploy/github-actions/fetch_seoul.py`·프록시 `?compact=1` 과 같은 축약 형식입니다(`status`, `code`, `message`, `list_total_count`, `fetched_at`, `rows`).
 - 5분마다 커밋하므로 GitHub Pages 빌드가 밀릴 수 있습니다. 그래서 프론트는 Pages 파일이 404·빈 응답이면 raw 폴백을 씁니다.
 

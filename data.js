@@ -15,11 +15,12 @@ const LIVE_ENDPOINTS = {
     '&current=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m' +
     '&hourly=precipitation_probability,precipitation,snowfall' +
     '&timezone=Asia%2FSeoul&forecast_days=2',
-  /* 서울 열린데이터광장 실시간 주차대수 — Cloud Run 프록시(8088 우회)
-     배포 후 나온 주소를 그대로 넣으면 GitHub Pages에서도 실시간 대수가 켜집니다.
-     예: 'https://juchagak-seoul-proxy-abc123-du.a.run.app'
+  /* 서울 열린데이터광장 실시간 주차대수 — Cloud Run 프록시(8088 우회, 24시간 무중단)
+     base 주소(...run.app)든 엔드포인트(.../seoul-parking)든 넣으면 GitHub Pages에서도
+     실시간 대수가 켜집니다(app.js 가 ?start=1&end=1000&compact=1 을 붙여 호출).
+     실패하면 아래 seoulLive 정적 JSON → seoulLiveRaw 순으로 폴백합니다.
      (미니앱 화면은 이 값을 쓰지 않고 백엔드 api/live 를 씁니다) */
-  seoulProxy: '',
+  seoulProxy: 'https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/seoul-parking',
   /* 노트북 PC 러너(JuchagakSeoulSync)가 5분마다 서울 열린데이터광장(8088)을 조회해
      davidok7/juchagak 에 커밋하는 정적 JSON. 위 proxy 가 비어 있거나 실패하면 이 파일을 읽습니다.
      GitHub Pages 에서는 https://davidok7.github.io/juchagak/data/seoul_parking_live.json 으로 풀립니다. */

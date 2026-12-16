@@ -332,7 +332,12 @@ def _seoul_from_compact(raw):
 def _fetch_seoul():
     """프록시가 설정돼 있으면 프록시로, 없으면 8088 직접(차단 환경에서는 실패)."""
     if SEOUL_PROXY:
-        url = SEOUL_PROXY if SEOUL_PROXY.endswith(".json") else f"{SEOUL_PROXY}/seoul-parking?start=1&end=1000"
+        if SEOUL_PROXY.endswith(".json"):
+            url = SEOUL_PROXY
+        elif SEOUL_PROXY.endswith("/seoul-parking"):
+            url = f"{SEOUL_PROXY}?start=1&end=1000"
+        else:
+            url = f"{SEOUL_PROXY}/seoul-parking?start=1&end=1000"
         raw = _get_json(url, timeout=6.0)
         if isinstance(raw, dict) and "GetParkingInfo" in raw:
             return _seoul_from_raw(raw.get("GetParkingInfo") or {})

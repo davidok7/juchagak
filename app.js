@@ -522,7 +522,9 @@ async function loadLive(isRetry = false) {
     if (LIVE_ENDPOINTS.seoulProxy) {
       try {
         const base = String(LIVE_ENDPOINTS.seoulProxy).replace(/\/+$/, '');
-        const url = /\.json$/.test(base) ? base : base + '/seoul-parking?start=1&end=1000&compact=1';
+        const url = /\.json$/.test(base) ? base
+          : /\/seoul-parking$/.test(base) ? base + '?start=1&end=1000&compact=1'
+          : base + '/seoul-parking?start=1&end=1000&compact=1';
         const r = await fetch(url, { cache: 'no-store' });
         if (r.ok) {
           const j = await r.json();
