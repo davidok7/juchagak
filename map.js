@@ -279,6 +279,33 @@ function mapDefaultView(v, H, aspect) {
   return { z, cx, cy };
 }
 
+/* 우회 필터 기본 뷰 — 우회 주차장들이 한눈에 들어오게 */
+function mapAltView(v, H, aspect) {
+  const H0 = H || 430;
+  const A0 = aspect || (MAPW / H0);
+  const baseW = Math.max(MAPW, H0 * A0);
+  const baseH = baseW / A0;
+  const pr = projection(v, H0);
+  const pts = (v.alts || [])
+    .map((a) => metersFrom(v.core, a.lat, a.lng))
+    .filter((m) => Math.hypot(m.x, m.y) <= 1300)
+    .map((m) => pr.xyM(m));
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minx = Math.min.apply(null, xs), maxx = Math.max.apply(null, xs);
+  const miny = Math.min.apply(null, ys), maxy = Math.max.apply(null, ys);
+  const spanW = Math.max(70, maxx - minx), spanH = Math.max(70, maxy - miny);
+  const zw = (baseW - 230) / spanW;
+  const zh = (baseH - 230) / spanH;
+  const z = clampN(Math.min(zw, zh), 1, 2.2);
+  const vw = baseW / z, vh = baseH / z;
+  return {
+    z,
+    cx: clampCenter((minx + maxx) / 2, vw, MAPW),
+    cy: clampCenter((miny + maxy) / 2, vh, H0)
+  };
+}
+
 /* STEP 3 문구를 배지에 넣을 짧은 형태로: '도보 5분 (약 400m)' → '도보 5분' */
 function walkBadgeText(v) {
   const s = (((v.steps || [])[2] || {}).s) || '';

@@ -664,7 +664,8 @@ function render(dir) {
     if (st && st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
     if (state.mapFresh) {
       state.mapFresh = false;
-      const dv = mapDefaultView(mven(v), mapHeight(), state.aspect);
+      const altView = state.mapFilter === 'alt' ? mapAltView(mven(v), mapHeight(), state.aspect) : null;
+      const dv = altView || mapDefaultView(mven(v), mapHeight(), state.aspect);
       state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
     }
     renderMapOnly();
@@ -1920,7 +1921,10 @@ function runAction(act, el) {
     }
     return;
   }
-  if (act === 'filter') { state.mapFilter = el.dataset.f; state.mapPin = null; render(null); return; }
+  if (act === 'filter') {
+    state.mapFilter = el.dataset.f; state.mapPin = null; state.mapFresh = true;
+    render(null); return;
+  }
   if (act === 'drawer') { openDrawer(); return; }
   if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
   if (act === 'zoom') { zoomAction(el.dataset.z); return; }
