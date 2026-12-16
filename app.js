@@ -1580,9 +1580,9 @@ function boot() {
         if (ok) done(); else fail();
       } catch (err) { fail(); }
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(BIZ_EMAIL).then(done).catch(fallback);
-    } else fallback();
+    /* 미니앱 화면에는 클립보드 API가 없어, 모든 환경에서 같은 방식(선택 후 복사)으로 처리합니다.
+       그래도 안 되면 주소를 길게 눌러 복사하라고 안내합니다. */
+    fallback();
   });
   $$('#tabbar .tab').forEach((b) => b.addEventListener('click', () => {
     const t = b.dataset.tab;
