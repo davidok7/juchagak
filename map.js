@@ -230,36 +230,61 @@ function baseLayers(v, H) {
   return res;
 }
 
-/* 말풍선(핀) — 확대 배율로 나눠 화면 크기를 일정하게 유지 */
-function bubble(px, py, label, o) {
-  const w = Math.max(26, labelW(label, o.size) + o.pad * 2 + (o.dot ? 7 : 0));
-  const h = o.size + o.pad * 1.5;
-  const sw = o.active ? 2.6 * o.zs : 1.5 * o.zs;
-  const tail = o.tail === false ? '' : `<path d="M${-4.2 * o.zs} ${-4.4 * o.zs} L0 ${1 * o.zs} L${4.2 * o.zs} ${-4.4 * o.zs} Z"
-      fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw * 0.8}"/>`;
-  const dot = o.dot
-    ? `<circle cx="${(-w / 2 + o.pad + 1.6).toFixed(1)}" cy="${(-h - 4.4 + h / 2).toFixed(1)}" r="${2.1 * o.zs}" fill="${o.dot}"/>`
-    : '';
-  return `<g class="${o.cls || 'mp'} ${o.active ? 'on' : ''}" data-pin="${esc(o.pin || '')}" tabindex="0" role="button"
-      aria-label="${esc(o.aria || label)}" transform="translate(${px.toFixed(1)},${py.toFixed(1)})">
-      ${o.anchor ? `<line x1="0" y1="0" x2="${(o.anchor.x - px).toFixed(1)}" y2="${(o.anchor.y - py).toFixed(1)}"
-        stroke="${o.stroke}" stroke-width="${1 * o.zs}" opacity=".5" stroke-linecap="round"/>` : ''}
-      ${o.active ? `<circle r="${14 * o.zs}" fill="none" stroke="${o.stroke}" stroke-width="${1.4 * o.zs}" opacity=".3"/>` : ''}
-      ${tail}
-      <rect x="${(-w / 2).toFixed(1)}" y="${(-h - 4.4).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"
-        rx="${(h / 2).toFixed(1)}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="${sw}"
-        ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} class="bb"/>
-      ${dot}
-      <text x="${((o.dot ? 2 : 0)).toFixed(1)}" y="${(-h - 4.4 + h / 2 + o.size * 0.35).toFixed(1)}" text-anchor="middle"
-        font-size="${o.size}" font-weight="${o.ink2 ? 500 : 700}" fill="${o.ink}"
-        style="letter-spacing:-.02em">${esc(label)}</text>
-    </g>`;
-}
+/* =========================================================================
+   v6.1 · 지도 라벨 배치 엔진 + 추천 동선 강조
+   -------------------------------------------------------------------------
+   · 라벨 크기는 모두 '화면 px'로 설계하고 1/z 로 나눠 월드 좌표에 그립니다.
+     (확대해도 글자·핀은 화면에서 같은 크기)
+   · 배치는 중요도 순서(3 목적지 → 2 추천 주차장 → 1 추천 입구 → 보조 핀)로
+     하고, 이미 놓인 라벨·본체·오버레이와 겹치면 12방향 × 8거리로 밀어낸 뒤
+     실제 좌표까지 얇은 지시선을 붙입니다. → 기본 화면에서 핀 글자가 서로
+     가리지 않습니다.
+   · 추천 동선만 굵은 발광 화살표 + 번호 배지(1·2·3)로 띄우고, 나머지
+     주차장·입구·우회 핀은 작고 톤다운된 칩으로 낮춥니다.
+   ========================================================================= */
 
 /* 창이 세계보다 클 때는 가운데 고정, 작을 때는 세계 밖으로 나가지 않게 */
 function clampCenter(v, size, world) {
   if (size >= world) return world / 2;
   return clampN(v, size / 2, world - size / 2);
+}
+
+/* 라벨 폭 계산용 한글/영문 혼합 폭 (화면 px) */
+function textPx(text, size) { return labelW(text, size); }
+
+/* 추천 동선 기본 뷰 — 입구 → 추천 주차장 → 목적지가 화면 가운데 크게 */
+function mapDefaultView(v, H, aspect) {
+  const H0 = H || 430;
+  const A0 = aspect || (MAPW / H0);
+  const baseW = Math.max(MAPW, H0 * A0);
+  const baseH = baseW / A0;
+  const pr = projection(v, H0);
+  const route = v.route || {};
+  const g = (v.pins || []).find((p) => p.id === route.from);
+  const l = (v.pins || []).find((p) => p.id === route.to);
+  const pts = [{ x: MAPW / 2, y: H0 / 2 }];
+  if (g) pts.push(pr.xy(g.lat, g.lng));
+  if (l) pts.push(pr.xy(l.lat, l.lng));
+  const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+  const minx = Math.min.apply(null, xs), maxx = Math.max.apply(null, xs);
+  const miny = Math.min.apply(null, ys), maxy = Math.max.apply(null, ys);
+  const spanW = Math.max(56, maxx - minx), spanH = Math.max(56, maxy - miny);
+  /* 라벨이 들어갈 여유(화면 px)를 빼고 배율 결정 */
+  const zw = (baseW - 250) / spanW;
+  const zh = (baseH - 250) / spanH;
+  const z = clampN(Math.min(zw, zh), 1.25, 2.5);
+  const vw = baseW / z, vh = baseH / z;
+  const cx = clampCenter((minx + maxx) / 2, vw, MAPW);
+  const cy = clampCenter((miny + maxy) / 2, vh, H0);
+  return { z, cx, cy };
+}
+
+/* STEP 3 문구를 배지에 넣을 짧은 형태로: '도보 5분 (약 400m)' → '도보 5분' */
+function walkBadgeText(v) {
+  const s = (((v.steps || [])[2] || {}).s) || '';
+  const m = String(s).match(/도보\s*\d+\s*분/);
+  if (m) return m[0].replace(/\s+/g, ' ');
+  return String(s).split('(')[0].trim().slice(0, 10) || '도보';
 }
 
 /**
@@ -273,11 +298,11 @@ function mapSVG(v, opts) {
   }, opts || {});
   const H = o.H;
   const z = o.z || 1;
+  const inv = 1 / z;                        /* 1 화면px = inv 월드단위 */
   const base = baseLayers(v, H);
   const pr = base.pr;
   const core = v.core;
   const cpt = { x: MAPW / 2, y: H / 2 };
-  const zs = z;                       /* 글자·핀 크기 보정 계수 */
   const uid = 'm' + Math.random().toString(36).slice(2, 7);
   const out = [];
 
@@ -289,14 +314,24 @@ function mapSVG(v, opts) {
   const ccx = clampCenter(o.cx == null ? MAPW / 2 : o.cx, vw, MAPW);
   const ccy = clampCenter(o.cy == null ? H / 2 : o.cy, vh, H);
   const vx = ccx - vw / 2, vy = ccy - vh / 2;
+  const inFrame = (x, y, m) => x > vx - (m || 0) && x < vx + vw + (m || 0)
+    && y > vy - (m || 0) && y < vy + vh + (m || 0);
 
   out.push(`<defs>
-    <filter id="sh-${uid}" x="-60%" y="-60%" width="220%" height="220%">
-      <feDropShadow dx="0" dy="${1.4 / zs}" stdDeviation="${1.6 / zs}" flood-color="#0D1B2A" flood-opacity=".2"/>
+    <filter id="sh-${uid}" x="-70%" y="-70%" width="240%" height="240%">
+      <feDropShadow dx="0" dy="${1.6 / z}" stdDeviation="${1.8 / z}" flood-color="#0D1B2A" flood-opacity=".22"/>
     </filter>
-    <marker id="ar-${uid}" viewBox="0 0 10 10" refX="7.6" refY="5" markerWidth="3" markerHeight="3"
+    <filter id="gl-${uid}" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="${3.2 / z}" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="ar-${uid}" viewBox="0 0 10 10" refX="7.2" refY="5" markerWidth="2.9" markerHeight="2.9"
       orient="auto-start-reverse" markerUnits="strokeWidth">
-      <path d="M0 0.6 L10 5 L0 9.4 Z" fill="#0EA79A"/>
+      <path d="M0 0.8 L10 5 L0 9.2 Z" fill="#079B8E"/>
+    </marker>
+    <marker id="aw-${uid}" viewBox="0 0 10 10" refX="7.4" refY="5" markerWidth="2.6" markerHeight="2.6"
+      orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M0 0.8 L10 5 L0 9.2 Z" fill="#2F6BFF"/>
     </marker>
     <clipPath id="cp-${uid}"><rect x="-300" y="-300" width="${MAPW + 600}" height="${H + 600}"/></clipPath>
   </defs>`);
@@ -304,228 +339,315 @@ function mapSVG(v, opts) {
   /* 1. 바탕 + 실제 지도 형상 */
   out.push(`<g clip-path="url(#cp-${uid})">${base.html}</g>`);
 
-  /* 2. 길 이름 (길 방향으로 눕혀서) */
+  /* ------------------------------------------------ 라벨 배치 공간 관리 */
+  const occ = [];                       /* 점유 사각형(월드) {l,t,r,b} */
+  const PAD = 1.6 * inv;
+  const free = (r) => !occ.some((q) => !(r.r + PAD <= q.l || r.l - PAD >= q.r || r.b + PAD <= q.t || r.t - PAD >= q.b));
+  const inside = (r) => r.l >= vx + 3 * inv && r.t >= vy + 3 * inv
+    && r.r <= vx + vw - 3 * inv && r.b <= vy + vh - 3 * inv;
+  const mark = (r) => occ.push(r);
+
+  /* 화면에 떠 있는 HTML 오버레이(확대 버튼·배율·범례)가 덮는 자리는 비워 둡니다 */
+  if (!o.mini) {
+    mark({ l: vx + vw - 64 * inv, t: vy, r: vx + vw, b: vy + 46 * inv });                 /* zoomPct */
+    mark({ l: vx + vw - 64 * inv, t: vy + vh - 200 * inv, r: vx + vw, b: vy + vh });       /* zoomCtl */
+    mark({ l: vx, t: vy + vh - 28 * inv, r: vx + vw, b: vy + vh });                        /* legendBar */
+  }
+
+  /* 선호 방향을 먼저, 나머지는 가까운 각도 순으로 */
+  const ring = (pref) => {
+    const list = [];
+    const add = (a) => { const n = ((a % 360) + 540) % 360 - 180; if (!list.includes(n)) list.push(n); };
+    (pref && pref.length ? pref : [-90]).forEach((d) => [0, -45, 45, -90, 90, -135, 135, 180].forEach((k) => add(d + k)));
+    [-90, 0, 90, 180, -45, 45, 135, -135].forEach(add);
+    return list;
+  };
+
+  /* 겹치지 않는 자리를 찾아 라벨 상자를 놓습니다 (거리·방향 탐색) */
+  const place = (ax, ay, wPx, hPx, pref) => {
+    const w = wPx * inv, h = hPx * inv;
+    for (const gapPx of [4, 10, 18, 28, 40, 54, 72, 92, 116]) {
+      const dirs = ring(pref);
+      for (let i = 0; i < dirs.length; i++) {
+        const a = dirs[i] * Math.PI / 180;
+        const dPx = gapPx + (wPx / 2) * Math.abs(Math.cos(a)) + (hPx / 2) * Math.abs(Math.sin(a));
+        const rx = ax + Math.cos(a) * dPx * inv;
+        const ry = ay + Math.sin(a) * dPx * inv;
+        const r = { l: rx - w / 2, t: ry - h / 2, r: rx + w / 2, b: ry + h / 2 };
+        if (inside(r) && free(r)) return { x: rx, y: ry, w, h, r };
+      }
+    }
+    return null;
+  };
+
+  const leaderLine = (ax, ay, r, ink) => {
+    const px2 = clampN(ax, r.l, r.r), py2 = clampN(ay, r.t, r.b);
+    if (Math.hypot(px2 - ax, py2 - ay) < 5 * inv) return '';
+    return `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${px2.toFixed(1)}" y2="${py2.toFixed(1)}"
+      stroke="${ink || '#0D1B2A'}" stroke-width="${1.2 * inv}" opacity=".3" stroke-linecap="round"/>`;
+  };
+
+  /* 2. 길 이름 (길 방향으로 눕혀서) — 핀 라벨이 들어갈 자리는 미리 비켜 둡니다 */
   const placed = [];
-  const fits = (x, y, w, h) => {
+  const roadFits = (x,y,w,h) => {
     const r = { l: x - w / 2 - 2, r: x + w / 2 + 2, t: y - h - 4, b: y + 4 };
     return !placed.some((p) => !(r.r < p.l || r.l > p.r || r.b < p.t || r.t > p.b));
   };
-  const inView = (x, y, m = 26) => x > vx - m && x < vx + vw + m && y > vy - m && y < vy + vh + m;
 
+  /* ---------------------------------------------- 추천 동선·핀 데이터 준비 */
+  const route = v.route || {};
+  const showRoute = o.filter !== 'alt';
+  const recGate = (v.pins || []).find((p) => p.id === route.from) || null;
+  const recLot = (v.pins || []).find((p) => p.id === route.to) || null;
+  const isRec = (p) => showRoute && (p === recGate || p === recLot);
+
+  /* -------------------------------- 추천 라벨을 먼저 놓아 최적 자리를 차지 */
+  const recPills = [];                 /* {n, pin, label, sub, anchor, box, fill} */
+  const addPill = (n, pin, label, sub, ax, ay, pref, fill, aria) => {
+    const d = { s1: 11.4, s2: 7.6 };
+    const wPx = 14 + 18 + Math.max(textPx(label, d.s1), sub ? textPx(sub, d.s2) : 0);
+    const hPx = (sub ? d.s1 + d.s2 + 1.8 : d.s1) + 9.2;
+    const g = place(ax, ay, wPx, hPx, pref);
+    if (!g) return;
+    mark(g.r);
+    recPills.push({ n, pin, label, sub, anchor: { x: ax, y: ay }, box: g, fill, aria, d });
+  };
+
+  /* 3. 거점 본체 (도착지) — 라벨 배치 전에 자리를 잡아 둠 */
+  const cw = core.w, chh = core.h;
+  mark({ l: cpt.x - cw / 2 - 3 * inv, t: cpt.y - chh / 2 - 3 * inv,
+    r: cpt.x + cw / 2 + 3 * inv, b: cpt.y + chh / 2 + 3 * inv });
+
+  if (showRoute && recLot && !o.mini) {
+    /* 3 목적지 — 거점 본체 위 */
+    addPill('3', '', core.label, walkBadgeText(v), cpt.x, cpt.y - core.h / 2, [-90, 180, 0, 90], '#0D1B2A',
+      `${core.label} 도착 지점`);
+  }
+  if (showRoute && recLot) {
+    /* 2 추천 주차장 */
+    const q = pr.xy(recLot.lat, recLot.lng);
+    const ang = Math.atan2(q.y - cpt.y, q.x - cpt.x) * 180 / Math.PI;
+    addPill('2', recLot.id, recLot.label, '추천 주차', q.x, q.y, [ang, ang - 45, ang + 45, -90],
+      '#079B8E', `${recLot.name} 추천 주차장`);
+  }
+  if (showRoute && recGate) {
+    /* 1 진입 입구 */
+    const q = pr.xy(recGate.lat, recGate.lng);
+    const ang = Math.atan2(q.y - cpt.y, q.x - cpt.x) * 180 / Math.PI;
+    addPill('1', recGate.id, recGate.label, '진입 입구', q.x, q.y, [ang, ang - 45, ang + 45, -90],
+      '#1B4A6B', `${recGate.name} 진입 입구`);
+  }
+
+  /* 3. 거점 본체 (도착지) */
+  out.push(`<rect x="${(cpt.x - cw / 2).toFixed(1)}" y="${(cpt.y - chh / 2).toFixed(1)}" width="${cw}" height="${chh}"
+    rx="${8 / z}" fill="#0DA79A" opacity=".16" stroke="#0B8C82" stroke-width="${1.8 / z}" stroke-dasharray="${5 / z} ${3 / z}"/>`);
+  /* 목적지 배지를 놓았으면 본체 안 글자는 생략(이름은 배지가 말합니다) */
+  const hasDestPill = recPills.some((p) => p.n === '3');
+  if (!hasDestPill) {
+    out.push(`<text x="${cpt.x.toFixed(1)}" y="${(cpt.y + 3.4 / z).toFixed(1)}" text-anchor="middle"
+      font-size="${9.6 / z}" font-weight="700" fill="#0B8C82" stroke="#EAF3F1" stroke-width="${3 / z}"
+      paint-order="stroke" style="letter-spacing:-.02em">${esc(core.label)}</text>`);
+  }
+
+  /* 4. 진입 동선 (입구 → 추천 주차장): 굵은 발광 화살표 실선 */
+  if (showRoute && recGate && recLot) {
+    const s = pr.xy(recGate.lat, recGate.lng), e = pr.xy(recLot.lat, recLot.lng);
+    const len = Math.hypot(e.x - s.x, e.y - s.y) || 1;
+    const nx = -(e.y - s.y) / len, ny = (e.x - s.x) / len;
+    const off = 7 * inv;                       /* 핀 점과 겹치지 않게 살짝 비껴 */
+    const p0 = { x: s.x + nx * off, y: s.y + ny * off };
+    const p1 = { x: e.x + nx * off, y: e.y + ny * off };
+    const d = `M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+    out.push(`<path d="${d}" fill="none" stroke="#FFFFFF" stroke-width="${12 / z}" stroke-linecap="round" opacity=".96"/>`);
+    out.push(`<g filter="url(#gl-${uid})"><path d="${d}" fill="none" stroke="#079B8E" stroke-width="${6.4 / z}"
+      stroke-linecap="round" opacity=".55"/></g>`);
+    out.push(`<path d="${d}" fill="none" stroke="#079B8E" stroke-width="${4.6 / z}" stroke-linecap="round"
+      marker-end="url(#ar-${uid})"/>`);
+    /* 진행 방향 셰브론 */
+    const dx = (p1.x - p0.x) / len, dy = (p1.y - p0.y) / len;
+    [0.28, 0.52, 0.76].forEach((t) => {
+      const mx2 = p0.x + (p1.x - p0.x) * t, my2 = p0.y + (p1.y - p0.y) * t;
+      const cs = 3.6 * inv;
+      out.push(`<path d="M${(mx2 - dx * cs - dy * cs).toFixed(1)} ${(my2 - dy * cs + dx * cs).toFixed(1)}
+        L${mx2.toFixed(1)} ${my2.toFixed(1)}
+        L${(mx2 - dx * cs + dy * cs).toFixed(1)} ${(my2 - dy * cs - dx * cs).toFixed(1)}"
+        fill="none" stroke="#FFFFFF" stroke-width="${2.4 / inv}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    });
+  }
+
+  /* 5. 주차장 → 거점 도보 동선 */
+  const walkFrom = o.walkTo || (showRoute ? recLot : null);
+  if (walkFrom) {
+    const s = pr.xy(walkFrom.lat, walkFrom.lng);
+    const dist = Math.hypot(s.x - cpt.x, s.y - cpt.y);
+    if (dist > 22 * inv) {
+      out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
+        fill="none" stroke="#2F6BFF" stroke-width="${3.4 / z}" stroke-dasharray="${1.8 / z} ${6 / z}"
+        stroke-linecap="round" opacity=".9" marker-end="url(#aw-${uid})"/>`);
+    }
+  }
+
+  /* --------------------------------------------- 길 이름·지명 (핀 자리 비켜) */
   if (!o.mini) {
     const roadLabels = base.labels
       .map((l) => ({ ...l, d: Math.hypot(l.x - ccx, l.y - ccy) }))
-      .filter((l) => inView(l.x, l.y, 10))
+      .filter((l) => inFrame(l.x, l.y, 10))
       .sort((a, b) => a.cls - b.cls);
     let cnt = 0;
     const used = new Set();
     for (const l of roadLabels) {
-      if (cnt >= 16) break;
+      if (cnt >= 14) break;
       if (used.has(l.t)) continue;
-      const w = labelW(l.t, 7.6) + 6;
-      if (!fits(l.x, l.y, w, 9)) continue;
+      const w = textPx(l.t, 7.4) + 6;
+      if (!roadFits(l.x, l.y, w, 9)) continue;
+      if (occ.some((q) => !(l.x + w / 2 < q.l || l.x - w / 2 > q.r || l.y + 3 < q.t || l.y - 9 > q.b))) continue;
       used.add(l.t);
       placed.push({ l: l.x - w / 2, r: l.x + w / 2, t: l.y - 9, b: l.y + 3 });
-      out.push(`<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${7.6 / zs}" font-weight="600"
-        fill="#6C7A87" stroke="#F1F3F4" stroke-width="${2.4 / zs}" paint-order="stroke" stroke-linejoin="round"
+      out.push(`<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" font-size="${7.4 / z}" font-weight="600"
+        fill="#6C7A87" stroke="#F1F3F4" stroke-width="${2.4 / z}" paint-order="stroke" stroke-linejoin="round"
         text-anchor="middle" transform="rotate(${l.a.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})"
         style="letter-spacing:-.01em">${esc(l.t)}</text>`);
       cnt++;
     }
-    /* 공원·물·하천 이름 */
-    base.areaLabels.filter((a) => inView(a.x, a.y, 0)).sort((a, b) => b.a - a.a).slice(0, 8).forEach((a) => {
+    base.areaLabels.filter((a) => inFrame(a.x, a.y, 0)).sort((a, b) => b.a - a.a).slice(0, 6).forEach((a) => {
       const isWater = a.s === 'water' || a.s === 'stream';
-      const size = a.a > 200000 ? 9.6 : 8.2;
-      if (!fits(a.x, a.y, labelW(a.t, size) + 6, size)) return;
+      const size = a.a > 200000 ? 9.2 : 8;
+      if (!roadFits(a.x, a.y, textPx(a.t, size) + 6, size)) return;
+      if (occ.some((q) => !(a.x + 20 < q.l || a.x - 20 > q.r || a.y + 3 < q.t || a.y - 9 > q.b))) return;
       placed.push({ l: a.x - 20, r: a.x + 20, t: a.y - 9, b: a.y + 3 });
-      out.push(`<text x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" font-size="${size / zs}" font-weight="600"
+      out.push(`<text x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" font-size="${size / z}" font-weight="600"
         fill="${isWater ? '#5E93B8' : '#5D8B52'}" stroke="${isWater ? '#C6E1F2' : '#D3E8C8'}"
-        stroke-width="${2.6 / zs}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle"
+        stroke-width="${2.6 / z}" paint-order="stroke" stroke-linejoin="round" text-anchor="middle"
         style="letter-spacing:.02em">${esc(a.t)}</text>`);
     });
   }
 
-  /* 3. 거점 본체 */
-  const cw = core.w, chh = core.h;
-  out.push(`<rect x="${(cpt.x - cw / 2).toFixed(1)}" y="${(cpt.y - chh / 2).toFixed(1)}" width="${cw}" height="${chh}"
-    rx="${8 / zs}" fill="#0DA79A" opacity=".13" stroke="#0DA79A" stroke-width="${1.6 / zs}" stroke-dasharray="${5 / zs} ${3 / zs}"/>`);
-
-  const lotOnCore = (v.pins || []).some((p) => {
-    if (p.kind !== 'lot') return false;
-    const m = metersFrom(core, p.lat, p.lng);
-    return Math.hypot(m.x, m.y) < 55;
-  });
-  if (!lotOnCore || o.walkTo) {
-    out.push(`<text x="${(cpt.x).toFixed(1)}" y="${(cpt.y + 3.4 / zs).toFixed(1)}" text-anchor="middle"
-      font-size="${9.6 / zs}" font-weight="700" fill="#0B8C82" stroke="#EAF3F1" stroke-width="${3 / zs}"
-      paint-order="stroke" style="letter-spacing:-.02em">${esc(core.label)}</text>`);
-  }
-
-  /* 4. 진입 동선 (입구 → 주차장) — 굵은 화살표 */
-  const route = v.route;
-  if (route && o.filter !== 'alt') {
-    const a = (v.pins || []).find((p) => p.id === route.from);
-    const b = (v.pins || []).find((p) => p.id === route.to);
-    if (a && b) {
-      const s = pr.xy(a.lat, a.lng), e = pr.xy(b.lat, b.lng);
-      const len = Math.hypot(e.x - s.x, e.y - s.y) || 1;
-      const nx = -(e.y - s.y) / len, ny = (e.x - s.x) / len;
-      const off = 5.5;
-      const p0 = { x: s.x + nx * off, y: s.y + ny * off };
-      const p1 = { x: e.x + nx * off, y: e.y + ny * off };
-      const midx = (p0.x + p1.x) / 2, midy = (p0.y + p1.y) / 2;
-      /* 흰 테두리 → 진한 청록 본선 → 화살촉 */
-      out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
-        fill="none" stroke="#FFFFFF" stroke-width="${11.5 / zs}" stroke-linecap="round" opacity=".95"/>`);
-      out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
-        fill="none" stroke="#0EA79A" stroke-width="${6.4 / zs}" stroke-linecap="round"
-        stroke-dasharray="${13 / zs} ${8 / zs}" marker-end="url(#ar-${uid})"/>`);
-      /* 중간 진행 화살표 */
-      const dx = (p1.x - p0.x) / len, dy = (p1.y - p0.y) / len;
-      [0.34, 0.62].forEach((t) => {
-        const mx2 = p0.x + (p1.x - p0.x) * t, my2 = p0.y + (p1.y - p0.y) * t;
-        const cs = 4.4 / zs;
-        out.push(`<path d="M${(mx2 - dx * cs - dy * cs * 0.7).toFixed(1)} ${(my2 - dy * cs + dx * cs * 0.7).toFixed(1)}
-          L${mx2.toFixed(1)} ${my2.toFixed(1)}
-          L${(mx2 - dx * cs + dy * cs * 0.7).toFixed(1)} ${(my2 - dy * cs - dx * cs * 0.7).toFixed(1)}"
-          fill="none" stroke="#0EA79A" stroke-width="${2 * zs}" stroke-linecap="round" stroke-linejoin="round"/>`);
-      });
-      /* '진입 동선' 라벨 — 동선이 짧으면 생략(핀·배지와 겹치지 않게) */
-      if (len >= 118) {
-        const lw = labelW('진입 동선', 8.4) + 12;
-        const lx = clampN(midx + nx * (22 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
-        const ly = clampN(midy + ny * (22 / zs), 16, H - 8);
-        out.push(`<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
-          <rect x="${(-lw / 2).toFixed(1)}" y="${(-7.6 / zs).toFixed(1)}" width="${lw.toFixed(1)}" height="${15 / zs}"
-            rx="${7.5 / zs}" fill="#FFFFFF" stroke="#0EA79A" stroke-width="${1.2 / zs}"/>
-          <text x="0" y="${(3 / zs).toFixed(1)}" text-anchor="middle" font-size="${8.4 / zs}" font-weight="700"
-            fill="#0B8C82" style="letter-spacing:-.02em">진입 동선</text></g>`);
-        placed.push({ l: lx - lw / 2, r: lx + lw / 2, t: ly - 9, b: ly + 9 });
-      }
-    }
-  }
-
-  /* 5. 주차장 → 거점 도보 동선 (STEP 3) */
-  const walkFrom = o.walkTo || (route && (v.pins || []).find((p) => p.id === route.to));
-  if (walkFrom && o.filter !== 'alt') {
-    const s = pr.xy(walkFrom.lat, walkFrom.lng);
-    const d = Math.hypot(s.x - cpt.x, s.y - cpt.y);
-    if (d > 26) {
-      out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
-        fill="none" stroke="#2F6BFF" stroke-width="${2.6 / zs}" stroke-dasharray="${1.5 / zs} ${5 / zs}"
-        stroke-linecap="round" opacity=".8"/>`);
-    }
-  }
-  if (o.walkTo) {
-    const s = pr.xy(o.walkTo.lat, o.walkTo.lng);
-    out.push(`<path d="M${s.x.toFixed(1)} ${s.y.toFixed(1)} L${cpt.x.toFixed(1)} ${cpt.y.toFixed(1)}"
-      fill="none" stroke="#2F6BFF" stroke-width="${2.6 / zs}" stroke-dasharray="${1.6 / zs} ${5.4 / zs}"
-      stroke-linecap="round" opacity=".85"/>`);
-  }
-
-  /* 6. 핀 자리 배치 (겹치면 바깥으로 밀고 지시선) */
-  placed.push({ l: cpt.x - 32, r: cpt.x + 32, t: cpt.y - 8, b: cpt.y + 8 });
-  const put = (p, label, size, pad) => {
-    const w = Math.max(26, labelW(label, size) + pad * 2), h = size + pad * 1.5;
-    const dx = p.x - cpt.x, dy = p.y - cpt.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len;
-    let bx = p.x, by = p.y, moved = false;
-    for (const step of [0, 22, 36, 52, 68]) {
-      const tx = clampN(p.x + ux * step, w / 2 + 6, MAPW - w / 2 - 6);
-      const ty = clampN(p.y + uy * step, h + 14, H - 12);
-      bx = tx; by = ty;
-      if (fits(tx, ty, w, h)) { moved = step > 0; break; }
-    }
-    placed.push({ l: bx - w / 2, r: bx + w / 2, t: by - h - 6, b: by + 2 });
-    return { x: bx, y: by, moved, w, h };
-  };
-
+  /* ---------------------------------------------- 6. 보조 핀 (작은 칩) */
   const showLots = o.filter === 'all' || o.filter === 'lot';
-  const showGates = o.filter === 'all' || o.filter === 'gate' || !!o.onlyGate;
-  const lots = showLots
-    ? (v.pins || []).filter((p) => p.kind === 'lot' && (!o.onlyGate || p.id !== o.onlyGate))
-    : [];
-  const gates = showGates
-    ? (v.pins || []).filter((p) => p.kind === 'gate' && (!o.onlyGate || p.id === o.onlyGate))
-    : [];
+  const showGates = o.filter === 'all' || o.filter === 'gate';
+  const keepPin = (p) => {
+    if (isRec(p)) return false;                                   /* 추천 핀은 배지로 따로 */
+    if (p.kind === 'lot') return showLots || o.filter === 'lot';
+    return showGates;
+  };
+  const lots = (v.pins || []).filter((p) => p.kind === 'lot' && keepPin(p));
+  const gates = (v.pins || []).filter((p) => p.kind === 'gate' && keepPin(p));
   const alts = (o.filter === 'all' || o.filter === 'alt')
     ? (v.alts || []).map((a, i) => ({ ...a, i, xy: pr.xy(a.lat, a.lng) }))
       .filter((a) => o.onlyAlt == null || a.i === o.onlyAlt)
       .filter((a) => {
         const m = metersFrom(core, a.lat, a.lng);
         if (Math.hypot(m.x, m.y) > 1300) return false;
-        return !lots.some((p) => {
-          const q = metersFrom(core, p.lat, p.lng);
-          return Math.hypot(q.x - m.x, q.y - m.y) < 80;
+        return !(v.pins || []).some((p) => {
+          if (p.kind !== 'lot') return false;
+          const q2 = metersFrom(core, p.lat, p.lng);
+          return Math.hypot(q2.x - m.x, q2.y - m.y) < 80;
         });
       })
     : [];
 
-  /* 가장 가까운 핀부터 자리를 잡아 중심 쪽 핀이 우선권을 갖게 */
-  const order = (arr) => arr.slice().sort((a, b) => {
-    const pa = pr.xy(a.lat, a.lng), pb = pr.xy(b.lat, b.lng);
-    return Math.hypot(pa.x - cpt.x, pa.y - cpt.y) - Math.hypot(pb.x - cpt.x, pb.y - cpt.y);
+  const offPins = [];
+  const chipOut = [];
+  const CH_S = 7.8;
+
+  const drawChip = (q, label, opt) => {
+    const wPx = 10 + 5.2 + 3.4 + textPx(label, CH_S);
+    const hPx = CH_S + 5.4;
+    const g = place(q.x, q.y, wPx, hPx, opt.pref);
+    if (!g) { chipOut.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${2.8 * inv}" fill="${opt.dot}" stroke="#fff" stroke-width="${1.2 * inv}"/>`); return; }
+    mark(g.r);
+    const x0 = g.x - g.w / 2, y0 = g.y - g.h / 2;
+    const s = CH_S * inv;
+    chipOut.push(`${leaderLine(q.x, q.y, g.r, '#0D1B2A')}
+      <circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${2.8 * inv}" fill="${opt.dot}" stroke="#FFFFFF" stroke-width="${1.2 * inv}"/>
+      <g class="mp mpS ${o.active === opt.pin ? 'on' : ''}" data-pin="${esc(opt.pin)}" tabindex="0" role="button" aria-label="${esc(opt.aria)}">
+        <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}" rx="${(g.h / 2).toFixed(1)}"
+          fill="#FFFFFF" fill-opacity=".94" stroke="${opt.stroke}" stroke-width="${1.1 * inv}" class="bb"/>
+        <circle cx="${(x0 + 5 * inv + 2.6 * inv).toFixed(1)}" cy="${g.y.toFixed(1)}" r="${2.6 * inv}" fill="${opt.dot}"/>
+        <text x="${(x0 + 10.2 * inv).toFixed(1)}" y="${(g.y + s * 0.36).toFixed(1)}" font-size="${s.toFixed(2)}"
+          font-weight="700" fill="#41525F">${esc(label)}</text>
+      </g>`);
+  };
+
+  /* 가까운 핀부터(중심 쪽이 우선권) */
+  const distTo = (p) => Math.hypot(pr.xy(p.lat, p.lng).x - ccx, pr.xy(p.lat, p.lng).y - ccy);
+  const orderedLots = lots.slice().sort((a, b) => distTo(a) - distTo(b));
+  const orderedGates = gates.slice().sort((a, b) => distTo(a) - distTo(b));
+
+  orderedGates.forEach((p) => {
+    const q = pr.xy(p.lat, p.lng);
+    if (!inFrame(q.x, q.y, 2 * inv)) { offPins.push(p); return; }
+    const ang = Math.atan2(q.y - cpt.y, q.x - cpt.x) * 180 / Math.PI;
+    drawChip(q, p.label, { dot: '#6B7A88', stroke: '#DCE3EA', pin: p.id, pref: [ang, -90], aria: p.name });
   });
-
-  const gatePl = new Map(), lotPl = new Map(), altPl = new Map();
-  order(gates).forEach((p) => gatePl.set(p.id, put(pr.xy(p.lat, p.lng), p.label, 9.4 / zs, 6 / zs)));
-  order(lots).forEach((p) => lotPl.set(p.id, put(pr.xy(p.lat, p.lng), p.label, 10.6 / zs, 6.5 / zs)));
-  order(alts).forEach((a) => altPl.set(a.i, put(a.xy, '우회', 9.2 / zs, 6 / zs)));
-
-  /* 7. 핀 그리기: 우회(뒤) → 입구 → 주차장(앞) */
-  alts.forEach((a) => {
-    const g = altPl.get(a.i);
-    out.push(`<circle cx="${a.xy.x.toFixed(1)}" cy="${a.xy.y.toFixed(1)}" r="${2.6 / zs}" fill="#2F6BFF"/>`);
-    out.push(bubble(g.x, g.y, '우회', {
-      fill: '#F4F7FF', stroke: '#2F6BFF', ink: '#23408F', size: 9.2 / zs, pad: 6 / zs, zs,
-      dash: `${3.5 / zs} ${2.5 / zs}`, active: o.active === 'alt' + a.i, pin: 'alt' + a.i, cls: 'mp mpAlt',
-      anchor: g.moved ? a.xy : null, aria: `우회 주차장 ${a.name}`
-    }));
-  });
-
-  gates.forEach((p) => {
-    const g = gatePl.get(p.id), q = pr.xy(p.lat, p.lng);
-    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${2.8 / zs}" fill="#1D2B3A" stroke="#fff" stroke-width="${1.2 / zs}"/>`);
-    out.push(bubble(g.x, g.y, p.label, {
-      fill: '#1D2B3A', stroke: '#1D2B3A', ink: '#FFFFFF', size: 9.4 / zs, pad: 6 / zs, zs,
-      active: o.active === p.id, pin: p.id, cls: 'mp mpGate', anchor: g.moved ? q : null, aria: p.name
-    }));
-  });
-
-  lots.forEach((p) => {
-    const g = lotPl.get(p.id), q = pr.xy(p.lat, p.lng);
+  orderedLots.forEach((p) => {
+    const q = pr.xy(p.lat, p.lng);
+    if (!inFrame(q.x, q.y, 2 * inv)) { offPins.push(p); return; }
     const ink = p.blocked ? '#8B9AA8' : statusInk(p.pct);
-    out.push(`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${3 / zs}" fill="${ink}" stroke="#fff" stroke-width="${1.4 / zs}"/>`);
-    out.push(bubble(g.x, g.y, p.label, {
-      fill: o.active === p.id ? '#0D1B2A' : '#FFFFFF',
-      stroke: o.active === p.id ? '#0D1B2A' : ink,
-      ink: o.active === p.id ? '#FFFFFF' : '#0D1B2A',
-      size: (o.active === p.id ? 10.8 : 10.2) / zs, pad: 6.5 / zs, zs, dot: o.active === p.id ? null : ink,
-      active: o.active === p.id, pin: p.id, cls: 'mp mpLot', anchor: g.moved ? q : null,
-      aria: `${p.name} ${p.cap ? p.cap + '면' : ''}`
-    }));
+    const ang = Math.atan2(q.y - cpt.y, q.x - cpt.x) * 180 / Math.PI;
+    drawChip(q, p.label, { dot: ink, stroke: '#DCE3EA', pin: p.id, pref: [ang, -90], aria: `${p.name} ${p.cap ? '총 ' + p.cap + '대' : ''}` });
+  });
+  alts.forEach((a) => {
+    if (!inFrame(a.xy.x, a.xy.y, 2 * inv)) { offPins.push(a); return; }
+    drawChip(a.xy, '우회', { dot: '#2F6BFF', stroke: '#B9C9FF', pin: 'alt' + a.i, pref: [-90, 0], aria: `우회 주차장 ${a.name}` });
   });
 
-  /* 8. 동선 STEP 배지 (1 입구 → 2 주차) */
-  if (route && o.filter !== 'alt') {
-    const a = (v.pins || []).find((p) => p.id === route.from);
-    const b = (v.pins || []).find((p) => p.id === route.to);
-    const badge = (pt, n) => `<g transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})" aria-hidden="true">
-      <circle r="${8.4 / zs}" fill="#0EA79A" stroke="#FFFFFF" stroke-width="${2 / zs}"/>
-      <text y="${3.4 / zs}" text-anchor="middle" font-size="${9.6 / zs}" font-weight="700" fill="#FFFFFF">${n}</text>
-    </g>`;
-    if (a) { const q = pr.xy(a.lat, a.lng); out.push(badge({ x: q.x - 9 / zs, y: q.y + 13 / zs }, '1')); }
-    if (b) { const q = pr.xy(b.lat, b.lng); out.push(badge({ x: q.x + 9 / zs, y: q.y + 13 / zs }, '2')); }
+  /* ------------------------------------- 7. 추천 배지 + 실제 좌표 점 그리기 */
+  const recOut = [];
+  recPills.forEach((p) => {
+    const g = p.box;
+    const x0 = g.x - g.w / 2, y0 = g.y - g.h / 2;
+    const s1 = p.d.s1 * inv, s2 = p.d.s2 * inv;
+    const badge = 14 * inv;
+    const bx = x0 + 7 * inv + 7 * inv, by = g.y;
+    const tx = (x0 + (7 + 14 + 2) * inv).toFixed(1);
+    const l1y = p.sub ? (y0 + 4.6 * inv + s1 * 0.84) : (g.y + s1 * 0.35);
+    const l2y = y0 + (4.6 + p.d.s1 + 1.8) * inv + s2 * 0.84;
+    const isOn = o.active && o.active === p.pin;
+    recOut.push(`${leaderLine(p.anchor.x, p.anchor.y, g.r, p.fill)}
+      <g class="mp rec st${p.n}${isOn ? ' on' : ''}" ${p.pin ? `data-pin="${esc(p.pin)}" tabindex="0" role="button"` : 'aria-hidden="true"'} aria-label="${esc(p.aria)}">
+        <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}"
+          rx="${(g.h / 2).toFixed(1)}" fill="${p.fill}" stroke="#FFFFFF" stroke-width="${2.2 * inv}"
+          filter="url(#sh-${uid})" class="bb"/>
+        <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${7 * inv}" fill="#FFFFFF"/>
+        <text x="${bx.toFixed(1)}" y="${(by + 3.5 * inv).toFixed(1)}" text-anchor="middle"
+          font-size="${9.3 * inv}" font-weight="800" fill="${p.fill}">${p.n}</text>
+        <text x="${tx}" y="${l1y.toFixed(1)}" font-size="${s1.toFixed(2)}" font-weight="800" fill="#FFFFFF"
+          style="letter-spacing:-.02em">${esc(p.label)}</text>
+        ${p.sub ? `<text x="${tx}" y="${l2y.toFixed(1)}" font-size="${s2.toFixed(2)}" font-weight="700"
+          fill="#FFFFFF" opacity=".8" style="letter-spacing:-.01em">${esc(p.sub)}</text>` : ''}
+      </g>
+      <circle cx="${p.anchor.x.toFixed(1)}" cy="${p.anchor.y.toFixed(1)}" r="${3.4 * inv}" fill="${p.fill}"
+        stroke="#FFFFFF" stroke-width="${1.8 * inv}"/>`);
+  });
+
+  out.push(chipOut.join(''));
+  out.push(recOut.join(''));
+
+  /* 8. 지도 밖 핀 안내 칩 (프레임 밖으로 나간 보조 핀) */
+  if (offPins.length && !o.mini) {
+    const label = `지도 밖 ${offPins.length}곳 · 축소해서 보기`;
+    const s = 8.2;
+    const wPx = textPx(label, s) + 26, hPx = 21;
+    const cx2 = vx + (9 + wPx / 2) * inv, cy2 = vy + vh - (28 + 7 + hPx / 2) * inv;
+    const x0 = cx2 - wPx * inv / 2, y0 = cy2 - hPx * inv / 2;
+    out.push(`<g class="mpOff" data-act="zoom" data-z="all" role="button" aria-label="지도 밖 주차장·입구 ${offPins.length}곳 보기">
+      <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(wPx * inv).toFixed(1)}" height="${(hPx * inv).toFixed(1)}"
+        rx="${(hPx * inv / 2).toFixed(1)}" fill="#FFFFFF" fill-opacity=".95" stroke="#C9D5DF" stroke-width="${1.1 * inv}"/>
+      <path d="M${(x0 + 8 * inv).toFixed(1)} ${(cy2 - 2 * inv).toFixed(1)} l${(3.6 * inv).toFixed(1)} ${(3.4 * inv).toFixed(1)} l${(-3.6 * inv).toFixed(1)} ${(3.4 * inv).toFixed(1)}"
+        fill="none" stroke="#41525F" stroke-width="${1.6 * inv}" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="${(x0 + 16 * inv).toFixed(1)}" y="${(cy2 + 3 * inv).toFixed(1)}" font-size="${(s * inv).toFixed(2)}"
+        font-weight="700" fill="#41525F">${esc(label)}</text>
+    </g>`);
   }
 
-  /* 9. 북쪽 화살표 (좌상단 — 확대 배지와 겹치지 않게) */
+  /* 9. 북쪽 화살표 (좌상단) */
   if (!o.mini) {
-    const nx2 = vx + 20 / zs, ny2 = vy + 21 / zs;
+    const nx2 = vx + 20 * inv, ny2 = vy + 22 * inv;
     out.push(`<g transform="translate(${nx2.toFixed(1)},${ny2.toFixed(1)})">
-      <circle r="${10 / zs}" fill="#FFFFFF" opacity=".85"/>
-      <path d="M0 ${-6.4 / zs} L${4 / zs} ${4 / zs} L0 ${1.8 / zs} L${-4 / zs} ${4 / zs} Z" fill="#5A6B7B"/>
-      <text y="${9.4 / zs}" text-anchor="middle" font-size="${6.4 / zs}" font-weight="700" fill="#5A6B7B">N</text>
+      <circle r="${10 * inv}" fill="#FFFFFF" opacity=".85"/>
+      <path d="M0 ${-6.4 * inv} L${4 * inv} ${4 * inv} L0 ${1.8 * inv} L${-4 * inv} ${4 * inv} Z" fill="#5A6B7B"/>
+      <text y="${9.4 * inv}" text-anchor="middle" font-size="${6.4 * inv}" font-weight="700" fill="#5A6B7B">N</text>
     </g>`);
   }
 

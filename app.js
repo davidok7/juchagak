@@ -36,9 +36,11 @@ const state = {
   mapFilter: 'all',
   mapPin: null,
   zoom: 1,
+  z0: 1,
   mx: null,
   my: null,
   aspect: null,
+  mapFresh: true,
   region: 'all',
   type: 'all',
   altTab: 'alts',
@@ -302,13 +304,13 @@ function mven(v) {
 function seatsOf(v, date) {
   const st = statusNow(v, date);
   const cap = v.capacity;
-  if (st.blocked) return { main: '0면', sub: '행사일 통대관 · 일반차 불가', tag: '불가', tone: 'bad' };
+  if (st.blocked) return { main: '빈자리 0대', sub: '행사일 통대관 · 일반차 불가', tag: '불가', tone: 'bad' };
   if (st.live) {
     const remain = Math.max(0, cap - state.live.parking);
-    return { main: `${remain.toLocaleString()}면 남음`, sub: `${cap.toLocaleString()}면 중 · 실시간 ${state.live.parking.toLocaleString()}대`, tag: '실시간', tone: levelOf(st.pct).tone };
+    return { main: `빈자리 ${remain.toLocaleString()}대`, sub: `전체 ${cap.toLocaleString()}대 중 · 실시간 ${state.live.parking.toLocaleString()}대 주차`, tag: '실시간', tone: levelOf(st.pct).tone };
   }
-  /* 실시간 근거가 없으면 구체적 잔여면수를 만들지 않습니다 */
-  return { main: '실시간 미제공', sub: `${cap.toLocaleString()}면 · 평시 ${levelOf(st.peak.pct).label} 추정`, tag: '추정', tone: levelOf(st.peak.pct).tone };
+  /* 실시간 근거가 없으면 구체적인 빈자리 수를 만들지 않습니다 */
+  return { main: '실시간 미제공', sub: `전체 ${cap.toLocaleString()}대 · 평시 ${levelOf(st.peak.pct).label} 추정`, tag: '추정', tone: levelOf(st.peak.pct).tone };
 }
 
 /* 우회 주차장 빈자리 — 실시간이 없으면 % 대신 '평시 어느 정도'만 말합니다 */
@@ -325,7 +327,7 @@ function altSeatHTML(a) {
     const pct = rt.pct != null ? rt.pct : Math.round((rt.occupied / rt.total) * 100);
     const lv = levelOf(pct);
     return {
-      label: '실시간', text: `${rt.free.toLocaleString()}면 남음`, live: true,
+      label: '실시간', text: `빈자리 ${rt.free.toLocaleString()}대`, live: true,
       color: lv.tone === 'ok' ? '#0E9C68' : toneColor(lv.tone), pct: clamp(100 - pct, 0, 100), tone: lv.tone
     };
   }
@@ -608,6 +610,7 @@ function onRoute() {
   const dir = state.depth > prev ? 'push' : state.depth < prev ? 'pop' : 'fade';
   if (route === 'alt') state.mapPin = null;
   if (route !== 'map') { state.zoom = 1; state.mx = null; state.my = null; }
+  else if (prevRoute !== 'map') state.mapFresh = true;
   if (state.depth > prev && ROUTES[prevRoute] && ROUTES[prevRoute].root) navStack.push(prevRoute);
   window.scrollTo(0, 0);
   render(dir);
@@ -656,13 +659,15 @@ function render(dir) {
   bindPage();
   if (state.route === 'map') {
     bindMapGestures();
-    updateZoomBadge();
-    /* 실제 화면 비율을 재서 지도가 잘리지 않게 한 번 다시 그립니다 */
+    /* 실제 화면 비율을 재고, 새로 들어왔으면 추천 동선 기본 뷰로 맞춥니다 */
     const st = $('#mapStage');
-    if (st && st.clientHeight > 40) {
-      const a = st.clientWidth / st.clientHeight;
-      if (!state.aspect || Math.abs(a - state.aspect) > 0.02) { state.aspect = a; renderMapOnly(); }
+    if (st && st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
+    if (state.mapFresh) {
+      state.mapFresh = false;
+      const dv = mapDefaultView(mven(v), mapHeight(), state.aspect);
+      state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
     }
+    renderMapOnly();
   }
 }
 
@@ -767,7 +772,7 @@ function homeHTML(v) {
   </div>
 
   ${nextAlt ? `<article class="listCard">
-    <div class="cardTop"><b>만차면 여기</b><span>도보 ${w.min != null ? w.min + '분' : '10분+'}${nextAlt.cap ? ' · ' + nextAlt.cap.toLocaleString() + '면' : ''}</span></div>
+    <div class="cardTop"><b>만차일 때 여기</b><span>도보 ${w.min != null ? w.min + '분' : '10분+'}${nextAlt.cap ? ' · 총 ' + nextAlt.cap.toLocaleString() + '대' : ''}</span></div>
     <button class="rowBtn" type="button" data-act="alt" data-i="0" aria-label="${nextAlt.name} 상세 보기">
       <span class="rank">1</span>
       <span class="rowMain"><b>${nextAlt.name}</b>
@@ -776,7 +781,7 @@ function homeHTML(v) {
     </button>
     <button class="more" type="button" data-act="page" data-route="alts">우회 주차장 ${v.alts.length}곳 전체 보기</button>
   </article>` : `<article class="listCard">
-    <div class="cardTop"><b>만차면 여기</b><span>확인 중</span></div>
+    <div class="cardTop"><b>만차일 때 여기</b><span>확인 중</span></div>
     <p class="evNone" style="padding:4px 0 8px">${v.altPending || '이 거점은 우회 주차장을 아직 확인하지 못했습니다.'}</p>
   </article>`}
 
@@ -790,7 +795,7 @@ function homeHTML(v) {
     <button class="more" type="button" data-act="page" data-route="alts">주변 카페 ${v.cafes.length}곳</button>
   </article>` : ''}
 
-  <p class="footNote">금액·면수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
+  <p class="footNote">금액·대수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
   <p class="footNote">지도 형상 © OpenStreetMap contributors (ODbL)</p>
   ${contactBlock('')}
   `;
@@ -996,6 +1001,31 @@ function eventsHTML(v) {
 }
 
 /* --------------------------------------------------------------- 지도 페이지 */
+/* 1초 인지 — 추천 동선을 한 줄 배너로: 1 입구 ➔ 2 추천 주차 ➔ 3 도보 */
+function routeBannerHTML(v) {
+  const mv = mven(v);
+  const route = mv.route || {};
+  const g = (mv.pins || []).find((p) => p.id === route.from);
+  const l = (mv.pins || []).find((p) => p.id === route.to);
+  if (!g || !l) return '';
+  const s3 = String((((mv.steps || [])[2]) || {}).s || '');
+  const wm = s3.match(/도보\s*\d+\s*분/);
+  const wTxt = wm ? wm[0].replace(/\s+/g, ' ') : '도보';
+  return `<div class="routeBar" id="routeBar" role="group" aria-label="추천 동선 3단계">
+    <button class="rb" type="button" data-act="pin" data-pin="${g.id}" aria-label="1단계 ${escH(g.name)} 선택">
+      <i class="rbN">1</i><b>${escH(g.label)}</b><em>진입</em>
+    </button>
+    <span class="rbAr" aria-hidden="true"></span>
+    <button class="rb" type="button" data-act="pin" data-pin="${l.id}" aria-label="2단계 ${escH(l.name)} 선택">
+      <i class="rbN">2</i><b>${escH(l.label)}</b><em>추천주차</em>
+    </button>
+    <span class="rbAr" aria-hidden="true"></span>
+    <button class="rb" type="button" data-act="pin" data-pin="" aria-label="3단계 ${escH(mv.core.label)} ${escH(wTxt)}">
+      <i class="rbN">3</i><b>${escH(wTxt)}</b><em>${escH(mv.core.label)}</em>
+    </button>
+  </div>`;
+}
+
 function mapPageHTML(v) {
   const mv = mven(v);
   const pin = currentPin(v);
@@ -1015,6 +1045,7 @@ function mapPageHTML(v) {
         ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
           `<button class="filter ${state.mapFilter === k ? 'on' : ''}" type="button" data-act="filter" data-f="${k}" aria-pressed="${state.mapFilter === k}">${t}</button>`).join('')}
       </div>
+      ${routeBannerHTML(v)}
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
@@ -1022,12 +1053,11 @@ function mapPageHTML(v) {
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
       <div class="legendBar" aria-hidden="true">
-        <span><i class="lgDot" style="background:#16C47F"></i>공식P</span>
+        <span><i class="lgDot" style="background:#16C47F"></i>여유</span>
         <span><i class="lgDot" style="background:#FFB020"></i>혼잡</span>
         <span><i class="lgDot" style="background:#FF4D4F"></i>만차</span>
         <span><i class="lgDash"></i>우회</span>
-        <span><i class="lgGate"></i>입구</span>
-        <span><i class="lgRoute"></i>진입 동선</span>
+        <span><i class="lgRoute"></i>추천 동선</span>
         <span class="attr">© OpenStreetMap</span>
       </div>
       <div class="zoomCtl">
@@ -1105,7 +1135,7 @@ function pinBodyHTML(v, p, isDefault) {
   const seatCell = st.live && isRec ? s.main : '실시간 미제공';
   return `<div class="pcHead">
       ${isRec ? '<span class="pcTag rec">추천</span>' : '<span class="pcTag lot">주차장</span>'}<b>${p.name}</b>
-      <span class="pcCap">${p.cap ? p.cap.toLocaleString() + '면' : '면수 미공개'}</span>
+      <span class="pcCap">${p.cap ? '총 ' + p.cap.toLocaleString() + '대' : '규모 미공개'}</span>
       ${isDefault ? '' : '<button class="pcClose" type="button" data-act="pin" data-pin="" aria-label="닫기">×</button>'}
     </div>
     <div class="pc4">
@@ -1115,12 +1145,17 @@ function pinBodyHTML(v, p, isDefault) {
       <div><span>붐빔</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%'}</b></div>
     </div>
     ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
-    <p class="pcNote">${p.note}${st.live ? '' : ' · 자리(잔여면수)는 실시간 미제공이라 붐빔 예측으로만 보여드립니다.'}</p>
+    <p class="pcNote">${p.note}${st.live ? '' : ' · 빈자리는 실시간 미제공이라 붐빔 예측으로만 보여드립니다.'}</p>
     ${navButtons(navName, p.lat, p.lng, { mini: true })}`;
 }
 
 /* ---------------------------------------------------- 지도 확대·이동·핀치 */
-const ZOOM_STEPS = [1, 1.6, 2.4, 3.5];
+/* v6.1: 배율·중심은 오직 state(zoom·mx·my)에만 있습니다.
+   - 화면은 viewBox만 즉시 바꿔 손가락을 따라오게 하고, SVG 재생성은
+     제스처가 끝난 뒤 한 번만 합니다. (두 손가락을 떼도 배율이 초기화되지 않음)
+   - 핀치 중 손가락 하나를 떼면 남은 손가락으로 팬이 이어집니다.
+   - 제스처 직후의 합성 click·더블탭이 핀 선택/배율을 건드리지 않게 차단합니다. */
+const MAPZ_MIN = 1, MAPZ_MAX = 3.5;
 
 function mapHeight() {
   const stage = $('#mapStage');
@@ -1131,6 +1166,11 @@ function stageAspect() {
   if (!st) return state.aspect;
   return st.clientHeight > 40 ? st.clientWidth / st.clientHeight : state.aspect;
 }
+/* 거점·화면 비율로 추천 동선이 가운데 크게 보이는 기본 배율 */
+function defaultViewNow() {
+  const v = mven(venue());
+  return mapDefaultView(v, mapHeight(), stageAspect() || state.aspect || (390 / 430));
+}
 function renderMapOnly() {
   const stage = $('#mapStage');
   if (!stage) return;
@@ -1138,143 +1178,158 @@ function renderMapOnly() {
   stage.querySelectorAll('svg').forEach((s) => s.remove());
   stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
     H: mapHeight(), active: state.mapPin, filter: state.mapFilter,
-    z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect()
+    z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect() || state.aspect
   }));
+  stage.dataset.rz = String(state.zoom);
   updateZoomBadge();
 }
 function updateZoomBadge() {
   const el = $('#zoomPct');
-  if (el) el.textContent = Math.round(state.zoom * 100) + '%';
+  if (!el) return;
+  const base = state.z0 && state.z0 > 0 ? state.z0 : 1;
+  el.textContent = Math.round((state.zoom || 1) / base * 100) + '%';
 }
-function applyViewBox(svg, x, y, w, h) {
-  const worldW = Number(svg.dataset.ww) || MAPW;
-  const worldH = Number(svg.dataset.wh) || 430;
-  const MAPWl = Number(svg.dataset.mw) || MAPW;
-  const Hl = Number(svg.dataset.mh) || 430;
-  const ratio = h / w;
-  const vw = clamp(w, worldW / 3.5, worldW);
-  const vh = vw * ratio;
-  const clampC = (c, size, world) => (size >= world ? world / 2 : clamp(c, size / 2, world - size / 2));
-  const cx = clampC(x, vw, MAPWl);
-  const cy = clampC(y, vh, Hl);
-  svg.setAttribute('viewBox', `${(cx - vw / 2).toFixed(2)} ${(cy - vh / 2).toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
-  state.zoom = worldW / vw;
-  state.mx = cx; state.my = cy;
-  updateZoomBadge();
-}
+
 function bindMapGestures() {
   const stage = $('#mapStage');
-  if (!stage || stage.dataset.bound === '1') { if (stage) stage.dataset.bound = '1'; return; }
+  if (!stage || stage.dataset.bound === '1') return;
   stage.dataset.bound = '1';
-  let pts = new Map();
-  let st0 = null;
+
+  const pts = new Map();          /* 지금 눌려 있는 손가락 */
+  let mode = null;                /* 'pan' | 'pinch' */
+  let g0 = null;                  /* 제스처 시작 기준값 */
+  let moved = false;
+  let multiAt = 0;                /* 마지막 멀티터치 시각 */
   let lastTap = 0;
 
-  const rect = () => stage.getBoundingClientRect();
-  const vbOf = (svg) => {
-    const p = svg.getAttribute('viewBox').split(/\s+/).map(Number);
-    return { x: p[0], y: p[1], w: p[2], h: p[3] };
+  const svgNow = () => stage.querySelector('svg');
+  const box = () => stage.getBoundingClientRect();
+  const worldW = () => { const s = svgNow(); return (s && Number(s.dataset.ww)) || MAPW; };
+  const worldH = () => { const s = svgNow(); return (s && Number(s.dataset.wh)) || mapHeight(); };
+  const scaleAt = (zz) => {
+    const r = box();
+    return Math.max(r.width / (worldW() / zz), r.height / (worldH() / zz));
   };
-  const scaleOf = (svg, vb) => Math.max(rect().width / vb.w, rect().height / vb.h);
-  const unitOf = (svg, vb) => 1 / scaleOf(svg, vb);
+  const centre = () => ({
+    x: state.mx == null ? MAPW / 2 : state.mx,
+    y: state.my == null ? mapHeight() / 2 : state.my
+  });
+
+  /* state 값을 viewBox에 그대로 반영 (SVG를 다시 만들지 않음) */
+  const paint = () => {
+    const svg = svgNow();
+    if (!svg) return;
+    const zz = clamp(state.zoom || 1, MAPZ_MIN, MAPZ_MAX);
+    const vw = worldW() / zz, vh = worldH() / zz;
+    const cx = clampCenter(state.mx == null ? MAPW / 2 : state.mx, vw, MAPW);
+    const cy = clampCenter(state.my == null ? mapHeight() / 2 : state.my, vh, mapHeight());
+    state.zoom = zz; state.mx = cx; state.my = cy;
+    svg.setAttribute('viewBox',
+      `${(cx - vw / 2).toFixed(2)} ${(cy - vh / 2).toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+    updateZoomBadge();
+  };
+
+  const startPan = (p) => {
+    const c = centre();
+    mode = 'pan';
+    g0 = { x: p.x, y: p.y, z: state.zoom, cx: c.x, cy: c.y, sc: scaleAt(state.zoom) };
+  };
+  const startPinch = () => {
+    const [a, b] = [...pts.values()];
+    const r = box();
+    const sc = scaleAt(state.zoom);
+    const c = centre();
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    g0 = {
+      d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: state.zoom,
+      /* 두 손가락 중간점이 가리키는 월드 좌표 — 확대해도 그 점이 손가락 아래에 머뭅니다 */
+      wx: c.x + (mx - (r.left + r.width / 2)) / sc,
+      wy: c.y + (my - (r.top + r.height / 2)) / sc
+    };
+    mode = 'pinch'; moved = true; multiAt = Date.now();
+  };
 
   stage.addEventListener('pointerdown', (e) => {
     if (e.target.closest && e.target.closest('.zoomCtl')) return;
-    const svg = stage.querySelector('svg');
-    if (!svg) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!svgNow()) return;
     try { stage.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pts.size === 1) {
-      st0 = { mode: 'pan', x: e.clientX, y: e.clientY, vb: vbOf(svg), moved: false };
-    } else if (pts.size === 2) {
-      const [a, b] = [...pts.values()];
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const vb = vbOf(svg);
-      const sc = scaleOf(svg, vb);
-      const r = rect();
-      const offX = (r.width - vb.w * sc) / 2, offY = (r.height - vb.h * sc) / 2;
-      st0 = {
-        mode: 'pinch', vb, d: Math.hypot(a.x - b.x, a.y - b.y), moved: true,
-        ux: vb.x + (mx - r.left - offX) / sc, uy: vb.y + (my - r.top - offY) / sc
-      };
-    }
     stage.classList.add('grabbing');
+    if (pts.size === 1) startPan(e);
+    else if (pts.size === 2) startPinch();
   });
 
   stage.addEventListener('pointermove', (e) => {
-    if (!pts.has(e.pointerId) || !st0) return;
+    if (!pts.has(e.pointerId) || !mode || !g0) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const svg = stage.querySelector('svg');
-    if (!svg) return;
-    if (st0.mode === 'pan' && pts.size === 1) {
-      const dx = e.clientX - st0.x, dy = e.clientY - st0.y;
-      if (Math.hypot(dx, dy) > 5) st0.moved = true;
-      if (!st0.moved) return;
-      const u = unitOf(svg, st0.vb);
-      applyViewBox(svg, st0.vb.x + st0.vb.w / 2 - dx * u, st0.vb.y + st0.vb.h / 2 - dy * u,
-        st0.vb.w, st0.vb.h);
-    } else if (st0.mode === 'pinch' && pts.size >= 2) {
-      const [a, b] = [...pts.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      const k = clamp(st0.d / d, 1 / 3.5, 1);
-      const nw = st0.vb.w * k, nh = st0.vb.h * k;
-      const r = rect();
-      const sc2 = Math.max(r.width / nw, r.height / nh);
-      const offX = (r.width - nw * sc2) / 2, offY = (r.height - nh * sc2) / 2;
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const nx = st0.ux - (mx - r.left - offX) / sc2;
-      const ny = st0.uy - (my - r.top - offY) / sc2;
-      applyViewBox(svg, nx + nw / 2, ny + nh / 2, nw, nh);
+    const r = box();
+    if (mode === 'pan') {
+      const dx = e.clientX - g0.x, dy = e.clientY - g0.y;
+      if (!moved && Math.hypot(dx, dy) > 4) moved = true;
+      if (!moved) return;
+      state.zoom = g0.z;
+      state.mx = g0.cx - dx / g0.sc;
+      state.my = g0.cy - dy / g0.sc;
+      paint();
+      return;
     }
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const zz = clamp(g0.z * (d / g0.d), MAPZ_MIN, MAPZ_MAX);
+    const sc = scaleAt(zz);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    state.zoom = zz;
+    state.mx = g0.wx - (mx - (r.left + r.width / 2)) / sc;
+    state.my = g0.wy - (my - (r.top + r.height / 2)) / sc;
+    paint();
   });
 
-  const end = (e) => {
-    const svg = stage.querySelector('svg');
-    const moved = st0 && st0.moved;
+  const finish = (e) => {
+    if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
-    stage.classList.remove('grabbing');
-    if (pts.size === 0) {
-      const tap = !moved;
-      st0 = null;
-      if (svg) {
-        /* 배율이 바뀌었으면 글자·핀 크기를 다시 계산해 그립니다 */
-        const vb = vbOf(svg);
-        const z = (Number(svg.dataset.ww) || MAPW) / vb.w;
-        if (Math.abs(z - Number(svg.dataset.z || 1)) > 0.02) {
-          state.zoom = z;
-          state.mx = vb.x + vb.w / 2;
-          state.my = vb.y + vb.h / 2;
-          renderMapOnly();
-        }
-      }
-      if (tap) {
-        const now = Date.now();
-        const hit = document.elementFromPoint(e.clientX, e.clientY);
-        const pinEl = hit && hit.closest ? hit.closest('.mp[data-pin]') : null;
-        if (pinEl && pinEl.dataset.pin) {
-          stage.dataset.tapped = String(now);
-          lastTap = now;
-          selectPin(pinEl.dataset.pin);
-          return;
-        }
-        if (now - lastTap < 320) {
-          state.zoom = state.zoom >= 2.4 ? 1 : Math.min(3.5, state.zoom * 1.6);
-          if (state.zoom === 1) { state.mx = null; state.my = null; }
-          renderMapOnly();
-        }
-        lastTap = now;
-      }
-    } else {
-      st0 = null;
-    }
-  };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', end);
-  stage.addEventListener('pointerleave', (e) => { if (pts.size <= 1) end(e); });
+    try { stage.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    if (pts.size >= 2) return;
 
-  const stageEl = stage;
-  stageEl.addEventListener('dblclick', (e) => { e.preventDefault(); });
+    if (pts.size === 1) {
+      /* 핀치 → 한 손가락: 남은 손가락으로 계속 끌 수 있게 팬으로 전환 */
+      const p = [...pts.values()][0];
+      multiAt = Date.now();
+      startPan(p);
+      moved = true;
+      return;
+    }
+
+    /* 손가락을 모두 뗐습니다 — 배율은 state에 있으므로 여기서 되돌리지 않습니다 */
+    const wasMulti = mode === 'pinch' || Date.now() - multiAt < 450;
+    const wasMoved = moved || wasMulti;
+    const px = e.clientX, py = e.clientY;
+    mode = null; g0 = null; moved = false;
+    stage.classList.remove('grabbing');
+    stage.dataset.tapped = String(Date.now());
+    if (Math.abs((state.zoom || 1) - Number(stage.dataset.rz || 0)) > 0.01) renderMapOnly();
+    if (wasMoved) { lastTap = 0; return; }
+
+    /* 단순 탭 — 핀 선택 / 두 번 탭 확대 */
+    const now = Date.now();
+    const hit = document.elementFromPoint(px, py);
+    const pinEl = hit && hit.closest ? hit.closest('.mp[data-pin]') : null;
+    if (pinEl && pinEl.dataset.pin) { lastTap = 0; selectPin(pinEl.dataset.pin); return; }
+    if (now - lastTap < 320) {
+      lastTap = 0;
+      const base = state.z0 || 1;
+      state.zoom = state.zoom > base + 0.2 ? base : Math.min(MAPZ_MAX, base * 1.7);
+      renderMapOnly();
+      return;
+    }
+    lastTap = now;
+  };
+  stage.addEventListener('pointerup', finish);
+  stage.addEventListener('pointercancel', finish);
+  stage.addEventListener('lostpointercapture', (e) => { if (pts.has(e.pointerId)) finish(e); });
+  stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') finish(e); });
+  stage.addEventListener('dblclick', (e) => e.preventDefault());
+
   setTimeout(() => {
     const h = $('#mapHint');
     if (h) { h.classList.add('show'); setTimeout(() => h.classList.remove('show'), 2600); }
@@ -1283,14 +1338,15 @@ function bindMapGestures() {
 
 function zoomAction(kind) {
   if (kind === 'reset') {
-    state.zoom = 1; state.mx = null; state.my = null;
+    const dv = defaultViewNow();
+    state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
+  } else if (kind === 'all') {
+    state.zoom = MAPZ_MIN; state.mx = null; state.my = null;
   } else if (kind === 'in') {
-    const next = ZOOM_STEPS.find((z) => z > state.zoom + 0.01) || 3.5;
-    state.zoom = next;
+    state.zoom = Math.min(MAPZ_MAX, (state.zoom || 1) * 1.5);
   } else {
-    const lower = ZOOM_STEPS.filter((z) => z < state.zoom - 0.01);
-    state.zoom = lower.length ? lower[lower.length - 1] : 1;
-    if (state.zoom === 1) { state.mx = null; state.my = null; }
+    state.zoom = Math.max(MAPZ_MIN, (state.zoom || 1) / 1.5);
+    if (state.zoom <= MAPZ_MIN + 0.001) { state.mx = null; state.my = null; }
   }
   renderMapOnly();
 }
@@ -1356,12 +1412,12 @@ function seoulLiveHTML(v) {
       const col = lv.color === 'var(--green)' ? '#0E9C68' : lv.color;
       return `<div class="slRow">
         <span class="slName">${escH(r.name)}</span>
-        <span class="slFree" style="color:${col}">${r.free.toLocaleString()}면</span>
+        <span class="slFree" style="color:${col}"><i>빈자리</i> ${r.free.toLocaleString()}대</span>
         <span class="slBar"><i style="width:${clamp(pct, 0, 100)}%;--c:${lv.color}"></i></span>
-        <span class="slCap">/ ${r.total.toLocaleString()}면</span>
+        <span class="slCap">/ 전체 ${r.total.toLocaleString()}대</span>
       </div>`;
     }).join('')}</div>
-    <p class="slNote">서울시 공영주차장 연계 데이터에서 이름·주소가 맞는 곳만 골랐어요 · 잔여면수는 실시간 값</p>
+    <p class="slNote">서울시 공영주차장 연계 데이터에서 이름·주소가 맞는 곳만 골랐어요 · 빈자리는 실시간 값</p>
   </div>`;
 }
 
@@ -1388,7 +1444,7 @@ function pubAltsHTML(v) {
       </div>
       <div class="alt4">
         <div><span>금액</span><b>${escH(feeShort)}</b></div>
-        <div><span>면수</span><b>${a.cap ? a.cap.toLocaleString() + '면' : '미공개'}</b></div>
+        <div><span>총 대수</span><b>${a.cap ? a.cap.toLocaleString() + '대' : '미공개'}</b></div>
         <div><span>${seat.label}</span><b style="color:${seat.color}">${seat.text}</b></div>
         <div><span>운영</span><b>${escH(hoursShort)}</b></div>
       </div>
@@ -1436,7 +1492,7 @@ function altsHTML(v) {
       </button>
       <div class="alt4">
         <div><span>금액</span><b>${fee}</b></div>
-        <div><span>면수</span><b>${a.cap ? a.cap.toLocaleString() + '면' : '미공개'}</b></div>
+        <div><span>총 대수</span><b>${a.cap ? a.cap.toLocaleString() + '대' : '미공개'}</b></div>
         <div><span>${seat.label}</span><b style="color:${seat.color}">${seat.text}</b></div>
         <div><span>운영</span><b>${a.hours.split('·')[0].trim()}</b></div>
       </div>
@@ -1458,7 +1514,7 @@ function altsHTML(v) {
     </article>`;
   }).join('') : '<div class="emptyBox">이 거점 주변 카페는 아직 확인하지 못했습니다.</div>')}
 
-  <p class="footNote">서울 열린데이터광장 실시간 대수가 연결된 곳은 <b>잔여면수</b>로, 그 외는 <b>실시간 미제공 · 평시 추정</b>으로만 표기합니다(퍼센트 추정치를 띄우지 않습니다).</p>
+  <p class="footNote">서울 열린데이터광장 실시간 대수가 연결된 곳은 <b>빈자리 대수</b>로, 그 외는 <b>실시간 미제공 · 평시 추정</b>으로만 표기합니다(퍼센트 추정치를 띄우지 않습니다).</p>
   <p class="footNote">공영주차장 목록: 공공데이터포털 전국주차장정보 표준데이터(2026-12 조회) · 실시간 대수: 서울 열린데이터광장</p>
   <p class="footNote">출처: ${v.sources}</p>
   `;
@@ -1497,7 +1553,7 @@ function altDetailHTML(v, i) {
     <div class="b4" data-kind="seat">
       <div class="b4h"><i class="n">③</i>자리</div>
       <div class="b4m" style="font-size:15px;color:var(--ink2)">${seat.text}</div>
-      <p class="b4s">${a.cap ? a.cap.toLocaleString() + '면' : '면수 미공개'}${a.capEst ? ' (추정)' : ''}${seat.sub ? ' · ' + seat.sub : ''}</p>
+      <p class="b4s">${a.cap ? '총 ' + a.cap.toLocaleString() + '대' : '규모 미공개'}${a.capEst ? ' (추정)' : ''}${seat.sub ? ' · ' + seat.sub : ''}</p>
     </div>
     <div class="b4" data-kind="busy">
       <div class="b4h"><i class="n">④</i>이럴 때 씀</div>
@@ -1706,7 +1762,7 @@ function renderDrawer() {
         <span class="dc">›</span>
       </button>`).join('') || '<p class="drNote">이 조합에 해당하는 거점이 없습니다. 지역이나 종류를 바꿔 보세요.</p>'}
     </div>
-    <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. KOPIS 공연목록·전국 공영주차장(표준데이터)·기상청 단기예보·관광공사 축제·서울 실시간 주차대수가 연동되어 있습니다. 서울 실시간은 연결된 주차장만 잔여면수로 보여 주고, 미연결은 '실시간 미제공'으로 표시합니다.</p>
+    <p class="drNote">거점 정보는 운영기관 공개 안내(2026-12) 기준입니다. KOPIS 공연목록·전국 공영주차장(표준데이터)·기상청 단기예보·관광공사 축제·서울 실시간 주차대수가 연동되어 있습니다. 서울 실시간은 연결된 주차장만 빈자리 대수로 보여 주고, 미연결은 '실시간 미제공'으로 표시합니다.</p>
     ${contactBlock('in-dr')}
   `;
 }
@@ -1747,7 +1803,7 @@ function openSheet() {
     <h3>이 화면의 숫자</h3>
     <p><span class="tag live">실시간</span>브라우저(또는 미니앱 백엔드)가 방금 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
-    <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 잔여면수·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 붐빔(혼잡도 %)은 예측 모델 값입니다.</p>
+    <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 붐빔(혼잡도 %)은 예측 모델 값입니다.</p>
 
     <h3>지도</h3>
     <p>화면 안의 지도는 <b>OpenStreetMap 실제 도로·공원·물 형상</b>을 거점 좌표 기준으로 투영해 그립니다. 확대(＋)는 100% → 160% → 240% → 350%로 커지고, 손가락으로 끌어 이동하거나 두 손가락으로 확대할 수 있습니다.</p>
@@ -1776,7 +1832,7 @@ function openSheet() {
       : '연결된 API에서 받은 값은 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
 
     <h3>${v.name}</h3>
-    <div class="kv"><span>면수</span><span>${v.capNote}</span></div>
+    <div class="kv"><span>총 대수</span><span>${v.capNote}</span></div>
     <div class="kv"><span>요금</span><span>${v.fee}</span></div>
     <div class="kv"><span>운영</span><span>${v.hours}</span></div>
     ${facs.length ? `<div class="kv"><span>KOPIS 시설</span><span>${facs.map((x) => `${escH(x.name)} · 주차장 ${x.parking === 'Y' ? '있음' : '없음/미표기'}${x.lat ? ` · 좌표 ${Number(x.lat).toFixed(4)}, ${Number(x.lng).toFixed(4)}` : ''}`).join(' / ')}</span></div>` : ''}
@@ -1784,10 +1840,10 @@ function openSheet() {
     <div class="kv"><span>메모</span><span>${mv.evNote || '–'}</span></div>
 
     <h3>주차장 구역</h3>
-    <ul>${(mv.pins || []).filter((p) => p.kind === 'lot').map((p) => `<li><b>${p.label}</b> ${p.name} — ${p.cap ? p.cap.toLocaleString() + '면' : '면수 미공개'} · ${p.gate} 진입</li>`).join('')}</ul>
+    <ul>${(mv.pins || []).filter((p) => p.kind === 'lot').map((p) => `<li><b>${p.label}</b> ${p.name} — ${p.cap ? p.cap.toLocaleString() + '대' : '대수 미공개'} · ${p.gate} 진입</li>`).join('')}</ul>
 
     ${(v.alts || []).length ? `<h3>우회 주차장</h3>
-    <ul>${v.alts.map((a) => `<li><b>${a.name}</b> — ${a.cap ? a.cap.toLocaleString() + '면' : '면수 미공개'} · ${a.fee} · ${a.hours}<br>${a.why}</li>`).join('')}</ul>` : ''}
+    <ul>${v.alts.map((a) => `<li><b>${a.name}</b> — ${a.cap ? a.cap.toLocaleString() + '대' : '대수 미공개'} · ${a.fee} · ${a.hours}<br>${a.why}</li>`).join('')}</ul>` : ''}
 
     <h3>출처</h3>
     <p>${v.sources}</p>
@@ -1795,7 +1851,7 @@ function openSheet() {
     <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
 
     <h3>알려진 제한</h3>
-    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 잔여면수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
+    <p>서울 열린데이터광장 공영주차장 실시간 대수는 <b>8088 포트</b>로만 열려 있어 미니앱 백엔드가 직접 부르지 못합니다. <b>Cloud Run 프록시</b>나 노트북 PC 러너(5분 주기 JSON)를 거쳐 받아오며, 연결되지 않은 주차장은 빈자리 대수 대신 '실시간 미제공 · 평시 추정'으로 표시합니다. 올림픽공원은 한국체육산업개발 공개 API로 실시간 대수를 받고, 그 시간만 실측으로 앉혀 24시간 그래프를 보정합니다. KOPIS 공연 외 전시·행사 일정과 서울시 주차요금 인상안(2026-11-26 입법예고)은 반영 전입니다.</p>
 
     ${contactBlock('in-sh')}
 
@@ -1818,7 +1874,7 @@ function runAction(act, el) {
     if (act === 'pickvenue') closeDrawer();
     if (state.route === 'venue' || state.route === 'alt') { state.pickHour = null; render(null); return; }
     state.pickHour = null; state.mapPin = null; state.zoom = 1; state.mx = null; state.my = null;
-    state.calcLot = null; state.calcFlat = 'none';
+    state.calcLot = null; state.calcFlat = 'none'; state.mapFresh = true;
     render(null);
     const vw = $('#view'); if (vw) vw.scrollTop = 0;
     return;
