@@ -658,6 +658,7 @@ function render(dir) {
     view.classList.remove('anim-push', 'anim-pop');
   }
   bindPage();
+  KM.mountAll(view);
   if (state.route === 'map') {
     bindMapGestures();
     syncMapInsets();
@@ -766,7 +767,7 @@ function homeHTML(v) {
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
       <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
-      ${mapSVG(miniVenue(mv), { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210, wpx: viewWpx() - 40 })}
+      ${mapWidget(miniVenue(mv), { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210, wpx: viewWpx() - 40 })}
     </div>
     <div class="mpFoot">
       <div><b>주차장 안내 지도</b><span>도로·공원 위에 입구 → 추천 주차장 동선</span></div>
@@ -799,7 +800,7 @@ function homeHTML(v) {
   </article>` : ''}
 
   <p class="footNote">금액·대수는 운영기관 공개 안내 기준(2026-12) · 혼잡도와 빈자리는 예측/추정입니다.</p>
-  <p class="footNote">지도 형상 © OpenStreetMap contributors (ODbL)</p>
+  <p class="footNote">지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL)</p>
   ${contactBlock('')}
   `;
 }
@@ -906,7 +907,7 @@ function venueHTML(v) {
   <section class="card mapBox">
     <div class="cardTop"><b>주차장 안내 지도</b><span>핀을 눌러보세요</span></div>
     <div class="mapStage short" id="mapStage" data-map-h="300">
-      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from, aspect: 360 / 300, wpx: viewWpx() - 56 })}
+      ${mapWidget(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from, aspect: 360 / 300, wpx: viewWpx() - 56 })}
     </div>
     <p class="mapNote">${mv.mapNote || ''}</p>
     <button class="more wide" type="button" data-act="page" data-route="map">지도 크게 보기</button>
@@ -1052,7 +1053,7 @@ function mapPageHTML(v) {
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
-      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(), z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect, safeTop: mapTopPx(), safeBottom: mapPinPx() })}
+      ${mapWidget(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(), z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect, safeTop: mapTopPx(), safeBottom: mapPinPx() })}
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
       <div class="legendBar" aria-hidden="true">
@@ -1061,7 +1062,7 @@ function mapPageHTML(v) {
         <span><i class="lgDot" style="background:#FF4D4F"></i>만차</span>
         <span><i class="lgDash"></i>우회</span>
         <span><i class="lgRoute"></i>추천 동선</span>
-        <span class="attr">© OpenStreetMap</span>
+        <span class="attr">${KM.available() ? '© Kakao' : '© OpenStreetMap'}</span>
       </div>
       <div class="zoomCtl">
         <button type="button" data-act="zoom" data-z="in" aria-label="지도 확대">＋</button>
@@ -1205,18 +1206,24 @@ function renderMapOnly() {
   const stage = $('#mapStage');
   if (!stage) return;
   const v = mven(venue());
-  stage.querySelectorAll('svg').forEach((s) => s.remove());
-  stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
+  const opts = {
     H: mapHeight(), active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(),
     z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect() || state.aspect,
     safeTop: mapTopPx(), safeBottom: mapPinPx()
-  }));
+  };
+  /* 카카오맵이 이미 떠 있으면 지도는 그대로 두고 핀·동선만 다시 그립니다 */
+  if (!KM.update(stage, v, opts) && !stage.querySelector('[data-kmap]')) {
+    stage.querySelectorAll(':scope > svg').forEach((s) => s.remove());
+    stage.insertAdjacentHTML('afterbegin', mapWidget(v, opts));
+    KM.mountAll(stage);
+  }
   stage.dataset.rz = String(state.zoom);
   updateZoomBadge();
 }
 function updateZoomBadge() {
   const el = $('#zoomPct');
   if (!el) return;
+  if (KM.live($('#mapStage'))) return;          /* 카카오맵이 배율 표기를 직접 갱신합니다 */
   const base = state.z0 && state.z0 > 0 ? state.z0 : 1;
   el.textContent = Math.round((state.zoom || 1) / base * 100) + '%';
 }
@@ -1233,7 +1240,7 @@ function bindMapGestures() {
   let multiAt = 0;                /* 마지막 멀티터치 시각 */
   let lastTap = 0;
 
-  const svgNow = () => stage.querySelector('svg');
+  const svgNow = () => stage.querySelector(':scope > svg');
   const box = () => stage.getBoundingClientRect();
   const worldW = () => { const s = svgNow(); return (s && Number(s.dataset.ww)) || MAPW; };
   const worldH = () => { const s = svgNow(); return (s && Number(s.dataset.wh)) || mapHeight(); };
@@ -1373,6 +1380,7 @@ function bindMapGestures() {
 }
 
 function zoomAction(kind) {
+  if (KM.zoom(kind, $('#mapStage'))) return;     /* 카카오맵: 네이티브 레벨·바운즈로 처리 */
   if (kind === 'reset') {
     const dv = defaultViewNow();
     state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
@@ -1569,7 +1577,7 @@ function altDetailHTML(v, i) {
 
   <section class="card mapBox">
     <div class="cardTop"><b>${v.name}에서 걷는 길</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
-    <div class="mapStage short" data-map-h="300">${mapSVG(mv, { H: 300, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i, aspect: 360 / 300 })}</div>
+    <div class="mapStage short" data-map-h="300">${mapWidget(mv, { H: 300, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i, aspect: 360 / 300 })}</div>
     <p class="mapNote">파란 점선이 도보 동선, 청록 영역이 거점 본체입니다. 핀 위치는 실제 좌표 기준이에요.</p>
   </section>
 
@@ -1842,7 +1850,8 @@ function openSheet() {
     <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 붐빔(혼잡도 %)은 예측 모델 값입니다.</p>
 
     <h3>지도</h3>
-    <p>화면 안의 지도는 <b>OpenStreetMap 실제 도로·공원·물 형상</b>을 거점 좌표 기준으로 투영해 그립니다. 확대(＋)는 100% → 160% → 240% → 350%로 커지고, 손가락으로 끌어 이동하거나 두 손가락으로 확대할 수 있습니다.</p>
+    <p>지도 타일·도로·건물·지하철역은 <b>카카오맵(JavaScript SDK)</b>이 그립니다. 그 위에 우리 추천 동선(청록 실선: 입구→추천 주차장, 파란 점선: 주차장→도착지)과 핀(여유 초록·혼잡 노랑·만차 빨강·우회 파랑)을 얹었습니다. 확대(＋)·축소(−)·⌖(추천 동선으로 돌아오기)와 손가락 확대·이동을 쓸 수 있습니다.</p>
+    <p>카카오맵 SDK를 불러올 수 없는 환경(미니앱처럼 외부 호스트가 막힌 곳)에서는 자동으로 예전 SVG 지도(OpenStreetMap 형상)로 바뀌어 같은 동선·핀을 보여 줍니다.</p>
 
     <h3>지금 연결</h3>
     <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '연결 실패 — 날씨 가중 없이 예측'}</span></div>
@@ -1884,7 +1893,7 @@ function openSheet() {
     <h3>출처</h3>
     <p>${v.sources}</p>
     <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
-    <p>지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
+    <p>지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
     <p>거점 사진: 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0) — Wikimedia Commons · 나머지 거점은 Google Maps 장소 사진.</p>
 
     <h3>알려진 제한</h3>
@@ -1995,6 +2004,7 @@ function selectPin(pin) {
   if (card) card.innerHTML = pinCardHTML(venue(), currentPin(venue()));
   syncMapInsets();
   renderMapOnly();
+  KM.focusPin($('#mapStage'), pin || null);
 }
 
 /* --------------------------------------------------------------------- 시작 */

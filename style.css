@@ -1066,3 +1066,50 @@ a.cta.ghost{border:1px solid #E9EFF4}
   .app.mapfull .bar{padding-left:max(16px, calc(50vw - 620px)); padding-right:max(16px, calc(50vw - 620px))}
   .app.mapfull .tabbar{padding-left:max(8px, calc(50vw - 300px)); padding-right:max(8px, calc(50vw - 300px))}
 }
+
+/* =========================================================================
+   v6.3 — 카카오맵(JavaScript SDK) 지도 위젯
+   실제 카카오 타일 위에 CustomOverlay로 핀·추천 배지를, Polyline으로 동선을 얹습니다.
+   SDK를 못 쓰는 환경(미니앱처럼 외부 호스트 차단)에서는 아래 .kmapSvg의 SVG 지도가
+   그대로 남아 예전과 같은 지도가 보입니다.
+   ========================================================================= */
+
+.miniMap{position:relative}
+.kmap{position:absolute; inset:0; overflow:hidden; background:#EDF1F4; z-index:0}
+.kmapCanvas{position:absolute; inset:0}
+.kmapSvg{position:absolute; inset:0; z-index:2}
+.kmapSvg svg{width:100%; height:100%; display:block}
+.kmap[data-live="1"] .kmapSvg{display:none}
+.kmap[data-fail="1"] .kmapCanvas{opacity:0; pointer-events:none}
+
+/* 지도 위 핀 — 보조 핀(작은 점 + 이름), 추천 배지(①②③) */
+.kpn{position:relative; width:15px; height:15px; cursor:pointer; outline:none}
+.kpn .d{position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 2px #fff, 0 1px 3px rgba(13,27,42,.35)}
+.kpn .t{position:absolute; left:19px; top:50%; transform:translateY(-50%);
+  padding:2.5px 7px; border-radius:999px; background:rgba(255,255,255,.97);
+  border:1px solid #DCE3EA; box-shadow:0 1px 4px rgba(13,27,42,.16);
+  font-size:10px; font-weight:800; color:#33424F; white-space:nowrap; letter-spacing:-.02em}
+.kpn.flip .t{left:auto; right:19px}
+.kpn.kbAlt .t{border-color:#B9C9FF; color:#2A55C8}
+.kpn.on .d{box-shadow:0 0 0 3px #fff, 0 0 0 5px rgba(7,155,142,.5)}
+.kpn.on .t{background:#0B7E74; border-color:#0B7E74; color:#fff}
+.kpn:focus-visible .t{outline:2px solid var(--brand2); outline-offset:2px}
+
+.kb{position:relative; display:flex; flex-direction:column; align-items:center; cursor:pointer; outline:none}
+.kb .pill{display:flex; align-items:center; gap:5px; height:29px; padding:0 10px 0 4px;
+  border-radius:999px; background:var(--c,#079B8E); color:#fff;
+  box-shadow:0 3px 10px rgba(13,27,42,.30); white-space:nowrap}
+.kb .pill .n{display:grid; place-items:center; width:21px; height:21px; border-radius:50%;
+  background:#fff; color:var(--c,#079B8E); font-size:11.5px; font-weight:800; font-style:normal}
+.kb .pill b{font-size:12px; font-weight:800; letter-spacing:-.02em}
+.kb .pill em{font-style:normal; font-size:9px; font-weight:700; opacity:.85}
+.kb .tip{width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent;
+  border-top:8px solid var(--c,#079B8E); margin-top:-1px}
+.kb.on .pill{box-shadow:0 0 0 3px rgba(255,255,255,.92), 0 5px 14px rgba(13,27,42,.34)}
+.kb:focus-visible .pill{outline:2px solid var(--brand2); outline-offset:3px}
+
+/* 거점 본체 이름표 */
+.kdest{pointer-events:none}
+.kdest span{display:inline-block; padding:2px 8px; border-radius:8px;
+  background:rgba(11,140,130,.92); color:#fff; font-size:10px; font-weight:800;
+  letter-spacing:-.02em; white-space:nowrap; box-shadow:0 1px 5px rgba(13,27,42,.22)}
