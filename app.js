@@ -122,7 +122,11 @@ function openLegal(doc) {
   if (!L) return;
   $('#sheetTitle').textContent = title;
   $('#sheetBody').innerHTML = `<div class="legal">${L}</div>
-    <p class="sheetFine">문의: <a class="legalLink" href="mailto:${BIZ_EMAIL}">${BIZ_EMAIL}</a> · <a class="legalLink" href="${doc}.html" target="_blank" rel="noopener">웹에서 크게 보기</a></p>
+    <p class="sheetFine">문의: <a class="legalLink" href="mailto:${BIZ_EMAIL}">${BIZ_EMAIL}</a>${
+      /* 미니앱 안에서는 privacy.html/terms.html 페이지가 함께 배포되지 않아 링크가 막힙니다 —
+         앱 시트 자체가 전문을 보여 주므로 웹 링크는 웹 빌드에서만 노출합니다. */
+      (typeof window.initialData === 'undefined')
+        ? ` · <a class="legalLink" href="${doc}.html" target="_blank" rel="noopener">웹에서 크게 보기</a>` : ''}</p>
     <p class="sheetFine">시행일 ${(window.LEGAL && window.LEGAL.updated) || '2026-12-17'}</p>`;
   $('#sheetWrap').hidden = false;
   document.body.style.overflow = 'hidden';
