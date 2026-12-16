@@ -1563,6 +1563,11 @@ function boot() {
       b.classList.add('ok');
       setTimeout(() => { b.textContent = t; b.classList.remove('ok'); }, 1500);
     };
+    const fail = () => {
+      const t = b.textContent;
+      b.textContent = '길게 눌러 복사';
+      setTimeout(() => { b.textContent = t; }, 2200);
+    };
     const fallback = () => {
       try {
         const ta = document.createElement('textarea');
@@ -1570,10 +1575,10 @@ function boot() {
         ta.style.position = 'fixed'; ta.style.left = '-9999px';
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand('copy');
+        const ok = document.execCommand('copy');
         ta.remove();
-        done();
-      } catch (err) { /* 복사 불가 환경 */ }
+        if (ok) done(); else fail();
+      } catch (err) { fail(); }
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(BIZ_EMAIL).then(done).catch(fallback);
