@@ -1,0 +1,18 @@
+{
+  "name": "주차각",
+  "short_name": "주차각",
+  "description": "서울·경기·부산 8개 거점의 주차장 안내 지도와 실시간 혼잡 신호등, 금액·진입 동선·빈자리·혼잡도 4가지를 한 화면에서.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7F9",
+  "theme_color": "#F5F7F9",
+  "icons": [
+    { "src": "assets/icon-gak-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-gak-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-gak-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="주차각">
+  <title>주차각</title>
+  <rect width="1024" height="1024" fill="#0F172A"/>
+    <path d="M 263 274 L 457 274 L 457 460" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
+    <path d="M 626 252 L 626 500" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
+    <path d="M 626 407 L 761 407" fill="none" stroke="#FFFFFF" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
+    <path d="M 316 645 L 611 645 L 611 772" fill="none" stroke="#0FB5A6" stroke-width="104" stroke-linecap="round" stroke-linejoin="miter"/>
+</svg>
