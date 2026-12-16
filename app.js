@@ -763,7 +763,7 @@ function homeHTML(v) {
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
       <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
-      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210 })}
+      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210, wpx: viewWpx() - 40 })}
     </div>
     <div class="mpFoot">
       <div><b>주차장 안내 지도</b><span>도로·공원 위에 입구 → 추천 주차장 동선</span></div>
@@ -903,7 +903,7 @@ function venueHTML(v) {
   <section class="card mapBox">
     <div class="cardTop"><b>주차장 안내 지도</b><span>핀을 눌러보세요</span></div>
     <div class="mapStage short" id="mapStage" data-map-h="300">
-      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from, aspect: 360 / 300 })}
+      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from, aspect: 360 / 300, wpx: viewWpx() - 56 })}
     </div>
     <p class="mapNote">${mv.mapNote || ''}</p>
     <button class="more wide" type="button" data-act="page" data-route="map">지도 크게 보기</button>
@@ -1049,7 +1049,7 @@ function mapPageHTML(v) {
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
-      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect })}
+      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(), z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect })}
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
       <div class="legendBar" aria-hidden="true">
@@ -1161,6 +1161,14 @@ function mapHeight() {
   const stage = $('#mapStage');
   return Number(stage && stage.dataset.mapH) || 430;
 }
+/* 지도 SVG가 실제로 그려지는 화면 폭(px) — 라벨을 화면 크기로 유지하는 기준 */
+function stageWpx() {
+  const st = $('#mapStage');
+  return (st && st.clientWidth) || (($('#view') || {}).clientWidth) || 390;
+}
+function viewWpx() {
+  return (($('#view') || {}).clientWidth) || 390;
+}
 function stageAspect() {
   const st = $('#mapStage');
   if (!st) return state.aspect;
@@ -1177,7 +1185,7 @@ function renderMapOnly() {
   const v = mven(venue());
   stage.querySelectorAll('svg').forEach((s) => s.remove());
   stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
-    H: mapHeight(), active: state.mapPin, filter: state.mapFilter,
+    H: mapHeight(), active: state.mapPin, filter: state.mapFilter, wpx: stageWpx(),
     z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect() || state.aspect
   }));
   stage.dataset.rz = String(state.zoom);

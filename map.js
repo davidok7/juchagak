@@ -298,7 +298,7 @@ function mapSVG(v, opts) {
   }, opts || {});
   const H = o.H;
   const z = o.z || 1;
-  const inv = 1 / z;                        /* 1 화면px = inv 월드단위 */
+  let inv = 1 / z;                          /* 1 화면px = inv 월드단위 */
   const base = baseLayers(v, H);
   const pr = base.pr;
   const core = v.core;
@@ -314,6 +314,8 @@ function mapSVG(v, opts) {
   const ccx = clampCenter(o.cx == null ? MAPW / 2 : o.cx, vw, MAPW);
   const ccy = clampCenter(o.cy == null ? H / 2 : o.cy, vh, H);
   const vx = ccx - vw / 2, vy = ccy - vh / 2;
+  /* 화면 px → 월드 단위: SVG가 화면 폭에 맞춰 늘어나므로 실제 화면 폭으로 나눕니다 */
+  if (o.wpx) inv = vw / o.wpx;
   const inFrame = (x, y, m) => x > vx - (m || 0) && x < vx + vw + (m || 0)
     && y > vy - (m || 0) && y < vy + vh + (m || 0);
 
@@ -548,7 +550,7 @@ function mapSVG(v, opts) {
 
   const offPins = [];
   const chipOut = [];
-  const CH_S = 7.8;
+  const CH_S = 8.4;
 
   const drawChip = (q, label, opt) => {
     const wPx = 10 + 5.2 + 3.4 + textPx(label, CH_S);
@@ -562,10 +564,10 @@ function mapSVG(v, opts) {
       <circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${2.8 * inv}" fill="${opt.dot}" stroke="#FFFFFF" stroke-width="${1.2 * inv}"/>
       <g class="mp mpS ${o.active === opt.pin ? 'on' : ''}" data-pin="${esc(opt.pin)}" tabindex="0" role="button" aria-label="${esc(opt.aria)}">
         <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}" rx="${(g.h / 2).toFixed(1)}"
-          fill="#FFFFFF" fill-opacity=".94" stroke="${opt.stroke}" stroke-width="${1.1 * inv}" class="bb"/>
+          fill="#FFFFFF" fill-opacity=".96" stroke="${opt.stroke}" stroke-width="${1.2 * inv}" class="bb"/>
         <circle cx="${(x0 + 5 * inv + 2.6 * inv).toFixed(1)}" cy="${g.y.toFixed(1)}" r="${2.6 * inv}" fill="${opt.dot}"/>
         <text x="${(x0 + 10.2 * inv).toFixed(1)}" y="${(g.y + s * 0.36).toFixed(1)}" font-size="${s.toFixed(2)}"
-          font-weight="700" fill="#41525F">${esc(label)}</text>
+          font-weight="700" fill="#33424F">${esc(label)}</text>
       </g>`);
   };
 
@@ -633,11 +635,11 @@ function mapSVG(v, opts) {
     const x0 = cx2 - wPx * inv / 2, y0 = cy2 - hPx * inv / 2;
     out.push(`<g class="mpOff" data-act="zoom" data-z="all" role="button" aria-label="지도 밖 주차장·입구 ${offPins.length}곳 보기">
       <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(wPx * inv).toFixed(1)}" height="${(hPx * inv).toFixed(1)}"
-        rx="${(hPx * inv / 2).toFixed(1)}" fill="#FFFFFF" fill-opacity=".95" stroke="#C9D5DF" stroke-width="${1.1 * inv}"/>
+        rx="${(hPx * inv / 2).toFixed(1)}" fill="#FFFFFF" fill-opacity=".95" stroke="#B9C7D3" stroke-width="${1.2 * inv}" filter="url(#sh-${uid})"/>
       <path d="M${(x0 + 8 * inv).toFixed(1)} ${(cy2 - 2 * inv).toFixed(1)} l${(3.6 * inv).toFixed(1)} ${(3.4 * inv).toFixed(1)} l${(-3.6 * inv).toFixed(1)} ${(3.4 * inv).toFixed(1)}"
         fill="none" stroke="#41525F" stroke-width="${1.6 * inv}" stroke-linecap="round" stroke-linejoin="round"/>
       <text x="${(x0 + 16 * inv).toFixed(1)}" y="${(cy2 + 3 * inv).toFixed(1)}" font-size="${(s * inv).toFixed(2)}"
-        font-weight="700" fill="#41525F">${esc(label)}</text>
+        font-weight="700" fill="#33424F">${esc(label)}</text>
     </g>`);
   }
 
