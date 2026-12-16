@@ -256,14 +256,20 @@ function bubble(px, py, label, o) {
     </g>`;
 }
 
+/* 창이 세계보다 클 때는 가운데 고정, 작을 때는 세계 밖으로 나가지 않게 */
+function clampCenter(v, size, world) {
+  if (size >= world) return world / 2;
+  return clampN(v, size / 2, world - size / 2);
+}
+
 /**
  * opts: H, active, filter, walkTo, onlyGate, onlyAlt, mini,
- *       z(확대배율), cx, cy(중심), legendX
+ *       z(확대배율), cx, cy(중심), aspect(화면 가로/세로)
  */
 function mapSVG(v, opts) {
   const o = Object.assign({
     H: 300, active: null, filter: 'all', walkTo: null, mini: false,
-    onlyGate: null, onlyAlt: null, z: 1, cx: null, cy: null
+    onlyGate: null, onlyAlt: null, z: 1, cx: null, cy: null, aspect: null
   }, opts || {});
   const H = o.H;
   const z = o.z || 1;
@@ -275,10 +281,13 @@ function mapSVG(v, opts) {
   const uid = 'm' + Math.random().toString(36).slice(2, 7);
   const out = [];
 
-  /* 확대 창 (viewBox) */
-  const vw = MAPW / z, vh = H / z;
-  const ccx = o.cx == null ? MAPW / 2 : clampN(o.cx, vw / 2, MAPW - vw / 2);
-  const ccy = o.cy == null ? H / 2 : clampN(o.cy, vh / 2, H - vh / 2);
+  /* 확대 창 (viewBox) — 화면 비율에 맞춰 잘리지 않게 */
+  const A0 = o.aspect || (MAPW / H);
+  const baseW = Math.max(MAPW, H * A0);
+  const baseH = baseW / A0;
+  const vw = baseW / z, vh = baseH / z;
+  const ccx = clampCenter(o.cx == null ? MAPW / 2 : o.cx, vw, MAPW);
+  const ccy = clampCenter(o.cy == null ? H / 2 : o.cy, vh, H);
   const vx = ccx - vw / 2, vy = ccy - vh / 2;
 
   out.push(`<defs>
@@ -367,10 +376,10 @@ function mapSVG(v, opts) {
       const midx = (p0.x + p1.x) / 2, midy = (p0.y + p1.y) / 2;
       /* 흰 테두리 → 진한 청록 본선 → 화살촉 */
       out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
-        fill="none" stroke="#FFFFFF" stroke-width="${9.5 / zs}" stroke-linecap="round" opacity=".92"/>`);
+        fill="none" stroke="#FFFFFF" stroke-width="${11.5 / zs}" stroke-linecap="round" opacity=".95"/>`);
       out.push(`<path d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"
-        fill="none" stroke="#0EA79A" stroke-width="${5.2 / zs}" stroke-linecap="round"
-        stroke-dasharray="${11 / zs} ${7 / zs}" marker-end="url(#ar-${uid})"/>`);
+        fill="none" stroke="#0EA79A" stroke-width="${6.4 / zs}" stroke-linecap="round"
+        stroke-dasharray="${13 / zs} ${8 / zs}" marker-end="url(#ar-${uid})"/>`);
       /* 중간 진행 화살표 */
       const dx = (p1.x - p0.x) / len, dy = (p1.y - p0.y) / len;
       [0.34, 0.62].forEach((t) => {
@@ -383,8 +392,8 @@ function mapSVG(v, opts) {
       });
       /* '진입 동선' 라벨 */
       const lw = labelW('진입 동선', 8.4) + 12;
-      const lx = clampN(midx + nx * (16 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
-      const ly = clampN(midy + ny * (16 / zs), 14, H - 8);
+      const lx = clampN(midx + nx * (22 / zs), lw / 2 + 3, MAPW - lw / 2 - 3);
+      const ly = clampN(midy + ny * (22 / zs), 16, H - 8);
       out.push(`<g transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})">
         <rect x="${(-lw / 2).toFixed(1)}" y="${(-7.6 / zs).toFixed(1)}" width="${lw.toFixed(1)}" height="${15 / zs}"
           rx="${7.5 / zs}" fill="#FFFFFF" stroke="#0EA79A" stroke-width="${1.2 / zs}"/>
@@ -496,9 +505,9 @@ function mapSVG(v, opts) {
     }));
   });
 
-  /* 8. 북쪽 화살표 */
+  /* 8. 북쪽 화살표 (좌상단 — 확대 배지와 겹치지 않게) */
   if (!o.mini) {
-    const nx2 = MAPW / z * 0 + vx + vw - 18 / zs, ny2 = vy + 20 / zs;
+    const nx2 = vx + 20 / zs, ny2 = vy + 21 / zs;
     out.push(`<g transform="translate(${nx2.toFixed(1)},${ny2.toFixed(1)})">
       <circle r="${10 / zs}" fill="#FFFFFF" opacity=".85"/>
       <path d="M0 ${-6.4 / zs} L${4 / zs} ${4 / zs} L0 ${1.8 / zs} L${-4 / zs} ${4 / zs} Z" fill="#5A6B7B"/>
@@ -507,6 +516,7 @@ function mapSVG(v, opts) {
   }
 
   return `<svg class="map" viewBox="${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}"
-    data-mw="${MAPW}" data-mh="${H}" data-z="${z}" data-cx="${ccx.toFixed(2)}" data-cy="${ccy.toFixed(2)}"
+    data-mw="${MAPW}" data-mh="${H}" data-ww="${baseW.toFixed(2)}" data-wh="${baseH.toFixed(2)}"
+    data-z="${z}" data-cx="${ccx.toFixed(2)}" data-cy="${ccy.toFixed(2)}"
     preserveAspectRatio="xMidYMid slice" role="group" aria-label="${esc(v.name)} 주차장 안내 지도">${out.join('')}</svg>`;
 }

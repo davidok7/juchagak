@@ -38,6 +38,7 @@ const state = {
   zoom: 1,
   mx: null,
   my: null,
+  aspect: null,
   region: 'all',
   type: 'all',
   altTab: 'alts',
@@ -466,7 +467,16 @@ function render(dir) {
     view.classList.remove('anim-push', 'anim-pop');
   }
   bindPage();
-  if (state.route === 'map') { bindMapGestures(); updateZoomBadge(); }
+  if (state.route === 'map') {
+    bindMapGestures();
+    updateZoomBadge();
+    /* 실제 화면 비율을 재서 지도가 잘리지 않게 한 번 다시 그립니다 */
+    const st = $('#mapStage');
+    if (st && st.clientHeight > 40) {
+      const a = st.clientWidth / st.clientHeight;
+      if (!state.aspect || Math.abs(a - state.aspect) > 0.02) { state.aspect = a; renderMapOnly(); }
+    }
+  }
 }
 
 /* 미니 지도에는 추천 입구와 추천 주차장만 */
@@ -568,7 +578,7 @@ function homeHTML(v) {
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
       <span class="mapBadge">${regionName(regionsOf(v)[0])}</span>
-      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null })}
+      ${mapSVG(mv, { H: 210, mini: true, filter: 'lot', active: (mv.route || {}).to || null, aspect: 360 / 210 })}
     </div>
     <div class="mpFoot">
       <div><b>주차장 안내 지도</b><span>도로·공원 위에 입구 → 추천 주차장 동선</span></div>
@@ -706,7 +716,7 @@ function venueHTML(v) {
   <section class="card mapBox">
     <div class="cardTop"><b>주차장 안내 지도</b><span>핀을 눌러보세요</span></div>
     <div class="mapStage short" id="mapStage" data-map-h="300">
-      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from })}
+      ${mapSVG(mv, { H: 300, active: (mv.route || {}).to || null, filter: 'lot', onlyGate: (mv.route || {}).from, aspect: 360 / 300 })}
     </div>
     <p class="mapNote">${mv.mapNote || ''}</p>
     <button class="more wide" type="button" data-act="page" data-route="map">지도 크게 보기</button>
@@ -792,6 +802,13 @@ function mapPageHTML(v) {
   return `
   <div class="mapPage">
     <div class="mapTop">
+      <div class="rail mini" role="group" aria-label="거점 선택" style="margin:0; padding:2px 16px 4px">
+        ${filteredVenues().map((x) => {
+          const on = x.id === v.id;
+          return `<button class="mchip ${on ? 'on' : ''}" type="button" data-act="venue" data-id="${x.id}" aria-pressed="${on}">
+            <span class="mth"><img src="${assetOf(x.id).thumb}" alt="" onerror="this.remove()" /></span>${shortOf(x)}</button>`;
+        }).join('')}
+      </div>
       <div class="filters" style="padding:2px 16px 6px">
         <button class="filter" type="button" data-act="drawer" aria-label="지역·종류 메뉴">☰ 섹터</button>
         ${[['all', '전체'], ['lot', '주차장'], ['gate', '입구'], ['alt', '우회']].map(([k, t]) =>
@@ -800,15 +817,13 @@ function mapPageHTML(v) {
     </div>
 
     <div class="mapStage tall" id="mapStage" data-map-h="430">
-      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, z: state.zoom, cx: state.mx, cy: state.my })}
+      ${mapSVG(mv, { H: 430, active: state.mapPin, filter: state.mapFilter, z: state.zoom, cx: state.mx, cy: state.my, aspect: state.aspect })}
       <div class="zoomPct" id="zoomPct">100%</div>
       <div class="mapHint" id="mapHint">두 손가락으로 확대 · 끌어서 이동</div>
       <div class="mapOverlay">
         <div class="legend" aria-hidden="true">
-          <div><span class="lgDot" style="background:#16C47F"></span>공식 주차장 (여유)</div>
-          <div><span class="lgDot" style="background:#FFB020"></span>혼잡 · <span class="lgDot" style="background:#FF4D4F"></span>만차</div>
-          <div><span class="lgDash"></span>우회 주차장</div>
-          <div><span class="lgGate"></span>진입 입구</div>
+          <div><span class="lgDot" style="background:#16C47F"></span>공식 P<span style="margin-left:5px"><span class="lgDot" style="background:#FFB020"></span></span>혼잡<span style="margin-left:5px"><span class="lgDot" style="background:#FF4D4F"></span></span>만차</div>
+          <div><span class="lgGate"></span>진입 입구<span style="margin-left:6px"><span class="lgDash"></span></span>우회 주차</div>
           <div><span class="lgRoute"></span>추천 진입 동선</div>
         </div>
       </div>
@@ -913,6 +928,11 @@ function mapHeight() {
   const stage = $('#mapStage');
   return Number(stage && stage.dataset.mapH) || 430;
 }
+function stageAspect() {
+  const st = $('#mapStage');
+  if (!st) return state.aspect;
+  return st.clientHeight > 40 ? st.clientWidth / st.clientHeight : state.aspect;
+}
 function renderMapOnly() {
   const stage = $('#mapStage');
   if (!stage) return;
@@ -920,7 +940,7 @@ function renderMapOnly() {
   stage.querySelectorAll('svg').forEach((s) => s.remove());
   stage.insertAdjacentHTML('afterbegin', mapSVG(v, {
     H: mapHeight(), active: state.mapPin, filter: state.mapFilter,
-    z: state.zoom, cx: state.mx, cy: state.my
+    z: state.zoom, cx: state.mx, cy: state.my, aspect: stageAspect()
   }));
   updateZoomBadge();
 }
@@ -929,13 +949,18 @@ function updateZoomBadge() {
   if (el) el.textContent = Math.round(state.zoom * 100) + '%';
 }
 function applyViewBox(svg, x, y, w, h) {
-  const H = Number(svg.dataset.mh) || 430;
-  const vw = clamp(w, MAPW / 3.5, MAPW);
-  const vh = vw * h / w;
-  const cx = clamp(x, vw / 2, MAPW - vw / 2);
-  const cy = clamp(y, vh / 2, H - vh / 2);
+  const worldW = Number(svg.dataset.ww) || MAPW;
+  const worldH = Number(svg.dataset.wh) || 430;
+  const MAPWl = Number(svg.dataset.mw) || MAPW;
+  const Hl = Number(svg.dataset.mh) || 430;
+  const ratio = h / w;
+  const vw = clamp(w, worldW / 3.5, worldW);
+  const vh = vw * ratio;
+  const clampC = (c, size, world) => (size >= world ? world / 2 : clamp(c, size / 2, world - size / 2));
+  const cx = clampC(x, vw, MAPWl);
+  const cy = clampC(y, vh, Hl);
   svg.setAttribute('viewBox', `${(cx - vw / 2).toFixed(2)} ${(cy - vh / 2).toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
-  state.zoom = MAPW / vw;
+  state.zoom = worldW / vw;
   state.mx = cx; state.my = cy;
   updateZoomBadge();
 }
@@ -993,7 +1018,7 @@ function bindMapGestures() {
     } else if (st0.mode === 'pinch' && pts.size >= 2) {
       const [a, b] = [...pts.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      const k = clamp(st0.d / d, MAPW / (st0.vb.w * 3.5), MAPW / (st0.vb.w * 1));
+      const k = clamp(st0.d / d, 1 / 3.5, 1);
       const nw = st0.vb.w * k, nh = st0.vb.h * k;
       const r = rect();
       const sc2 = Math.max(r.width / nw, r.height / nh);
@@ -1156,7 +1181,7 @@ function altDetailHTML(v, i) {
 
   <section class="card mapBox">
     <div class="cardTop"><b>${v.name}에서 걷는 길</b><span>${w.min != null ? '도보 ' + w.min + '분' : (w.m / 1000).toFixed(1) + 'km'}</span></div>
-    <div class="mapStage short" data-map-h="300">${mapSVG(mv, { H: 300, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i })}</div>
+    <div class="mapStage short" data-map-h="300">${mapSVG(mv, { H: 300, active: 'alt' + i, filter: 'alt', walkTo: a, onlyAlt: i, aspect: 360 / 300 })}</div>
     <p class="mapNote">파란 점선이 도보 동선, 청록 영역이 거점 본체입니다. 핀 위치는 실제 좌표 기준이에요.</p>
   </section>
 
