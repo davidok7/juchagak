@@ -1396,6 +1396,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .dGrid span{display:block; font-size:10px; font-weight:700; color:var(--ink3)}
 .dGrid b{display:block; margin-top:2px; font-size:16px; font-weight:900; color:var(--ink);
   font-variant-numeric:tabular-nums; letter-spacing:-.03em}
+.dGrid .dSub{display:block; margin-top:1px; font-style:normal; font-size:9.5px; font-weight:700; color:var(--ink3)}
 .dLine{font-size:12.5px; font-weight:700; color:var(--ink); word-break:keep-all; margin-bottom:3px}
 .dMeta{font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
 .dOpts{display:flex; align-items:center; gap:6px; margin:9px 0 8px; flex-wrap:wrap}

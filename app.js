@@ -1429,7 +1429,8 @@ function departCardHTML(v) {
   const plan = departPlan(v, next.date, next.ev);
   const when = next.date === isoDate() ? '오늘' : `${md(next.date)} ${dayOf(next.date)}`;
   const leaveTxt = plan.leave != null ? hhmm(plan.leave) : hhmm(plan.arriveBy);
-  const travelTxt = tr ? (tr.km != null ? `약 ${tr.min}분 · ${tr.km}km` : `약 ${tr.min}분`) : '미등록';
+  const travelTxt = tr ? `약 ${tr.min}분` : '미등록';
+  const travelSub = tr && tr.km != null ? `${tr.km}km` : '';
   const fullTxt = plan.fullHour != null ? hhmm(plan.fullHour * 60 + 30) : plan.peakHour != null ? hhmm(plan.peakHour * 60 + 30) + ' 무렵' : '–';
   return `<section class="card depart">
     <div class="cardTop"><b>행사 당일 출발</b><span>${when} · ${next.ev.start} ${escH(next.ev.hall || '')}</span></div>
@@ -1437,7 +1438,7 @@ function departCardHTML(v) {
     <div class="dGrid">
       <div><span>출발</span><b>${leaveTxt}</b></div>
       <div><span>도착 목표</span><b>${hhmm(plan.arriveBy)}</b></div>
-      <div><span>이동</span><b>${travelTxt}</b></div>
+      <div><span>이동</span><b>${travelTxt}</b>${travelSub ? `<i class="dSub">${travelSub}</i>` : ''}</div>
     </div>
     <p class="dLine"><b>${escH(next.ev.title)}</b> ${next.ev.start}~${next.ev.end || ''}</p>
     <p class="dMeta">행사 ${Math.round((plan.start - plan.arriveBy) / 30) / 2}시간 전 도착 기준 · 예상 만차 ${fullTxt} · 추천 진입 ${escH(plan.gate)}${plan.alt ? ' · 우회 ' + escH(plan.alt) : ''}</p>
