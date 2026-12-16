@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.2';
+const VERSION = 'v6.6.3';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -2115,7 +2115,7 @@ function scheduleNotify(title, body, atMs) {
    그 칸을 조용히 되돌려(popstate 무시) 히스토리가 꼬이지 않게 합니다. */
 const overlayStack = [];   /* [{ key: 'modal'|'sheet'|'drawer', id }] — 열린 순서 */
 let overlaySilentPops = 0; /* UI 닫기로 생긴 history.back() — popstate에서 1회 무시 */
-let leavingApp = false;    /* '네, 닫어 주세요'로 앱을 나가는 중 — 가드 재장전 금지 */
+let leavingApp = false;    /* '네, 닫아 주세요'로 앱을 나가는 중 — 가드 재장전 금지 */
 
 function historyPushOverlay(key, id) {
   overlayStack.push({ key: key, id: id });
@@ -2215,7 +2215,7 @@ function openExitConfirm() {
     <div class="mdHead"><span class="mdTag">나가기</span><h2>앱을 닫을까요?</h2></div>
     <p class="mdLead">지금 보시던 주차 안내 화면에서 나가게 됩니다.</p>
     <div class="ngAct">
-      <button class="cta wide" type="button" data-mact="exit-yes">네, 닫어 주세요</button>
+      <button class="cta wide" type="button" data-mact="exit-yes">네, 닫아 주세요</button>
       <button class="cta ghost wide" type="button" data-mact="exit-no">아니요, 계속 보기</button>
     </div>
   `, '앱 닫기 확인');

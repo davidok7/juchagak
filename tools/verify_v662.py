@@ -518,9 +518,9 @@ def main():
               buttons: w ? [...w.querySelectorAll('button')].map(b => b.innerText.trim()) : [],
               route: state.route, hash: location.hash,
               hist: history.state && history.state.hg, stack: overlayStack.length }; }""")
-        ok("③ 홈에서 뒤로가기 → '앱을 닫을까요?' 확인 시트(네, 닫어 주세요 / 아니요, 계속 보기)",
+        ok("③ 홈에서 뒤로가기 → '앱을 닫을까요?' 확인 시트(네, 닫아 주세요 / 아니요, 계속 보기)",
            ex["exists"] and ex["title"] == "앱을 닫을까요?"
-           and ex["buttons"] == ["네, 닫어 주세요", "아니요, 계속 보기"]
+           and ex["buttons"] == ["네, 닫아 주세요", "아니요, 계속 보기"]
            and ex["route"] == "home" and ex["hash"] == "#/home", ex)
         shot("12_exit_confirm")
 
@@ -537,11 +537,11 @@ def main():
         ok("가드 유지 확인 — 다시 뒤로가기 → 확인 시트가 또 뜸",
            page.locator("#modalWrap .exitModal").count() == 1)
 
-        # ④ '네, 닫어 주세요' — window.close() 시도 → 막히면 히스토리로 이전 페이지 이탈
+        # ④ '네, 닫아 주세요' — window.close() 시도 → 막히면 히스토리로 이전 페이지 이탈
         page.click('[data-mact="exit-yes"]')
         page.wait_for_timeout(1400)
         close_logged = any("__TEST_WINDOW_CLOSE_CALLED__" in m for m in console_logs)
-        ok("'네, 닫어 주세요' → window.close() 시도", close_logged, [m for m in console_logs if "WINDOW_CLOSE" in m][:3])
+        ok("'네, 닫아 주세요' → window.close() 시도", close_logged, [m for m in console_logs if "WINDOW_CLOSE" in m][:3])
         left_url = page.url
         ok("window.close()가 막힌 일반 탭: 가드·홈 히스토리를 지나 이전 페이지로 자연스럽게 이탈",
            not left_url.startswith(base.rstrip("/")), left_url)
