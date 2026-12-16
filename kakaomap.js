@@ -407,30 +407,29 @@ var KM = (function () {
     var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
 
     var W = elm.clientWidth || 360, H = elm.clientHeight || 420;
-    var top = o.mini ? 10 : num(o.safeTop, 0) + 14;
-    var bottom = o.mini ? 10 : num(o.safeBottom, 0) + 18;
-    var side = o.mini ? 12 : 20;
-    var availW = Math.max(70, W - side * 2);
-    var availH = Math.max(70, H - top - bottom);
+    var top = o.mini ? 8 : num(o.safeTop, 0) + 14;
+    var bottom = o.mini ? 8 : num(o.safeBottom, 0) + 18;
+    var side = o.mini ? 10 : 20;
+    var availW = Math.max(60, W - side * 2);
+    var availH = Math.max(60, H - top - bottom);
 
     var lat0 = (minLat + maxLat) / 2, lng0 = (minLng + maxLng) / 2;
-    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
-    var wM = Math.max(60, (maxLng - minLng) * kx);
-    var hM = Math.max(60, (maxLat - minLat) * ky);
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180);
+    /* 너무 가까운 동선에서 과확대되지 않게 최소 표시 범위를 둡니다(약 300m) */
+    var spanLat = Math.max(300 / 110540, maxLat - minLat);
+    var spanLng = Math.max(300 / kx, maxLng - minLng);
 
-    /* 카카오 줌 레벨의 실제 축척: level n ≈ 0.25m/px × 2^(n-1) (실측) */
-    var need = Math.max(wM / availW, hM / availH);
-    var lv = Math.round(Math.log(need / 0.25) / Math.LN2) + 1;
-    lv = Math.max(3, Math.min(11, lv));
-    map.setLevel(lv);
-
-    /* 상단 오버레이·하단 카드가 가리는 만큼 중심을 밀어 내용을 가운데 띠에 앉힙니다 */
-    var mpp = 0.25 * Math.pow(2, lv - 1);
-    var tx = side + availW / 2, ty = top + availH / 2;
-    var cLat = lat0 + (H / 2 - ty) * mpp / ky;
-    var cLng = lng0 + (W / 2 - tx) * mpp / kx;
-    map.setCenter(new kakao.maps.LatLng(cLat, cLng));
-    inst.level0 = lv;
+    /* 상단 오버레이·하단 카드가 가리는 픽셀만큼 지리 범위를 여유로 두고,
+       카카오 setBounds 가 배율·중심을 한 번에 잡게 합니다. */
+    var padLatT = spanLat * top / availH, padLatB = spanLat * bottom / availH;
+    var padLngL = spanLng * side / availW, padLngR = spanLng * side / availW;
+    var b = new kakao.maps.LatLngBounds(
+      new kakao.maps.LatLng(lat0 - spanLat / 2 - padLatB, lng0 - spanLng / 2 - padLngL),
+      new kakao.maps.LatLng(lat0 + spanLat / 2 + padLatT, lng0 + spanLng / 2 + padLngR)
+    );
+    map.setBounds(b);
+    if (!o.mini && map.getLevel() < 3) map.setLevel(3);
+    inst.level0 = map.getLevel();
     syncPct(inst);
   }
 
@@ -575,7 +574,11 @@ var KM = (function () {
       out.push({
         id: el.id, connected: el.isConnected, sig: inst.sig, live: !!inst.tiles,
         ov: inst.overlays.length, chips: el.querySelectorAll('.kpn').length,
-        level: inst.map.getLevel(), size: [el.clientWidth, el.clientHeight]
+        level: inst.map.getLevel(), size: [el.clientWidth, el.clientHeight],
+        center: (function (c) { return [+c.getLat().toFixed(5), +c.getLng().toFixed(5)]; })(inst.map.getCenter()),
+        bboxPt: (function () {
+          try { return inst.map.getProjection().containerPointFromCoords(new kakao.maps.LatLng(inst.v.core.lat, inst.v.core.lng)); } catch (e) { return null; }
+        })()
       });
     });
     return out;
