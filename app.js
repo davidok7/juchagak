@@ -8,7 +8,9 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.5';
+const VERSION = 'v6.6.6';
+/* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
+const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -1827,6 +1829,7 @@ function homeHTML(v) {
   <footer class="homeFoot">
     <button type="button" data-act="legal" data-doc="terms">이용약관</button><span>·</span><button type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
   </footer>
+  <p class="footNote ipNote">${IP_LINE}</p>
   `;
 }
 
@@ -3828,6 +3831,7 @@ function openSheet() {
     <p>주차각은 회원가입이 없고, 위치는 브라우저에서만 쓰며 서버에 저장하지 않습니다. 즐겨찾기는 이 기기의 저장소(localStorage)에만 남습니다. 주차 요금·혼잡도는 <b>참고용</b>이며 현장 안내가 우선합니다.</p>
 
     <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 ${VERSION} · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
+    <p class="ipNote" style="margin-top:6px;color:var(--ink3);font-size:11px">${IP_LINE}</p>
   `;
   showSheetOverlay('info');
 }

@@ -1722,6 +1722,8 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 .homeFoot{display:flex; align-items:center; justify-content:center; gap:6px; margin:16px 0 4px}
 .homeFoot button{border:0; background:none; padding:4px 2px; font-family:var(--font); font-size:11px; font-weight:700; color:var(--ink3); text-decoration:underline; cursor:pointer}
 .homeFoot span{font-size:11px; color:var(--ink3)}
+/* 특허·상표 출원번호 — 작고 깔끔한 회색 한 줄 (숫자는 자리수 맞춤) */
+.ipNote{font-variant-numeric:tabular-nums; letter-spacing:.15px}
 .shLink{text-decoration:none}
 .premList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
 .premList li{display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); border:1px solid rgba(15,181,166,.16)}
