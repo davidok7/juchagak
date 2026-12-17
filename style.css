@@ -211,8 +211,10 @@ button{font-family:var(--font)}
 [data-tone="warn"] .vWord{color:#D88800}
 [data-tone="bad"] .vWord,
 [data-tone="blocked"] .vWord{color:#E63A3D}
-.vLine{margin-top:4px; font-size:13.5px; font-weight:700; letter-spacing:-.02em; color:var(--ink); line-height:1.35}
-.vMeta{margin-top:4px; font-size:11px; font-weight:600; color:var(--ink3); font-variant-numeric:tabular-nums}
+.vLine{margin-top:4px; font-size:13.5px; font-weight:700; letter-spacing:-.02em; color:var(--ink); line-height:1.35; word-break:keep-all}
+.vMeta{margin-top:4px; font-size:11px; font-weight:600; color:var(--ink3); font-variant-numeric:tabular-nums; word-break:keep-all}
+/* '(예측)' 괄호·단어 중간 줄바꿈 방지 — 한 단어로 유지 */
+.estTag{white-space:nowrap}
 .vMeta strong{color:var(--ink); font-weight:800; letter-spacing:-.01em}
 .vFallback{margin-top:7px; padding:5px 7px; border-radius:10px; background:var(--soft); color:var(--ink2);
   font-size:10px; font-weight:700; letter-spacing:-.03em; line-height:1.45; word-break:keep-all}
@@ -236,7 +238,7 @@ button{font-family:var(--font)}
 .bSeat b{color:#0E9C68}
 .bBusy b{color:#C4453F}
 
-.heroCta{display:flex; gap:8px; margin-top:28px}
+.heroCta{display:flex; gap:8px; margin-top:46px}
 .cta{
   display:inline-flex; align-items:center; justify-content:center;
   flex:1 1 auto; height:42px; padding:0 14px; border:0; border-radius:14px;
@@ -544,9 +546,9 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .sheetBody p{margin:0 0 5px}
 .sheetBody b{color:var(--ink); font-weight:800}
 .sheetBody ul{margin:0; padding-left:15px}
-.sheetBody .kv{display:flex; gap:8px; font-size:12.5px; line-height:1.6; margin:0 0 4px}
+.sheetBody .kv{display:flex; gap:8px; font-size:12.5px; line-height:1.6; margin:0 0 4px; word-break:keep-all}
 .sheetBody .kv span:first-child{flex:0 0 76px; color:var(--ink3); font-weight:700; white-space:nowrap}
-.sheetBody .kv span:last-child{color:var(--ink2); font-weight:500}
+.sheetBody .kv span:last-child{color:var(--ink2); font-weight:500; word-break:keep-all}
 .sheetBody .tag{display:inline-block; height:20px; line-height:20px; padding:0 8px; border-radius:6px; font-size:10.5px; font-weight:800; margin-right:4px}
 .tag.live{background:rgba(22,196,127,.14); color:#0E9C68}
 .tag.est{background:rgba(255,176,32,.18); color:#B87700}
@@ -1644,7 +1646,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 }
 .returnCue[hidden]{display:none}
 .rcCard{
-  position:relative; padding:9px 11px 9px; border-radius:20px;
+  position:relative; padding:8px 10px 8px; border-radius:18px;
   background:linear-gradient(145deg,#0F1B2D 0%,#123F4F 100%); color:#fff;
   box-shadow:0 18px 44px rgba(13,27,42,.34); border:1px solid rgba(43,227,208,.28);
   animation:rcUp .24s ease-out;
@@ -1656,8 +1658,13 @@ a.cta.ghost{border:1px solid #E9EFF4}
 }
 .rcKicker{margin:0 28px 1px 2px; font-size:11px; font-weight:900; color:#8EF4E9; letter-spacing:-.01em}
 .rcOnce{font-style:normal; font-size:9.5px; font-weight:700; color:#B7CDD9; letter-spacing:-.01em; white-space:nowrap}
-.rcSub{margin:0 0 6px 2px; font-size:10.5px; font-weight:600; color:#C9DAE4; word-break:keep-all}
-.returnCue .jamBig{min-height:46px; font-size:13px; padding:8px 12px}
+.rcSub{margin:0 0 4px 2px; font-size:10.5px; font-weight:600; color:#C9DAE4; word-break:keep-all}
+/* 복귀 배너 버튼은 메인 우회 버튼(청록)과 구분되는 화이트/아웃라인 톤으로 낮춰 시각 충돌을 없앱니다 */
+.returnCue .jamBig{
+  min-height:38px; font-size:12.5px; padding:6px 12px;
+  background:#FFFFFF; color:#0B2B33; border:1px solid rgba(255,255,255,.9);
+  box-shadow:none;
+}
 body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
 /* 모달 공통 버튼 */

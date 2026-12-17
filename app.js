@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.3';
+const VERSION = 'v6.6.4';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -447,7 +447,7 @@ function nowParkingMeta(v, st) {
   const pct = clamp(Math.round(st.pct), 0, 100);
   const parked = Math.round(cap * pct / 100);
   const remain = Math.max(0, cap - parked);
-  return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}대 (${pct}%) · <strong>빈자리 약 ${remain.toLocaleString()}대</strong> (예측)`;
+  return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}대 (${pct}%) · <strong>빈자리 약 ${remain.toLocaleString()}대</strong> <span class="estTag">(예측)</span>`;
 }
 
 function computeVerdict(v, date) {
@@ -472,7 +472,7 @@ function computeVerdict(v, date) {
     let line;
     if (pkLv.k >= 3) line = `오늘 피크 ${pad(pk.h)}시 예상(${pk.pct}%${t}) · ${past ? '지금이 가장 붐벼요' : hhmm(arrive) + ' 이전 도착 권장'}`;
     else if (pkLv.k === 2) line = `오늘 피크 ${pad(pk.h)}시 예상(${pk.pct}%${t}) · 여유롭게 도착할 수 있어요`;
-    else line = `오늘 최고 ${pad(pk.h)}시 ${pk.pct}%${st.live ? '' : ' (예측)'} · 하루 종일 여유로워요`;
+    else line = `오늘 최고 ${pad(pk.h)}시 ${pk.pct}%${st.live ? '' : ' <span class="estTag">(예측)</span>'} · 하루 종일 여유로워요`;
     return { tone: curLv.tone, word: levelWord(curLv), basis: st.live ? 'now' : 'pred',
       line, meta: nowParkingMeta(v, st), arrive };
   }
@@ -566,7 +566,7 @@ function breadHTML(v, date, big) {
     <div class="bc bFee"><span class="bk"><i class="n">①</i>금액</span><b>${p.main}</b><i>${p.short || p.sub}</i></div>
     <div class="bc bPath"><span class="bk"><i class="n">②</i>진입 동선</span><b>${e.gate} → ${e.lot}</b><i>${e.walk}</i></div>
     <div class="bc bSeat"><span class="bk"><i class="n">③</i>자리</span><b>${s.main}</b><i>${s.sub}</i></div>
-    <div class="bc bBusy"><span class="bk"><i class="n">④</i>혼잡도</span><b>${st.blocked ? '불가' : st.peakLevel.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%${st.live ? '' : ' (예측)'}</i></div>
+    <div class="bc bBusy"><span class="bk"><i class="n">④</i>혼잡도</span><b>${st.blocked ? '불가' : st.peakLevel.label + ' · ' + pad(st.peak.h) + '시 피크'}</b><i>최고 ${st.peak.pct}%${st.live ? '' : ' <span class="estTag">(예측)</span>'}</i></div>
   </div>`;
 }
 
@@ -802,7 +802,7 @@ function anonCommit(key) {
 /* 누적 클릭 수는 시간창·중복 방지가 없는 집계라 사람 수로 읽히는 문구를 쓰지 않습니다.
    우회 전환이 적용된 카드에는 사실 그대로 '입출구 분산 안내가 적용된 대체 주차장입니다'만 보여 줍니다. */
 const ANON_APPLIED_TEXT = '입출구 분산 안내가 적용된 대체 주차장입니다';
-const ANON_IDLE_TEXT = '개인정보 없이 분산 안내만 집계해요';
+const ANON_IDLE_TEXT = '익명 클릭 수만 분산 안내에 활용해요';
 function anonBadgeText() { return ANON_APPLIED_TEXT; }
 function updateAnonBadges(venueId) {
   const list = document.querySelectorAll('[data-anon-venue]');
@@ -1117,7 +1117,6 @@ function blockedNowHTML(v, inHero) {
       ${det ? '<button class="jamReset" type="button" data-act="resetdetour">원래 추천으로</button>' : ''}
       <button class="jamShare" type="button" data-act="share" data-mode="default">일행에게 공유하기</button>
     </div>
-    <p class="jamHint">개인 식별 정보 없이 거점·입출구 클릭 수만 익명 집계됩니다.</p>
   </section>`;
 }
 
@@ -1253,7 +1252,7 @@ function openShareFallback(info) {
     <textarea class="shPreview" id="sharePreview" readonly aria-label="공유할 내용">${escH(info.text)}</textarea>
     <div class="shAct">
       <button class="cta wide" type="button" data-mact="share-copy">본문 복사</button>
-      <button class="cta ghost wide" type="button" data-mact="share-retry">시스템 공유 다시 시도</button>
+      <button class="cta ghost wide" type="button" data-mact="share-retry">다른 앱으로 공유하기</button>
       <a class="cta ghost wide shLink" href="https://t.me/share/url?url=${encodeURIComponent(info.url)}&text=${encodeURIComponent(info.text)}" target="_blank" rel="noopener">텔레그램으로 공유</a>
       <a class="cta ghost wide shLink" href="sms:?&body=${encodeURIComponent(info.text)}">문자로 공유</a>
       <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
@@ -1466,8 +1465,12 @@ function renderLiveChips() {
   if (!chip) return;
   const { weather, at } = state.live;
   const hasWx = !!(weather || state.wx);
+  const v = venue();
+  /* 실시간 주차대수가 지금 연결된 거점(올림픽공원)만 '방금 확인 HH:MM'(초록 점).
+     예측 거점(그 외 7곳)은 홈·상세 모두 '예측 기준'(주황 점)으로 통일합니다. */
+  const liveVenue = !!(v && state.date === isoDate() && statusNow(v, state.date).live);
   chip.classList.remove('on', 'fail');
-  if (hasWx && at) {
+  if (liveVenue && hasWx && at) {
     chip.classList.add('on');
     txt.textContent = `방금 확인 ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   } else {
@@ -2720,7 +2723,7 @@ function pinBodyHTML(v, p, isDefault) {
       <div><span>금액</span><b>${(mv.price || {}).main || v.fee}</b></div>
       <div><span>진입</span><b>${p.gate === p.label ? p.label + ' 진입' : p.gate + ' → ' + p.label}</b></div>
       <div><span>자리</span><b style="${st.live && isRec ? '' : 'font-size:11px;color:var(--ink3)'}">${seatCell}</b></div>
-      <div><span>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%' + (st.live && isRec ? '' : ' (예측)')}</b></div>
+      <div><span>혼잡도</span><b>${st.blocked ? '불가' : st.level.label + ' · ' + st.pct + '%' + (st.live && isRec ? '' : ' <span class="estTag">(예측)</span>')}</b></div>
     </div>
     ${mvSteps.length ? `<div class="pcSteps"><b>${mvSteps[0].v}</b><span class="ar2">→</span><b>${mvSteps[1] ? mvSteps[1].v : ''}</b><span class="ar2">→</span><span>${mvSteps[2] ? mvSteps[2].s : ''}</span></div>` : ''}
     <p class="pcNote">${p.note}${st.live ? '' : ' · 빈자리는 실시간 미제공이라 혼잡도 예측으로만 보여드립니다.'}</p>
@@ -3654,10 +3657,10 @@ function openSheet() {
 
     <h3>지금 연결</h3>
     <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '날씨 정보 불러오는 중 · 가중 없이 예측'}</span></div>
-    <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '날씨 정보 불러오는 중'}</span></div>
+    <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '연동 준비 중 (Open-Meteo 사용)'}</span></div>
     <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '실시간 주차 정보 불러오는 중 · 예측으로 표시'}</span></div>
-    <div class="kv"><span>공공 API 데이터</span><span>${publicApiSummary(pubs, seoulSt)}</span></div>
+    <div class="kv"><span>공연·축제 정보</span><span>${publicApiSummary(pubs, seoulSt)}</span></div>
     <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
       ? `${(state.seoul.rows || []).length}곳 수신${state.seoul.rows && state.seoul.rows.length ? ` · 최근 갱신 ${seoulUpdatedLabel(state.seoul.rows) || '–'}` : ''}`
       : stLabel[seoulSt] || seoulSt}</span></div>
@@ -3665,15 +3668,23 @@ function openSheet() {
 
     <h3>데이터 연동 현황</h3>
     <div>
-      ${PUBLIC_SOURCES.map((s) => `<div class="apiRow">
+      ${PUBLIC_SOURCES.map((s) => {
+        /* KOPIS·관광공사 일정은 실시간 API 키 없이도 매일 자동 갱신되는 data/events_live.json 으로
+           이미 반영 중이라 '연동 준비 중' 대신 '매일 반영 중'으로 정직하게 적습니다. */
+        const viaDaily = (s.id === 'kopis' || s.id === 'kor-service2') && s.status !== 'on' && !!state.eventsLive;
+        const cls = viaDaily ? 'on' : s.status;
+        const label = viaDaily ? '매일 반영 중' : (stLabel[s.status] || s.status);
+        return `<div class="apiRow">
         <span class="an">${s.name}<span>${s.scope} · ${s.feeds}</span></span>
-        <span class="apiSt ${s.status}">${stLabel[s.status] || s.status}</span>
-      </div>`).join('')}
+        <span class="apiSt ${cls}">${label}</span>
+      </div>`;
+      }).join('')}
     </div>
     <p style="margin-top:8px">${seoulSt === 'blocked'
       ? '서울 열린데이터광장 실시간 주차대수가 지금은 연결되지 않아, 연결된 주차장만 빈자리 대수로 보여 드립니다. 연결되지 않은 주차장은 실시간 미제공 · 평시 추정으로 표시합니다.'
       : seoulSt === 'on' ? '서울 열린데이터광장 실시간 주차대수가 연결됐습니다. 이름·주소가 맞는 공영주차장은 카드의 빈자리가 <b>실시간 대수</b>로 바뀝니다.'
       : '연결된 데이터는 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
+    <p style="margin-top:6px;color:var(--ink3);font-size:11.5px">'매일 반영 중'은 실시간 API 대신 매일 1회 자동 갱신되는 일정 데이터(data/events_live.json)로 반영된다는 뜻이고, '연동 준비 중' 항목은 실시간 API 인증키 연동 전입니다. 날씨는 Open-Meteo로 표시합니다.</p>
 
     <h3>${v.name}</h3>
     <div class="kv"><span>총 대수</span><span>${v.capNote}</span></div>
