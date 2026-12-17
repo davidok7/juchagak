@@ -181,8 +181,8 @@ def main():
            s1["menuOpen"] and not s1["drawerOpen"] and menu["title"] == "메뉴", {"state": s1, "title": menu["title"]})
         ok("메뉴 순서: 앱 설정 → 안내·문의", menu["sections"] == ["앱 설정", "안내·문의"], menu["sections"])
         ok("앱 설정 항목 순서(출발지→내비→화면 모드→알림→여유→감면→초기화)",
-           menu["order"][:8] == ["앱 설정", "출발지", "자주 쓰는 내비 앱", "화면 모드", "푸시 알림",
-                                 "행사 도착 여유시간", "공영주차장 감면", "저장 데이터 초기화"], menu["order"][:9])
+           menu["order"][:9] == ["앱 설정", "출발지", "자주 가는 거점", "자주 쓰는 내비 앱", "화면 모드",
+                                 "푸시 알림", "행사 도착 여유시간", "공영주차장 감면", "저장 데이터 초기화"], menu["order"][:10])
         ok("세그먼트 3종: 내비(3)·화면 모드(자동/낮/밤)·여유(1/1.5/2시간)·감면(일반/경차/다자녀)",
            menu["navBtns"] == ["티맵", "네이버지도", "카카오내비"]
            and menu["themeBtns"] == ["자동", "낮", "밤"]
@@ -249,6 +249,21 @@ def main():
         page.click("#drawer .drHead [data-dclose]")
         page.wait_for_timeout(500)
         ok("드로어 닫기 정상", not st()["drawerOpen"])
+
+        # 메뉴의 '자주 가는 거점' → 지역·종류 드로어로
+        page.evaluate("() => { try { localStorage.setItem('juchagak.favs.v1', JSON.stringify(['jamsil'])); } catch (e) {} }")
+        page.click("#menuBtn")
+        page.wait_for_timeout(400)
+        favRow = page.evaluate("""() => { const b = document.querySelector('[data-mnact="favs"]');
+          return {text: b ? b.innerText.replace(/\\s+/g, ' ').trim() : '', value: b ? (b.querySelector('.mV')||{}).innerText : ''}; }""")
+        page.click("[data-mnact='favs']")
+        page.wait_for_timeout(700)
+        favNav = st()
+        ok("메뉴 '자주 가는 거점'(즐겨찾기 수) → 지역·종류 드로어로 이동",
+           "자주 가는 거점" in (favRow["text"] or "") and favNav["drawerOpen"] and not favNav["menuOpen"], {"row": favRow, "state": favNav})
+        page.click("#drawer .drHead [data-dclose]")
+        page.wait_for_timeout(400)
+        page.evaluate("() => { try { localStorage.removeItem('juchagak.favs.v1'); } catch (e) {} }")
 
         # ---------------------------------------------------------- 약관 시트(메뉴 위) → 닫으면 메뉴
         page.click("#menuBtn")

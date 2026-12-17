@@ -21,6 +21,7 @@
 | 항목 | 동작 | 저장 키 |
 |---|---|---|
 | 출발지 | 등록/변경 시트(`openHomeSheet`) 바로 열기, 현재 값 표시 | `juchagak.home.v1` |
+| 자주 가는 거점 | 즐겨찾기 수 표시 → 누르면 메뉴를 닫고 **지역·종류 드로어**로 이동 | `juchagak.favs.v1` |
 | 자주 쓰는 내비 앱 | 티맵·네이버지도·카카오내비 중 선택 → 길안내 3버튼에 `기본` 표시(`.navBtn.pref`) | `juchagak.navpref.v1` |
 | 화면 모드 | 자동(기기 설정) · 낮 · 밤 → `<html data-theme>` 즉시 반영, 새로고침·첫 페인트 유지 | `juchagak.theme.v1` |
 | 푸시 알림 | 출발 알림 / 만차·우회 알림 스위치. 켤 때 `Notification.requestPermission()` 연동, 미지원·차단 환경은 안내 토스트만 | `juchagak.notify.v1` |
@@ -35,7 +36,7 @@
 
 - 뒤로가기: 메뉴 → 닫힘(앱 종료 아님), 메뉴 › 약관 시트 → 닫으면 메뉴로 복귀. `overlayStack` 에 `menu` 키를 추가했습니다.
 - 버전·캐시: v6.6.10 (`?v=6.6.10`, OG `?v=6610`, `sw.js` `juchagak-6.6.10`, manifest `6.6.10`).
-- 시험: `tools/verify_v6610.py` — 로컬 390×844 모바일 에뮬레이션 **46/46 통과**. 스크린샷·리포트 `downloads/juchagak_v6610_verify/`.
+- 시험: `tools/verify_v6610.py` — 로컬 390×844 모바일 에뮬레이션 **49/49 통과**. 스크린샷·리포트 `downloads/juchagak_v6610_verify/`.
 - Play Console 비공개 테스트(`60603 / 6.6.3`)는 그대로 두었습니다.
 
 ## v6.6.9에서 바뀐 것 — 홈 최하단 `Contact Us · davidok7@naver.com` (누르면 메일, 옆에 복사)

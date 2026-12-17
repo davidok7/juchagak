@@ -3931,6 +3931,7 @@ function segHTML(kind, opts, current, label) {
 }
 function menuHTML() {
   const home = state.home || homeInfo();
+  const favs = favList();
   const nave = navPref();
   const np = notifyPrefs();
   const disc = discountPref();
@@ -3946,6 +3947,11 @@ function menuHTML() {
       <span class="mIco">🏠</span>
       <span class="mT"><b>출발지</b><em>${home ? '탭해서 바꾸기 · 기기에만 저장' : '등록하면 이동 시간·출발 시각이 자동으로 맞춰져요'}</em></span>
       <span class="mV">${escH(homeLabelText())}</span><span class="mAr">›</span>
+    </button>
+    <button class="mRow" type="button" data-mnact="favs" aria-label="자주 가는 거점 — 지역·종류 드로어 열기">
+      <span class="mIco">★</span>
+      <span class="mT"><b>자주 가는 거점</b><em>${favs.length ? '지역·종류 드로어에서 바로 열 수 있어요' : '거점 카드의 ★를 누르면 여기에 모여요'}</em></span>
+      <span class="mV">${favs.length ? favs.length + '곳' : '없음'}</span><span class="mAr">›</span>
     </button>
 
     <div class="mBlock">
@@ -4380,6 +4386,7 @@ function boot() {
     if (!el) return;
     const k = el.dataset.mnact;
     if (k === 'sethome') { openHomeSheet(); return; }
+    if (k === 'favs') { closeMenu(); setTimeout(openDrawer, 40); return; }
     if (k === 'theme') { setTheme(el.dataset.k); return; }
     if (k === 'navapp') { setNavPref(el.dataset.k); return; }
     if (k === 'notify') { toggleNotifyPref(el.dataset.k, el.dataset.on !== '1'); return; }
