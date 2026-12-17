@@ -218,6 +218,20 @@ def main():
         s2 = st()
         ok("뒤로가기 1회 → 메뉴만 닫히고 앱은 그대로", (not s2["menuOpen"]) and (not s2["modalOpen"]), s2)
 
+        # ≡ 두 번 · ESC 로 닫기
+        page.click("#menuBtn"); page.wait_for_timeout(300)
+        page.click(".menuHead .x"); page.wait_for_timeout(500)
+        page.click("#menuBtn"); page.wait_for_timeout(300)
+        page.evaluate("() => openMenu()")      # 열린 상태에서 한 번 더
+        page.wait_for_timeout(300)
+        depth = page.evaluate("() => (window.history.length, document.querySelector('#menuWrap').hidden)")
+        page.evaluate("() => history.back()"); page.wait_for_timeout(600)
+        s2b = st()
+        ok("≡ 를 두 번 열어도 히스토리 1칸 · 뒤로가기 한 번에 닫힘", (not s2b["menuOpen"]), s2b)
+        page.click("#menuBtn"); page.wait_for_timeout(300)
+        page.keyboard.press("Escape"); page.wait_for_timeout(500)
+        ok("ESC 로 메뉴 닫기", not st()["menuOpen"], st())
+
         # ---------------------------------------------------------- [지역·종류 ▾] → 드로어
         page.click("[data-act='drawer']")
         page.wait_for_timeout(600)
