@@ -38,6 +38,9 @@ curl -s "$URL/mcp" -H 'Content-Type: application/json' \
 curl -s "$URL/v1/parking-recommend?venue=olpark" | head -c 300; echo
 ```
 
+MCP 스펙 왕복 시험(선택): `pip install "mcp>=1.2"` 후 `python3 test_mcp_client.py <URL>/mcp`.
+단위·프로토콜 시험: `python3 test_mcp.py` (57건), 기존 프록시 시험: `python3 test_proxy.py`.
+
 피드 데이터는 `deploy/cloudrun/ai_feed.json`(생성기 `tools/build_ai_feed.py`)입니다.
 행사·요금이 바뀌면 생성기를 다시 돌려 커밋한 뒤 재배포하면 서버가 새 파일을 읽습니다.
 `AI_FEED_URL` 환경변수를 주면 그 주소에서 10분마다 새 피드를 받아 옵니다(없으면 번들 파일 사용).
