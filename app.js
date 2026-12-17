@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.4';
+const VERSION = 'v6.6.5';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -37,6 +37,14 @@ const ANON_KEY = 'juchagak.anon.v1';
 const ANON_NS = 'juchagak-v66';
 const ANON_ABACUS = 'https://abacus.jasoncameron.dev';
 const ANON_TIMEOUT = 3500;
+/* v6.6.5 — 특허 명세서 v2 [0064]~[0069]·실시예 2의 핵심 제어 규칙(α·β·κ)
+   κ(감산 상한) 20점 · γ 2점/건 · α(당일 배분 비율 상한) 0.40 · β(히스테리시스 폭) 4점 · 최소 유지 시간 10분 */
+const CONTROL_KEY = 'juchagak.control.v1';
+const CONTROL_KAPPA = 20;
+const CONTROL_GAMMA = 2;
+const CONTROL_ALPHA = 0.40;
+const CONTROL_BETA = 4;
+const CONTROL_HOLD_MS = 10 * 60 * 1000;
 const JAM_BTN_HTML = '지금 막히나요? 다른 <span class="nw">입출구 · 우회</span> <span class="nw">주차장 바로 찾기</span>';
 
 const state = {
@@ -72,6 +80,7 @@ const state = {
   promo: null, home: null, travelOverride: null,
   /* v6.6 — 오늘의 우회 전환·막힘 제보·익명 카운트·내비 복귀 안내 */
   detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
+  control: { date: null, venues: {} },   /* v6.6.5 — 배분 상태 레코드(특허 표 5): 당일 alloc·최종 전환·유지 종료 */
   anonLoadedAt: {}, justReturned: false, pendingNav: null, shareInfo: null, lastNav: null
 };
 
@@ -733,6 +742,58 @@ function clearBlocked(v) {
   saveBlocked();
 }
 
+/* --- 배분 상태 레코드(특허 표 5) — 당일 세그먼트별 배분 건수(alloc_count)·최종 전환(last_switch_at)·유지 종료(hold_until)
+   기기 localStorage 에만 당일 하루 동안 남습니다(개인 식별 정보 없음). --- */
+function loadControl() {
+  const c = safeJsonGet(CONTROL_KEY, null);
+  state.control = (c && c.date === isoDate() && c.venues && typeof c.venues === 'object')
+    ? { date: c.date, venues: c.venues } : { date: isoDate(), venues: {} };
+}
+function saveControl() {
+  safeJsonSet(CONTROL_KEY, { date: isoDate(), venues: (state.control && state.control.venues) || {} });
+}
+function controlOf(v) {
+  if (!state.control || state.control.date !== isoDate()) state.control = { date: isoDate(), venues: {} };
+  if (!state.control.venues) state.control.venues = {};
+  const map = state.control.venues;
+  if (!map[v.id] || typeof map[v.id] !== 'object') map[v.id] = {};
+  const c = map[v.id];
+  if (!c.alloc || typeof c.alloc !== 'object') c.alloc = {};
+  return c;
+}
+function recordAllocation(v, key) {
+  if (!key) return 0;
+  const c = controlOf(v);
+  c.alloc[key] = (Number(c.alloc[key]) || 0) + 1;
+  saveControl();
+  return c.alloc[key];
+}
+function recordSwitch(v, nowMs) {
+  const c = controlOf(v);
+  const t = Number(nowMs == null ? Date.now() : nowMs);
+  c.last_switch_at = t;
+  c.hold_until = t + CONTROL_HOLD_MS;   /* 최소 유지 시간 10분 */
+  saveControl();
+  return c;
+}
+function allocTotal(v) {
+  const c = controlOf(v);
+  let total = 0;
+  Object.keys(c.alloc).forEach((k) => { const n = Number(c.alloc[k]) || 0; if (n > 0) total += n; });
+  return total;
+}
+function allocRatio(v, key) {
+  const total = allocTotal(v);
+  if (total <= 0) return 0;
+  return (Number(controlOf(v).alloc[key]) || 0) / total;
+}
+/* α(배분 상한) — 당일 전체 안내 건수 대비 해당 세그먼트 배분량 비율이 α(0.40)를 넘으면 후보에서 제외 */
+function allocCapExceeded(v, key) { return allocRatio(v, key) > CONTROL_ALPHA; }
+function seedBaseAllocation(v, key) {
+  const c = controlOf(v);
+  if (key && !(key in c.alloc)) recordAllocation(v, key);
+}
+
 /* --- 익명 카운트(개인 식별 정보 없음): 거점·입출구 키와 숫자만 전송 --- */
 function anonChannel() {
   if (/[?&]anon=1(?:&|$)/.test(location.search)) return 'abacus';   /* 검증용 강제 */
@@ -873,7 +934,8 @@ function candidateBaseFree(c) {
 function scoreCandidate(v, c) {
   let s = candidateBaseFree(c) + candidateNoteAdjust(`${c.note || ''} ${c.gateNote || ''} ${c.lotNote || ''}`);
   const n = anonCached(`to-${v.id}-${c.key}`);
-  s -= Math.min(12, n * 2);   /* 여러 명이 이미 몰린 우회로는 가중치를 낮춰 분산 */
+  /* 특허 수식 7 — s_j = f_j + δ_j − min{κ, γ·n_j}: 감산 상한 κ 20점, γ 2점/건 */
+  s -= Math.min(CONTROL_KAPPA, n * CONTROL_GAMMA);
   return Math.round(s * 10) / 10;
 }
 function detourCandidates(v) {
@@ -987,16 +1049,28 @@ function detourCandidates(v) {
 function sortedDetourCandidates(v) {
   return detourCandidates(v).slice().sort((a, b) => (b.score - a.score) || String(a.key).localeCompare(String(b.key)));
 }
-function pickDetourCandidate(v) {
-  const cur = activeEntryPlan(v);
+/* 특허 수식 8(α 배분 상한) — 당일 전체 안내 건수 대비 해당 세그먼트 배분량 비율이 α(0.40)를
+   넘으면 후보에서 제외하고 차순위 여유 세그먼트로 분산합니다. 모두 상한을 넘으면 안내가 끊기지
+   않도록 원래 점수 순위로 폴백합니다. */
+function detourPool(v, cur) {
   const blocked = blockedSet(v);
   const all = sortedDetourCandidates(v);
   let pool = all.filter((c) => c.key !== cur.key && !blocked.has(c.key));
+  let relaxedBlocked = false;
   if (!pool.length) {
-    clearBlocked(v);
+    relaxedBlocked = true;
     pool = all.filter((c) => c.key !== cur.key);
   }
-  return pool.length ? pool[0] : null;
+  const spread = pool.filter((c) => !allocCapExceeded(v, c.key));
+  if (spread.length) pool = spread;
+  return { pool: pool, all: all, relaxedBlocked: relaxedBlocked };
+}
+function pickDetourCandidate(v, opts) {
+  const o = opts || {};
+  const cur = o.current || activeEntryPlan(v);
+  const r = detourPool(v, cur);
+  if (r.relaxedBlocked && !o.noClear) clearBlocked(v);
+  return r.pool.length ? r.pool[0] : null;
 }
 function previewDetour(v, excludeKeys) {
   const ex = new Set(excludeKeys || []);
@@ -1120,16 +1194,55 @@ function blockedNowHTML(v, inHero) {
   </section>`;
 }
 
-/* --- 우회 전환 실행 + 결과 시트 --- */
+/* --- 우회 전환 실행 + 결과 시트
+   특허 수식 9(β 히스테리시스) — 이미 안내 중인 우회 세그먼트(로컬 저장)가 있으면
+   ① 최소 유지 시간(10분, hold_until) 안에는 재지정하지 않고,
+   ② 차순위 후보가 지금 안내보다 β(4점) 초과로 앞설 때만 재지정합니다.
+   유지되는 경우 막힘 제보(익명 카운트)만 집계하고 안내는 그대로 둡니다. --- */
+function reportJamOnly(v, jamKey) {
+  anonHold(jamKey);
+  anonCommit(jamKey).then(() => updateAnonBadges(v.id));
+}
 function doBlockedNow() {
   const v = venue();
   const prev = activeEntryPlan(v);
-  markBlocked(v, prev.key);
-  const cand = pickDetourCandidate(v);
+  const now = Date.now();
+  const jamKey = `jam-${v.id}-${prev.key}`;
+
+  if (prev.kind !== 'main') {
+    /* ① 최소 유지 시간 — 전환 직후 hold_until 까지는 안내를 유지 */
+    const ctrl = controlOf(v);
+    if (ctrl.hold_until && now < ctrl.hold_until) {
+      const left = Math.max(1, Math.ceil((ctrl.hold_until - now) / 60000));
+      reportJamOnly(v, jamKey);
+      toast(`방금 바꾼 안내를 ${left}분 더 유지할게요 · 곧 다시 확인할 수 있어요`);
+      return;
+    }
+    /* ② β 히스테리시스 — 차순위 후보가 지금 안내보다 β(4점) 초과로 앞설 때만 전환 */
+    const probe = detourPool(v, prev);
+    const next = probe.pool.length ? probe.pool[0] : null;
+    if (next) {
+      const curRow = probe.all.find((c) => c.key === prev.key);
+      const curScore = curRow ? curRow.score : scoreCandidate(v, prev);
+      const gap = Math.round((next.score - curScore) * 10) / 10;
+      if (gap <= CONTROL_BETA) {
+        reportJamOnly(v, jamKey);
+        toast('지금 안내를 유지할게요 · 더 나은 대안이 아직 뚜렷하지 않아요');
+        return;
+      }
+    }
+  } else {
+    /* 기본 추천도 당일 배분 건수(Σ alloc)에 포함 — 처음 한 번만 */
+    seedBaseAllocation(v, prev.key);
+  }
+
+  const cand = pickDetourCandidate(v, { current: prev });
   if (!cand) { toast('이 거점은 등록된 다른 입출구·우회 주차장이 없어요'); return; }
+  markBlocked(v, prev.key);
   clearNavAway();
   setActiveDetour(v, cand);
-  const jamKey = `jam-${v.id}-${prev.key}`;
+  recordAllocation(v, cand.key);
+  recordSwitch(v, now);
   const moveKey = `move-${v.id}`;
   const toKey = `to-${v.id}-${cand.key}`;
   anonHold(jamKey);
@@ -3882,7 +3995,7 @@ function boot() {
   const view = $('#view');
   if (!view) return;
   state.date = isoDate();
-  loadDetours(); loadBlocked(); loadAnon();
+  loadDetours(); loadBlocked(); loadAnon(); loadControl();
   const q = new URLSearchParams(location.search);
   const qv = q.get('v');
   if (qv && VENUES.some((x) => x.id === qv)) state.venId = qv;
