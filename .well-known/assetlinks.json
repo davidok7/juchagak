@@ -1,10 +1,13 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.juchagak.app",
       "sha256_cert_fingerprints": [
+        "CB:49:25:4C:07:71:C0:BC:43:71:CE:C2:E2:20:28:54:83:3C:D2:B8:EA:D4:60:8B:61:41:0F:FA:44:6C:12:8A",
         "18:96:54:F2:39:8B:8C:DC:13:CA:A0:7D:C4:95:03:82:B3:C5:5B:D1:C0:C4:55:08:0C:2C:30:0E:8E:4D:DB:50"
       ]
     }
