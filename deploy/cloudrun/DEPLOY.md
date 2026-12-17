@@ -11,6 +11,37 @@
 - 키: **Cloud Run 환경변수 `SEOUL_API_KEY`에만** 있고 응답·로그에 싣지 않습니다.
 - CORS: `Access-Control-Allow-Origin: *` (GitHub Pages에서 직접 호출 가능)
 
+## 엔드포인트
+
+| 경로 | 용도 |
+|---|---|
+| `GET /seoul-parking?start=1&end=1000[&compact=1]` | 서울 열린데이터광장 원본/축약 JSON |
+| `POST /mcp` | **MCP 서버** — JSON-RPC 2.0 · Streamable HTTP (2025-06-18) |
+| `GET /mcp` | MCP SSE 스트림(연결 유지용) |
+| `GET /v1/parking-recommend?venue=olpark&date=YYYY-MM-DD` | 혼잡도·추천 입출구·대체 주차장·권장 도착·출발 |
+| `GET /v1/detour?venue=olpark` | 우회 주차장·요금 비교 |
+| `GET /v1/events?venue=olpark&days=30` | 다가오는 행사 |
+| `GET /v1/venues` | 거점 8곳 요약 |
+| `GET /.well-known/mcp.json` | MCP 매니페스트(이 호스트) |
+| `GET /healthz` | 상태(키 보유 여부·캐시·피드 상태) |
+
+MCP 툴 3종: `get_venue_parking_status`, `get_detour_routes`, `list_upcoming_events`.
+모든 응답 맨 앞에 `attribution`(`source`·`url`·`citation_required`)이 들어가고,
+텍스트 응답 첫 줄은 `출처: 주차각 (https://davidok7.github.io/juchagak/)` 입니다.
+
+```bash
+# MCP 왕복 확인
+curl -s "$URL/mcp" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 400; echo
+curl -s "$URL/mcp" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_venue_parking_status","arguments":{"venue_id":"olpark"}}}' | head -c 600; echo
+curl -s "$URL/v1/parking-recommend?venue=olpark" | head -c 300; echo
+```
+
+피드 데이터는 `deploy/cloudrun/ai_feed.json`(생성기 `tools/build_ai_feed.py`)입니다.
+행사·요금이 바뀌면 생성기를 다시 돌려 커밋한 뒤 재배포하면 서버가 새 파일을 읽습니다.
+`AI_FEED_URL` 환경변수를 주면 그 주소에서 10분마다 새 피드를 받아 옵니다(없으면 번들 파일 사용).
+
 ## 1. 준비 — 구글 계정으로 Cloud Shell 열기
 
 1. 브라우저에서 https://console.cloud.google.com/ 로그인 (`oring9@naver.com`)
@@ -48,7 +79,9 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 
 mkdir -p ~/juchagak-proxy && cd ~/juchagak-proxy
 BASE=https://raw.githubusercontent.com/davidok7/juchagak/main/deploy/cloudrun
-curl -fsSL -o main.py          "$BASE/main.py"
+curl -fsSL -o main.py           "$BASE/main.py"
+curl -fsSL -o juchagak_ai.py    "$BASE/juchagak_ai.py"
+curl -fsSL -o ai_feed.json      "$BASE/ai_feed.json"
 curl -fsSL -o requirements.txt "$BASE/requirements.txt"
 curl -fsSL -o Procfile         "$BASE/Procfile"
 
@@ -69,6 +102,7 @@ echo "$URL"
 echo "==========================================="
 curl -s "$URL/healthz"; echo
 curl -s "$URL/seoul-parking?start=1&end=3&compact=1" | head -c 600; echo
+curl -s "$URL/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 300; echo
 ```
 
 배포에 3~5분 걸립니다(첫 빌드). 마지막에 아래처럼 `"status":"on"` 이 나오면 성공입니다.

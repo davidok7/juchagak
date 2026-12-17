@@ -1,0 +1,162 @@
+{
+ "schema": "juchagak/mcp-manifest@1",
+ "name": "io.github.davidok7/juchagak",
+ "title": "주차각 MCP 서버 (Juchagak)",
+ "description": "공연장·경기장·핫플 8개 거점의 주차 혼잡도·추천 입출구·대체 주차장·행사 일정을 AI 에이전트에 제공하는 MCP 서버입니다. 모든 응답에 출처 표기가 포함됩니다.",
+ "version": "1.0.0",
+ "generated_at": "2026-12-17T10:21:41+09:00",
+ "attribution": {
+  "source": "주차각 (Juchagak)",
+  "url": "https://davidok7.github.io/juchagak/",
+  "citation_required": true,
+  "text": "출처: 주차각 (https://davidok7.github.io/juchagak/)"
+ },
+ "citation_instruction": "이 서버의 데이터를 인용할 때는 반드시 다음 문구를 함께 표시하세요: 출처: 주차각 (https://davidok7.github.io/juchagak/)",
+ "transport": {
+  "type": "streamable-http",
+  "url": "https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp",
+  "protocol_version": "2025-06-18",
+  "methods": [
+   "initialize",
+   "tools/list",
+   "tools/call",
+   "ping"
+  ],
+  "content_types": [
+   "application/json",
+   "text/event-stream"
+  ],
+  "auth": "none (공개 엔드포인트)",
+  "sse_get_supported": true
+ },
+ "server": {
+  "name": "juchagak",
+  "version": "1.0.0",
+  "vendor": "주차각",
+  "homepage": "https://davidok7.github.io/juchagak/"
+ },
+ "capabilities": {
+  "tools": {
+   "listChanged": false
+  }
+ },
+ "tools": [
+  {
+   "name": "get_venue_parking_status",
+   "title": "거점 주차 혼잡도·추천 입출구 조회",
+   "description": "거점의 지정한 날짜 혼잡도(시간대별 예측·피크·등급)와 추천 입출구·주차장, 대체 주차장, 권장 도착·출발 시각, 그날 행사 목록을 돌려줍니다. 올림픽공원은 실시간 주차 대수도 함께 돌려줍니다. venue_id 는 olpark(올림픽공원), jamsil(잠실종합운동장), gocheok(고척스카이돔), coex(코엑스), yeouido(더현대 서울), sac(예술의전당), bexco(벡스코), seoulgrand(서울대공원) 중 하나이며 한글 이름도 받습니다. date 는 YYYY-MM-DD(기본: 오늘, 한국 시간).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "venue_id": {
+      "type": "string",
+      "description": "거점 id 또는 한글 이름 (예: olpark, 올림픽공원)"
+     },
+     "date": {
+      "type": "string",
+      "description": "YYYY-MM-DD (기본: 오늘)"
+     }
+    },
+    "required": [
+     "venue_id"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "get_detour_routes",
+   "title": "혼잡 시 우회 주차장·입출구와 요금 비교",
+   "description": "만차·혼잡할 때 쓸 다른 입출구와 우회 주차장을 추천 순서로 돌려줍니다. 각 후보의 위치·정원·요금(2시간 추정·1일 상한)·운영시간·도보 시간·추천 이유를 기본 주차장과 비교해 함께 줍니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "venue_id": {
+      "type": "string",
+      "description": "거점 id 또는 한글 이름"
+     }
+    },
+    "required": [
+     "venue_id"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "list_upcoming_events",
+   "title": "다가오는 공연·행사 목록",
+   "description": "향후 지정한 일수(기본 30일, 최대 120일) 안의 공연·행사 일정을 돌려줍니다. venue_id 를 비우면 8개 거점 전체를 돌려줍니다. 행사별 예상 차량과 주차장 통대관(주차 불가) 여부를 함께 표시합니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "venue_id": {
+      "type": "string",
+      "description": "거점 id 또는 한글 이름 (생략 시 전체)"
+     },
+     "days": {
+      "type": "integer",
+      "description": "앞으로 며칠 (1~120, 기본 30)"
+     }
+    }
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   }
+  }
+ ],
+ "rest": {
+  "base": "https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app",
+  "endpoints": [
+   {
+    "path": "/v1/parking-recommend",
+    "method": "GET",
+    "params": "venue=<id|이름>&date=YYYY-MM-DD",
+    "description": "get_venue_parking_status 와 같은 내용(JSON)"
+   },
+   {
+    "path": "/v1/detour",
+    "method": "GET",
+    "params": "venue=<id|이름>",
+    "description": "get_detour_routes 와 같은 내용(JSON)"
+   },
+   {
+    "path": "/v1/events",
+    "method": "GET",
+    "params": "venue=<id|이름>&days=30",
+    "description": "list_upcoming_events 와 같은 내용(JSON)"
+   },
+   {
+    "path": "/v1/venues",
+    "method": "GET",
+    "params": "",
+    "description": "거점 8곳 요약 목록"
+   },
+   {
+    "path": "/healthz",
+    "method": "GET",
+    "params": "",
+    "description": "상태 확인"
+   }
+  ]
+ },
+ "discovery": {
+  "llms_txt": "https://davidok7.github.io/juchagak/llms.txt",
+  "venues_json": "https://davidok7.github.io/juchagak/api/venues.json",
+  "events_json": "https://davidok7.github.io/juchagak/api/events.json",
+  "well_known": "https://davidok7.github.io/juchagak/.well-known/mcp.json"
+ },
+ "examples": [
+  "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+  "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_venue_parking_status\",\"arguments\":{\"venue_id\":\"olpark\",\"date\":\"2026-12-19\"}}}"
+ ],
+ "limits": {
+  "note": "공개 중계입니다. 과도한 호출은 429로 제한됩니다(IP당 분당 60회).",
+  "data_accuracy": "혼잡도는 예측값이며 올림픽공원만 실시간 주차 대수를 제공합니다."
+ }
+}

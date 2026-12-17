@@ -1,0 +1,30 @@
+# 주차각 (Juchagak) — AI 크롤러·에이전트 환영
+# 기계용 안내: https://davidok7.github.io/juchagak/llms.txt
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Yeti
+Allow: /
+
+Sitemap: https://davidok7.github.io/juchagak/llms.txt

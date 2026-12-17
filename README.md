@@ -7,6 +7,26 @@
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
 
+## v6.7.0 — 외부 AI·에이전트용 MCP 서버 + 공개 피드 (화면·동작 변경 없음)
+
+앱 화면과 기존 기능은 그대로 두고, **다른 AI(ChatGPT·Claude·Gemini)와 자율주행·차량 에이전트가 주차각 데이터를 직접 호출**할 수 있는 통로를 뚫었습니다. 데이터를 인용할 때는 어디서나 **`출처: 주차각 (https://davidok7.github.io/juchagak/)`** 문구가 함께 나갑니다.
+
+| 층 | 경로 | 내용 |
+|---|---|---|
+| 안내 | `/llms.txt` | AI 크롤러용 표준 안내 — 서비스·8개 거점·피드·MCP 툴·출처 표기 규칙 |
+| 정적 피드 | `/api/venues.json` | 거점 8곳 정적 피드 — 정원·요금(2시간 추정)·운영시간·추천 입출구·주차장 핀 좌표·대체 주차장·요일별 24시간 혼잡 곡선·할인·30일 행사 |
+| 정적 피드 | `/api/events.json` | 앞으로 120일 행사 541건(공연·전시·축제) + 예상 차량·주차장 통대관 여부 |
+| 발견 | `/api/mcp-manifest.json`, `/.well-known/mcp.json` | MCP 서버 카드(툴 3종 JSON Schema·전송 방식·REST 목록) |
+| 크롤러 | `/robots.txt` | GPTBot·ClaudeBot·OAI-SearchBot·PerplexityBot 등 허용 + llms.txt 안내 |
+| 메타 | `index.html` `<head>` | `rel="alternate"` 피드 링크 4종 + `ai-feed`·`llms-txt`·`mcp-endpoint` 메타 + JSON-LD `WebApplication` |
+| **MCP 서버** | `https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp` | JSON-RPC 2.0 · Streamable HTTP(2025-06-18). 툴 `get_venue_parking_status`·`get_detour_routes`·`list_upcoming_events` |
+| REST | `/v1/parking-recommend`, `/v1/detour`, `/v1/events`, `/v1/venues` | 같은 내용을 GET JSON으로 |
+
+- 예측 엔진은 앱과 같은 규칙(요일 곡선 + 행사 도착·출발 분포 + 강수·적설 가중)을 서버에 옮겼고, 올림픽공원은 한국체육산업개발 실시간 주차대수를 60초 캐시로 반영합니다.
+- 요금 비교는 안내 문구를 숫자로 환산한 **2시간 추정·1일 상한**이며 `estimated`로 표시합니다.
+- 생성기 `tools/build_ai_feed.py`가 `data.js`·`mapdata.js`·`data/events_live.json`에서 피드를 만들고, 서버용 번들 `deploy/cloudrun/ai_feed.json`까지 함께 씁니다.
+- 시험: `deploy/cloudrun/test_mcp.py` 56건 통과(핸드셰이크·툴 3종·출처 문구·오류·배치·SSE·REST·레이트리밋·예측 상식).
+
 ## v6.6.4에서 바뀐 것 — P1 4건 · P2 5건 · P0 상단 확인
 
 | 항목 | 내용 |

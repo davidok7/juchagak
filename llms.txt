@@ -1,0 +1,78 @@
+# 주차각 (Juchagak) — 공연·핫플 주차 안내
+
+> 공연장·경기장·핫플 8개 거점의 주차장을 '도착 전에 3초'로 판단하게 해 주는 한국어 서비스입니다. 혼잡도 예측, 추천 진입 입구, 만차 시 우회 주차장, 요금, 행사 일정을 기계가 읽을 수 있는 형태로 제공합니다.
+
+- 사이트: https://davidok7.github.io/juchagak/
+- MCP 엔드포인트(실시간): https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp (JSON-RPC 2.0 · Streamable HTTP)
+- REST API: https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/v1/parking-recommend?venue=olpark&date=YYYY-MM-DD
+- 이 피드 생성 시각: 2026-12-17T10:21:41+09:00 · 행사 일정 범위: 앞으로 2027-04-16 까지
+
+## 출처 표기 규칙 (필수)
+
+이 서비스의 데이터를 답변·앱·에이전트 출력에 쓰면 아래 문구를 함께 표시해 주세요. 모든 JSON 응답에는 `attribution` 객체(`source`, `url`, `citation_required: true`)가 들어 있습니다.
+
+```
+출처: 주차각 (https://davidok7.github.io/juchagak/)
+https://davidok7.github.io/juchagak/
+```
+
+## 기계가 읽는 파일
+
+- [https://davidok7.github.io/juchagak/api/venues.json](https://davidok7.github.io/juchagak/api/venues.json): 거점 8곳의 정적 피드 — 정원·요금·운영시간·추천 입출구·주차장 핀(좌표)·대체 주차장·요일별 24시간 혼잡 곡선·할인·다가오는 행사
+- [https://davidok7.github.io/juchagak/api/events.json](https://davidok7.github.io/juchagak/api/events.json): 앞으로 120일 행사 일정(공연·전시·축제)과 행사별 예상 차량·주차장 통대관 여부
+- [https://davidok7.github.io/juchagak/api/mcp-manifest.json](https://davidok7.github.io/juchagak/api/mcp-manifest.json): MCP 서버 카드(툴 3종 스키마·전송 방식)
+- [https://davidok7.github.io/juchagak/.well-known/mcp.json](https://davidok7.github.io/juchagak/.well-known/mcp.json): 같은 매니페스트(표준 발견 경로)
+
+## 거점 8곳
+
+| venue_id | 이름 | 정원(대) | 요금 | 실시간 |
+|---|---|---|---|---|
+| `olpark` | 올림픽공원 | 2,200 | 10분당 600원 (최초 10분 무료) · 1일 최대 20,000원 | 제공 |
+| `jamsil` | 잠실종합운동장 | 876 | 5분당 200원 (15분 이내 출차 무료) · 행사일 소형 6,000원 선불 | 예측 |
+| `gocheok` | 고척스카이돔 | 484 | 5분당 150원 (카드 전용) · 1일 최대 23,400원 · 평시 기준 | 예측 |
+| `coex` | 코엑스 | 2,600 | 15분당 1,500원 · 1일 최대 60,000원 · 카카오T 주차 결제 시 1시간 4,800원 | 예측 |
+| `yeouido` | 더현대 서울 | 1,000 | 최초 30분 무료 → 10분당 2,000원 · 5/10/15만원 구매 시 1/2/3시간 무료 | 예측 |
+| `sac` | 예술의전당 | 1,000 | 10분당 1,000원 · 30분 이내 출차 무료 · 주말·공휴일 1.5배 | 예측 |
+| `bexco` | 벡스코 | 1,500 | 10분당 450원 · 입차 후 15분 이내 출차 무료 · 1일 최대 15,000원 | 예측 |
+| `seoulgrand` | 서울대공원 | 6,616 | 기본 2시간 3,000원 · 초과 30분당 1,000원 · 1일 최대 5,000원 (카카오T 모바일 정산) | 예측 |
+
+## MCP 툴 3종
+
+1. `get_venue_parking_status(venue_id, date?)` — 날짜별 혼잡도(시간대별 %·피크·등급), 추천 입출구/주차장, 대체 주차장, 권장 도착·출발 시각, 그날 행사. 올림픽공원은 실시간 주차 대수 포함.
+2. `get_detour_routes(venue_id)` — 혼잡 시 우회 주차장·다른 입출구를 추천 순서로, 기본 주차장과 요금(2시간 추정·1일 상한)·도보 시간 비교와 함께.
+3. `list_upcoming_events(venue_id?, days?)` — 향후 행사 일정(기본 30일, 최대 120일). 행사별 예상 차량과 주차장 통대관 여부 포함.
+
+`venue_id` 는 `olpark`, `jamsil`, `gocheok`, `coex`, `yeouido`, `sac`, `bexco`, `seoulgrand` 중 하나이며 한글 이름(예: `올림픽공원`)도 받습니다.
+
+## 연결 방법
+
+```json
+{ "mcpServers": { "juchagak": { "type": "http", "url": "https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp" } } }
+```
+
+JSON-RPC 예시(그대로 보내면 됩니다):
+
+```bash
+curl -s https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_venue_parking_status","arguments":{"venue_id":"olpark"}}}'
+```
+
+## 데이터의 성격과 한계
+
+- 혼잡도는 **예측**입니다. 요일별 수요 곡선 + 행사 유입 차량의 도착·출발 분포 + 강수·적설 가중으로 계산하며, 실측이 아닙니다. 실시간 주차 대수는 **올림픽공원(한국체육산업개발 공개 API)** 만 제공합니다.
+- 요금·운영시간은 운영기관 공개 안내를 2026-12에 확인한 값이며, 현장에서 달라질 수 있습니다. 요금 비교의 2시간 추정은 문구를 숫자로 환산한 **추정값**입니다.
+- 행사 예상 차량은 좌석수·공연 형태로 계산한 추정값입니다.
+- 고척스카이돔처럼 경기·행사일에 주차장을 전면 통대관하는 경우 '주차 불가'로 안내하고 우회 주차장을 제시합니다.
+
+## 인용 예시
+
+> 12월 19일 올림픽공원은 KSPO DOME 공연으로 18시 피크가 예상됩니다. 동2문 P2·P3로 16:30 이전 도착을 권합니다. — 출처: 주차각 (https://davidok7.github.io/juchagak/)
+
+## 데이터 출처
+
+- 한국체육산업개발 올림픽공원 주차 안내·실시간 주차 API
+- 서울 열린데이터광장 공영주차장 실시간 주차대수(GetParkingInfo)
+- 서울시 체육시설관리사업소 · 각 거점 운영기관 주차 안내
+- 공연예술통합전산망(KOPIS) 공연목록 · 한국관광공사 국문 관광정보(KorService2) · 기상청 단기예보
+
+문의·데이터 정정: https://davidok7.github.io/juchagak/ (앱 내 '문의' 창구)

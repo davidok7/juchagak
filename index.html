@@ -26,6 +26,34 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.6.4" />
 <link rel="manifest" href="manifest.webmanifest?v=6.6.4" />
 <link rel="stylesheet" href="style.css?v=6.6.4" />
+<!-- AI·에이전트용 공개 피드 (출처: 주차각) -->
+<link rel="alternate" type="application/json" title="Juchagak AI Feed (거점·주차 정보)" href="api/venues.json" />
+<link rel="alternate" type="application/json" title="Juchagak Events Feed (120일 행사 일정)" href="api/events.json" />
+<link rel="alternate" type="application/json" title="Juchagak MCP Manifest" href="api/mcp-manifest.json" />
+<link rel="alternate" type="text/plain" title="Juchagak llms.txt (AI 안내)" href="llms.txt" />
+<meta name="ai-feed" content="https://davidok7.github.io/juchagak/api/venues.json" />
+<meta name="llms-txt" content="https://davidok7.github.io/juchagak/llms.txt" />
+<meta name="mcp-endpoint" content="https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "주차각",
+  "alternateName": "Juchagak",
+  "url": "https://davidok7.github.io/juchagak/",
+  "applicationCategory": "TravelApplication",
+  "operatingSystem": "Android, Web",
+  "inLanguage": "ko",
+  "description": "공연·핫플 갈 때 주차장 뺑뺑이 3초 컷 — 공연장·경기장 8개 거점의 주차 혼잡도·추천 입출구·우회 주차장·요금·행사 일정",
+  "areaServed": ["서울", "경기", "부산"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": "https://davidok7.github.io/juchagak/api/venues.json",
+    "query-input": "required name=venue_id"
+  }
+}
+</script>
 <script>
   /* 진단용: 화면에 콘솔이 없는 환경(미니앱)에서 오류를 확인하기 위한 기록 */
   window.__errs = [];
