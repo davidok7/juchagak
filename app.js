@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.9';
+const VERSION = 'v6.6.10';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -112,6 +112,154 @@ const BIZ_EMAIL = 'davidok7@naver.com';
 const CONTACT_SUBJECT = '%5B%EC%A3%BC%EC%B0%A8%EA%B0%81%20%EB%AC%B8%EC%9D%98%5D';
 const CONTACT_MAILTO = `mailto:${BIZ_EMAIL}?subject=${CONTACT_SUBJECT}`;
 const CONTACT_LABEL = 'Contact Us';
+
+/* ======================================================= v6.6.10 앱 설정(≡ 메뉴)
+   상단 ≡ 메뉴에서 바꾸는 값들입니다. 모두 이 기기(localStorage)에만 남고 서버로 보내지 않습니다.
+     · 화면 모드(자동·낮·밤)      THEME_KEY   — <html data-theme> 로 즉시 반영
+     · 푸시 알림(출발·만차/우회)  NOTIFY_KEY  — 브라우저 Notification 권한과 연동
+     · 자주 쓰는 내비 앱          NAV_PREF_KEY — 길안내 버튼에 '기본' 표시
+     · 행사 도착 여유시간          BUFFER_KEY  — 출발 시각 계산(departPlan)에 반영
+     · 공영주차장 감면            DISCOUNT_KEY — 요금비교 계산(feeOf)에 반영 */
+const THEME_KEY = 'juchagak.theme.v1';
+const NOTIFY_KEY = 'juchagak.notify.v1';
+const NAV_PREF_KEY = 'juchagak.navpref.v1';
+const BUFFER_KEY = 'juchagak.buffer.v1';
+const DISCOUNT_KEY = 'juchagak.discount.v1';
+
+const THEME_OPTS = [
+  { key: 'auto', label: '자동' },
+  { key: 'light', label: '낮' },
+  { key: 'dark', label: '밤' }
+];
+const NAV_OPTS = [
+  { key: 'tmap', label: '티맵' },
+  { key: 'naver', label: '네이버지도' },
+  { key: 'kakao', label: '카카오내비' }
+];
+const BUFFER_OPTS = [
+  { key: 60, label: '1시간 전' },
+  { key: 90, label: '1시간 반 전' },
+  { key: 120, label: '2시간 전' }
+];
+const DISCOUNT_OPTS = [
+  { key: 'none', label: '일반', rate: 0, note: '운영기관 공개 요금 그대로 계산합니다' },
+  { key: 'compact', label: '경차·저공해 50%', rate: 0.5, note: '공영주차장 경차·저공해 차량 50% 감면(현장 기준)' },
+  { key: 'family', label: '다자녀 50%', rate: 0.5, note: '다자녀 가정 50% 감면(현장 기준)' }
+];
+
+function themeChoice() {
+  const v = safeJsonGet(THEME_KEY, 'auto');
+  return THEME_OPTS.some((o) => o.key === v) ? v : 'auto';
+}
+function prefersDark() {
+  try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
+}
+function resolvedTheme() { const c = themeChoice(); return c === 'auto' ? (prefersDark() ? 'dark' : 'light') : c; }
+function applyTheme() {
+  const t = resolvedTheme();
+  try { document.documentElement.setAttribute('data-theme', t); } catch (e) { /* noop */ }
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', t === 'dark' ? '#0E1621' : '#F5F7F9');
+  return t;
+}
+function setTheme(choice) {
+  if (!THEME_OPTS.some((o) => o.key === choice)) return;
+  safeJsonSet(THEME_KEY, choice);
+  const t = applyTheme();
+  renderMenu();
+  toast(choice === 'auto' ? `화면 모드: 자동 (${t === 'dark' ? '밤' : '낮'})` : `화면 모드: ${choice === 'dark' ? '밤' : '낮'} 버전`);
+}
+
+/* 알림 — 기본값은 출발 알림 켜짐(기존 동작), 만차·우회 알림은 켜야 오는 것으로 둡니다. */
+function notifyPrefs() {
+  const o = safeJsonGet(NOTIFY_KEY, null) || {};
+  return { depart: o.depart !== false, jam: o.jam === true };
+}
+function setNotifyPrefs(p) { safeJsonSet(NOTIFY_KEY, { depart: !!p.depart, jam: !!p.jam }); }
+function notifyEnvNote() {
+  const st = notifyState();
+  if (st === 'none') return '이 환경(미니앱·일부 브라우저)은 기기 알림을 지원하지 않아요 — 캘린더(.ics)로 안내합니다';
+  if (st === 'denied') return '브라우저에서 알림이 차단돼 있어요 — 주소창 자물쇠 › 알림 › 허용';
+  if (st === 'granted') return '이 기기 알림이 허용돼 있어요';
+  return '켜면 이 기기의 알림 권한을 한 번 여쭤봅니다';
+}
+async function toggleNotifyPref(kind, want) {
+  const p = notifyPrefs();
+  const isDepart = kind === 'depart';
+  if (!want) {
+    p[kind] = false; setNotifyPrefs(p);
+    renderMenu();
+    toast(isDepart ? '출발 알림을 껐어요' : '만차·우회 알림을 껐어요');
+    return false;
+  }
+  const st = notifyState();
+  if (st === 'none') {
+    renderMenu();
+    toast('이 환경은 기기 알림을 지원하지 않아요 — 캘린더(.ics)와 화면 안내로 알려드릴게요');
+    return false;
+  }
+  if (st === 'denied') {
+    renderMenu();
+    toast('브라우저에서 알림이 차단돼 있어요 — 주소창 자물쇠 › 알림 › 허용으로 바꿔 주세요');
+    return false;
+  }
+  let got = st;
+  if (st !== 'granted') {
+    try { got = await askNotify(); } catch (e) { got = 'denied'; }
+  }
+  if (got !== 'granted') {
+    renderMenu();
+    toast(got === 'denied' ? '알림 권한이 거부돼 켜지 못했어요 — 브라우저 설정에서 허용해 주세요' : '알림 권한을 받지 못했어요 — 나중에 다시 켤 수 있어요');
+    return false;
+  }
+  p[kind] = true; setNotifyPrefs(p);
+  renderMenu();
+  toast(isDepart ? '출발 알림을 켰어요 — 화면을 열어 둔 동안 알려드려요' : '만차·우회 알림을 켰어요 — 우회로 바꿀 때 알려드려요');
+  return true;
+}
+
+/* 자주 쓰는 내비 앱 — 고르면 길안내 3버튼에 '기본' 표시가 붙습니다. */
+function navPref() {
+  const o = safeJsonGet(NAV_PREF_KEY, null);
+  const app = o && o.app;
+  return NAV_OPTS.some((x) => x.key === app) ? app : '';
+}
+function setNavPref(app) {
+  if (!NAV_OPTS.some((x) => x.key === app)) return;
+  safeJsonSet(NAV_PREF_KEY, { app: app, at: Date.now() });
+  renderMenu();
+  renderKeepScroll();
+  toast(`기본 내비: ${(NAV_OPTS.find((x) => x.key === app) || {}).label}`);
+}
+
+/* 행사 도착 여유시간 — departPlan 의 lead(분) 로 그대로 들어갑니다. */
+function departBuffer() {
+  const v = Number(safeJsonGet(BUFFER_KEY, 120));
+  return BUFFER_OPTS.some((o) => o.key === v) ? v : 120;
+}
+function bufLabel(min) { const o = BUFFER_OPTS.find((x) => x.key === Number(min)); return o ? o.label : '2시간 전'; }
+function setDepartBuffer(min) {
+  const v = Number(min);
+  if (!BUFFER_OPTS.some((o) => o.key === v)) return;
+  safeJsonSet(BUFFER_KEY, v);
+  renderMenu();
+  renderKeepScroll();
+  toast(`행사 도착 여유: ${bufLabel(v)}`);
+}
+
+/* 공영주차장 감면 — 요금비교 계산(feeOf)에 곱해집니다. */
+function discountPref() {
+  const k = safeJsonGet(DISCOUNT_KEY, 'none');
+  return DISCOUNT_OPTS.find((o) => o.key === k) || DISCOUNT_OPTS[0];
+}
+function setDiscount(k) {
+  const o = DISCOUNT_OPTS.find((x) => x.key === k);
+  if (!o) return;
+  safeJsonSet(DISCOUNT_KEY, k);
+  renderMenu();
+  renderKeepScroll();
+  toast(`공영주차장 감면: ${o.label}`);
+}
 
 /* ------------------------------------------------------- 즐겨찾기(★)
    서버에 저장하지 않습니다. 이 기기의 localStorage 에만 남고,
@@ -679,17 +827,21 @@ function lastNavApp() {
 function navButtons(name, lat, lng, opts) {
   const o = opts || {};
   const u = navUrls(name, lat, lng);
-  /* 직전에 내비로 열었던 앱이 있으면 우회 모달의 버튼 위에 '방금 쓴 앱'을 살짝 표시합니다 */
+  /* 직전에 내비로 열었던 앱이 있으면 우회 모달의 버튼 위에 '방금 쓴 앱'을 살짝 표시합니다
+     (v6.6.10 — ≡ 메뉴에서 고른 '자주 쓰는 내비 앱'은 '기본'으로 표시) */
   const last = o.lastBadge ? lastNavApp() : '';
-  const lb = (k) => (last === k ? '<em class="navLast">방금 쓴 앱</em>' : '');
+  const pref = navPref();
+  const lb = (k) => (last === k ? '<em class="navLast">방금 쓴 앱</em>'
+    : (pref === k ? '<em class="navPref">기본</em>' : ''));
+  const pc = (k) => (pref === k ? ' pref' : '');
   /* 카카오내비·티맵·네이버지도는 앱 스킴이라 웹(PC·앱 없는 기기)에서 눌러도 아무 일이 없습니다.
      웹에서는 카카오맵 길찾기 페이지로 열어 주고, 그 외 기기에서는 앱 스킴을 먼저 시도합니다. */
   return `<div class="nav3${o.mini ? ' mini' : ''}${o.home ? ' home' : ''}">
-    <a class="navBtn" href="${u.tmap}" data-nav-app="tmap" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
+    <a class="navBtn${pc('tmap')}" href="${u.tmap}" data-nav-app="tmap" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
       ${lb('tmap')}<span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
-    <a class="navBtn" href="${u.naver}" data-nav-app="naver" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
+    <a class="navBtn${pc('naver')}" href="${u.naver}" data-nav-app="naver" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
       ${lb('naver')}<span class="ico naver">${NAV_ICOS.naver}</span><span>네이버지도</span></a>
-    <a class="navBtn" href="${u.kakao}" data-nav-app="kakao" data-nav-name="${escH(name)}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
+    <a class="navBtn${pc('kakao')}" href="${u.kakao}" data-nav-app="kakao" data-nav-name="${escH(name)}" data-fallback="${u.web}" aria-label="카카오내비로 ${escH(name)} 길안내">
       ${lb('kakao')}<span class="ico kakao">${NAV_ICOS.kakao}</span><span>카카오내비</span></a>
   </div>`;
 }
@@ -1275,6 +1427,7 @@ function doBlockedNow() {
   setActiveDetour(v, cand);
   recordAllocation(v, cand.key);
   recordSwitch(v, now);
+  notifyJamSwitch(v, cand);
   const moveKey = `move-${v.id}`;
   const toKey = `to-${v.id}-${cand.key}`;
   anonHold(jamKey);
@@ -2155,11 +2308,8 @@ function departPlan(v, date, ev) {
   const window0 = start - 300;
   const onset = rows.find((r) => r.h * 60 + 30 >= window0 && r.h * 60 <= start && r.pct >= 70) || null;
   const full = rows.find((r) => r.h * 60 + 30 >= window0 && r.h * 60 <= end && r.pct >= 90) || null;
-  let lead = 120;
-  if (onset) {
-    const gap = start - (onset.h * 60 + 30);
-    lead = gap >= 180 ? 180 : gap >= 120 ? 150 : 120;
-  }
+  /* v6.6.10 — 도착 여유는 ≡ 메뉴 › 행사 도착 여유시간(1시간/1시간 반/2시간 전)이 정합니다. */
+  const lead = departBuffer();
   const openMin = toMin(v.openFrom || '00:00');
   const arriveBy = Math.max(openMin - 30, start - lead);
   const home = state.home || homeInfo();
@@ -2169,7 +2319,7 @@ function departPlan(v, date, ev) {
   const leave = tr ? arriveBy - tr.min : null;
   const peak = peakFrom(rows, Math.max(0, Math.floor(window0 / 60)));
   return {
-    lead, arriveBy, leave, tr, start, end,
+    lead, arriveBy, leave, tr, start, end, buf: lead,
     onsetHour: onset ? onset.h : null, fullHour: full ? full.h : null,
     peakHour: peak ? peak.h : null, peakPct: peak ? peak.pct : null,
     gate: ((mven(v).entry || {}).gate) || '–',
@@ -2266,6 +2416,19 @@ function scheduleNotify(title, body, atMs) {
   setTimeout(() => { try { new Notification(title, { body, icon: 'assets/icon-gak-192.png', tag: 'juchagak-alarm' }); } catch (e) { /* noop */ } }, wait);
   return true;
 }
+/* 만차·우회 알림 — ≡ 메뉴에서 켰고 권한이 있을 때만, 우회로 바꾼 순간 한 번 보냅니다.
+   미지원(미니앱)·차단 환경에서는 조용히 건너뜁니다(오류 없이). */
+function notifyJamSwitch(v, cand) {
+  try {
+    if (!notifyPrefs().jam) return false;
+    if (notifyState() !== 'granted') return false;
+    new Notification('🔄 입구가 막혀 우회로 바꿨어요', {
+      body: `${v.name} · ${cand.pair}`,
+      icon: 'assets/icon-gak-192.png', tag: 'juchagak-jam'
+    });
+    return true;
+  } catch (e) { return false; }
+}
 
 /* ------------------------------------------- 오버레이 히스토리 (폰 뒤로가기 대응)
    모달·바텀시트·드로어를 열 때 history.pushState 로 1칸 쌓고, popstate 가 오면
@@ -2303,6 +2466,7 @@ function closeOverlayDom(key) {
   if (key === 'modal') removeModalDom();
   else if (key === 'sheet') hideSheetDom();
   else if (key === 'drawer') hideDrawerDom();
+  else if (key === 'menu') hideMenuDom();
 }
 
 /* 홈 기본 화면 가드 — 뒤로가기 1회는 앱 밖으로 나가지 않고 '앱을 닫을까요?' 확인을 띄웁니다 */
@@ -2344,7 +2508,8 @@ function onOverlayPopState() {
 function removeModalDom() {
   const w = $('#modalWrap');
   if (w) w.remove();
-  if ($('#sheetWrap').hidden && $('#drawer').hidden) document.body.style.overflow = '';
+  const mw = $('#menuWrap');
+  if ($('#sheetWrap').hidden && $('#drawer').hidden && (!mw || mw.hidden)) document.body.style.overflow = '';
 }
 function modalOpen(cls, inner, label) {
   const had = !!$('#modalWrap');
@@ -2583,6 +2748,12 @@ function makeAlarm(dayStr, idx, wantNotify) {
   const fname = `juchagak-${v.id}-${date.replace(/-/g, '')}-${String(ev.start || '').replace(':', '')}.ics`;
   rememberAlarm(v, date, ev, plan);
   if (wantNotify) {
+    /* ≡ 메뉴 › 푸시 알림 › 출발 알림이 꺼져 있으면 권한을 묻지 않고 캘린더 파일만 저장합니다. */
+    if (!notifyPrefs().depart) {
+      const okIcs = saveIcs(fname, text);
+      toast(okIcs ? '출발 알림이 꺼져 있어 캘린더로 저장했어요 — ≡ 메뉴에서 켜면 기기 알림도 옵니다' : '저장이 막혔어요. 브라우저에서 다시 시도해 주세요');
+      return;
+    }
     askNotify().then((st) => {
       if (st !== 'granted') { toast('알림 권한이 없어 캘린더로 안내할게요'); saveIcs(fname, text); return; }
       const at = new Date(date + 'T00:00:00');
@@ -3505,7 +3676,9 @@ function feeOf(v, o, minutes) {
   const free = Math.max(r.free || 0, o.freeMin || 0);
   if (free > (r.free || 0)) { r.free = free; r.freeDeduct = true; }
   const mult = (v.weekendMult && weekend) ? v.weekendMult : 1;
-  return { rule: r, won: Math.round(feeFor(r, minutes) * mult), mult, free };
+  /* v6.6.10 — ≡ 메뉴 › 공영주차장 감면(일반·경차/저공해 50%·다자녀 50%) */
+  const disc = discountPref();
+  return { rule: r, won: Math.round(feeFor(r, minutes) * mult * (1 - disc.rate)), mult, free, disc };
 }
 
 /* 관람객 정액 할인권 — 공식 확인된 정액만 계산합니다(추측 금액 없음). */
@@ -3565,7 +3738,7 @@ function calcHTML(v) {
       flatInfo = flatFee(v, r, minutes, flat);
       won = flatInfo.won; isFlat = true;
     }
-    return { ...r, won, rule, free, mult: f.mult, isFlat, flatInfo };
+    return { ...r, won, rule, free, mult: f.mult, disc: f.disc, isFlat, flatInfo };
   });
 
   const byPrice = rows.slice().sort((a, b) => a.won - b.won);
@@ -3593,6 +3766,7 @@ function calcHTML(v) {
     if (r.free && r.rule.freeDeduct && !/무료/.test(raw)) bits.push('최초 ' + r.free + '분 무료');
     if (r.isFlat && r.flatInfo) bits.push(r.flatInfo.extra ? '정액 초과 ' + fmtWon(r.flatInfo.extra) : '정액권 적용');
     if (r.mult > 1) bits.push('주말 1.5배');
+    if (r.disc && r.disc.rate > 0) bits.push(r.disc.label + ' 적용');
     if (!r.isFlat && r.rule.cap != null && r.won >= r.rule.cap) bits.push('1일 상한 적용');
     return bits.filter(Boolean).join(' · ');
   };
@@ -3636,6 +3810,7 @@ function calcHTML(v) {
     <p class="cmpLead">${best ? (save > 0
       ? `본 주차장 <b>${fmtWon(mainWon)}</b> · 우회 최저 <b>${escH(best.short)}</b> ${fmtWon(best.won)}${walkOf(best) < 900 ? ` (도보 ${walkOf(best)}분)` : ''} → <b>${fmtWon(save)}</b> 절약`
       : `지금은 <b>본 주차장</b>이 가장 쌉니다 (${fmtWon(mainWon)})`) : '비교할 주차장이 없습니다.'}</p>
+    <p class="calcHint">공영 감면: <b>${escH(discountPref().label)}</b>${discountPref().rate > 0 ? ' (50% 반영)' : ''} · ≡ 메뉴 › 앱 설정에서 바꿀 수 있어요</p>
     <div class="cmpList">
       ${view.map((r, i) => {
         const walk = wm(r);
@@ -3721,21 +3896,169 @@ function openDrawer() {
   const was = !d.hidden;
   renderDrawer();
   d.hidden = false;
-  $('#menuBtn').setAttribute('aria-expanded', 'true');
+  syncDrawerBtns(true);
   if (was) historyReplaceOverlay('drawer', 'drawer');
   else historyPushOverlay('drawer', 'drawer');
+}
+/* [지역·종류 ▾]·지도 '거점 바꾸기' 버튼의 aria 상태를 드로어에 맞춥니다.
+   (v6.6.10 — 상단 ≡ 는 더 이상 이 드로어를 열지 않습니다) */
+function syncDrawerBtns(on) {
+  $$('[data-act="drawer"]').forEach((b) => b.setAttribute('aria-expanded', String(!!on)));
 }
 function hideDrawerDom() {
   const d = $('#drawer');
   if (!d) return;
   d.hidden = true;
-  $('#menuBtn').setAttribute('aria-expanded', 'false');
+  syncDrawerBtns(false);
 }
 function closeDrawer() {
   const d = $('#drawer');
   if (!d || d.hidden) return;
   hideDrawerDom();
   historyPopOverlay('drawer');
+}
+
+/* ----------------------------------------------------------- ≡ 메뉴 시트 (v6.6.10)
+   상단 ≡ 는 지역·종류 드로어와 역할을 나눕니다.
+     · [지역·종류 ▾] · 지도 '거점 바꾸기' → openDrawer()  (어디로 갈까요? 지역·종류·거점)
+     · ≡  → 이 메뉴: 앱 설정(화면 모드·알림·내비·출발지·도착 여유·공영 감면·초기화)
+             + 안내·문의(Contact Us·약관·방침·출원번호·버전) */
+function segHTML(kind, opts, current, label) {
+  return `<div class="mSeg" role="group" aria-label="${escH(label)}">${opts.map((o) => {
+    const on = String(o.key) === String(current);
+    return `<button type="button" class="mSegBtn${on ? ' on' : ''}" data-mnact="${kind}" data-k="${o.key}" aria-pressed="${on}">${escH(o.label)}</button>`;
+  }).join('')}</div>`;
+}
+function menuHTML() {
+  const home = state.home || homeInfo();
+  const nave = navPref();
+  const np = notifyPrefs();
+  const disc = discountPref();
+  const sw = (kind, on, label, sub) => `<div class="mSwiRow">
+      <span class="mT"><b>${escH(label)}</b><em>${escH(sub)}</em></span>
+      <button class="mSwitch${on ? ' on' : ''}" type="button" role="switch" aria-checked="${on}"
+        data-mnact="notify" data-k="${kind}" data-on="${on ? '1' : '0'}"
+        aria-label="${escH(label)} ${on ? '끄기' : '켜기'}"><i></i><span class="mSwT">${on ? '켜짐' : '꺼짐'}</span></button>
+    </div>`;
+  return `
+    <h3>앱 설정</h3>
+    <button class="mRow" type="button" data-mnact="sethome" aria-label="출발지 등록하거나 바꾸기">
+      <span class="mIco">🏠</span>
+      <span class="mT"><b>출발지</b><em>${home ? '탭해서 바꾸기 · 기기에만 저장' : '등록하면 이동 시간·출발 시각이 자동으로 맞춰져요'}</em></span>
+      <span class="mV">${escH(homeLabelText())}</span><span class="mAr">›</span>
+    </button>
+
+    <div class="mBlock">
+      <div class="mLabel"><b>자주 쓰는 내비 앱</b><em>${nave ? '길안내 버튼에 <b>기본</b>으로 표시됩니다' : '고르면 길안내 3버튼에 기본으로 표시됩니다'}</em></div>
+      ${segHTML('navapp', NAV_OPTS, nave, '자주 쓰는 내비 앱')}
+    </div>
+
+    <div class="mBlock">
+      <div class="mLabel"><b>화면 모드</b><em>지금: ${resolvedTheme() === 'dark' ? '밤' : '낮'} 버전 · 기기에 저장</em></div>
+      ${segHTML('theme', THEME_OPTS, themeChoice(), '화면 모드')}
+    </div>
+
+    <div class="mBlock">
+      <div class="mLabel"><b>푸시 알림</b><em>${escH(notifyEnvNote())}</em></div>
+      ${sw('depart', np.depart, '출발 알림', '행사 전 출발 시각에 알려드려요')}
+      ${sw('jam', np.jam, '만차·우회 알림', '입구가 막혀 우회로 바꿀 때 알려드려요')}
+    </div>
+
+    <div class="mBlock">
+      <div class="mLabel"><b>행사 도착 여유시간</b><em>행사 시작 몇 분 전에 도착할지 · 출발 시각 계산에 반영</em></div>
+      ${segHTML('buffer', BUFFER_OPTS, String(departBuffer()), '행사 도착 여유시간')}
+    </div>
+
+    <div class="mBlock">
+      <div class="mLabel"><b>공영주차장 감면</b><em>${escH(disc.note)}</em></div>
+      ${segHTML('discount', DISCOUNT_OPTS, disc.key, '공영주차장 감면')}
+    </div>
+
+    <button class="mRow quiet" type="button" data-mnact="reset" aria-label="저장 데이터 초기화">
+      <span class="mIco">🧹</span>
+      <span class="mT"><b>저장 데이터 초기화</b><em>즐겨찾기·출발지·설정을 이 기기에서 지웁니다</em></span>
+      <span class="mAr">›</span>
+    </button>
+
+    <h3>안내·문의</h3>
+    <div class="contactUs menuCu">
+      <a class="cuLink" href="${CONTACT_MAILTO}" aria-label="주차각 문의 메일 보내기 — ${BIZ_EMAIL}">
+        <span class="cuName">${CONTACT_LABEL}</span><span class="cuDot">·</span><span class="cuAddr">${BIZ_EMAIL}</span>
+      </a>
+      <button class="cuCopy" type="button" data-act="copyemail" aria-label="문의 메일 주소 복사">복사</button>
+    </div>
+    <div class="mLegal">
+      <button type="button" data-mnact="legal" data-doc="terms">이용약관</button><span>·</span>
+      <button type="button" data-mnact="legal" data-doc="privacy">개인정보처리방침</button>
+    </div>
+    <p class="ipNote mIp">${IP_LINE}</p>
+    <p class="mVer">주차각 ${VERSION} · 회원가입 없이 이 기기에만 저장</p>
+  `;
+}
+function renderMenu() {
+  const w = $('#menuWrap');
+  if (!w || w.hidden) return;
+  const body = $('#menuBody');
+  if (!body) return;
+  const top = body.scrollTop;
+  body.innerHTML = menuHTML();
+  body.scrollTop = top;
+}
+function openMenu() {
+  const w = $('#menuWrap');
+  if (!w) return;
+  const was = !w.hidden;
+  const body = $('#menuBody');
+  if (body) { body.innerHTML = menuHTML(); body.scrollTop = 0; }
+  w.hidden = false;
+  document.body.style.overflow = 'hidden';
+  const b = $('#menuBtn');
+  if (b) b.setAttribute('aria-expanded', 'true');
+  if (was) historyReplaceOverlay('menu', 'menu');
+  else historyPushOverlay('menu', 'menu');
+}
+function hideMenuDom() {
+  const w = $('#menuWrap');
+  if (!w) return;
+  w.hidden = true;
+  const b = $('#menuBtn');
+  if (b) b.setAttribute('aria-expanded', 'false');
+  if ($('#sheetWrap').hidden && $('#drawer').hidden && !$('#modalWrap')) document.body.style.overflow = '';
+}
+function closeMenu() {
+  const w = $('#menuWrap');
+  if (!w || w.hidden) return;
+  hideMenuDom();
+  historyPopOverlay('menu');
+}
+
+/* 저장 데이터 초기화 — 지우는 범위를 먼저 보여 주고, 확인 뒤에 한 번에 지웁니다. */
+const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면';
+function resetKeys() {
+  return [FAV_KEY, HOME_KEY, ALARM_KEY, PROMO_KEY, NAV_GUIDE_SKIP_KEY, NAV_AWAY_KEY, LAST_NAV_KEY,
+    DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY];
+}
+function openResetConfirm() {
+  modalOpen('exitModal', `
+    <div class="mdHead"><span class="mdTag">초기화</span><h2>저장 데이터를 지울까요?</h2></div>
+    <p class="mdLead">이 기기에 저장된 <b>${RESET_LABELS}</b> 값을 지웁니다. 되돌릴 수 없고, 서버에는 아무것도 없습니다.</p>
+    <div class="ngAct">
+      <button class="cta wide" type="button" data-mact="reset-yes">모두 지우기</button>
+      <button class="cta ghost wide" type="button" data-mclose="1">취소</button>
+    </div>
+  `, '저장 데이터 초기화');
+}
+function resetSavedData() {
+  resetKeys().forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* noop */ } });
+  state.home = null; state.travelOverride = null;
+  state.detours = {}; state.blocked = {}; state.lastNav = null;
+  state.calcFlat = 'none';
+  try { sessionStorage.removeItem(RC_DISMISS_KEY); } catch (e) { /* noop */ }
+  modalClose();
+  applyTheme();
+  renderMenu();
+  render(null);
+  toast('저장 데이터를 초기화했어요');
 }
 
 /* ------------------------------------------------------------- 정보 시트 */
@@ -3752,7 +4075,8 @@ function showSheetOverlay(id) {
 function hideSheetDom() {
   const wrap = $('#sheetWrap');
   if (wrap) wrap.hidden = true;
-  if (!$('#modalWrap')) document.body.style.overflow = '';
+  const mw = $('#menuWrap');
+  if (!$('#modalWrap') && (!mw || mw.hidden)) document.body.style.overflow = '';
 }
 
 /* 정보 시트 — 공공 API 연동 현황을 사용자 문장으로 요약 (0건/대기 같은 디버그 표기 대신) */
@@ -4049,7 +4373,25 @@ function boot() {
   const list = filteredVenues();
   if (list.length && !list.some((x) => x.id === state.venId)) state.venId = list[0].id;
 
-  $('#menuBtn').addEventListener('click', openDrawer);
+  $('#menuBtn').addEventListener('click', openMenu);
+  $('#menuWrap').addEventListener('click', (e) => {
+    if (e.target.closest('[data-mnclose]')) { closeMenu(); return; }
+    const el = e.target.closest('[data-mnact]');
+    if (!el) return;
+    const k = el.dataset.mnact;
+    if (k === 'sethome') { openHomeSheet(); return; }
+    if (k === 'theme') { setTheme(el.dataset.k); return; }
+    if (k === 'navapp') { setNavPref(el.dataset.k); return; }
+    if (k === 'notify') { toggleNotifyPref(el.dataset.k, el.dataset.on !== '1'); return; }
+    if (k === 'buffer') { setDepartBuffer(el.dataset.k); return; }
+    if (k === 'discount') { setDiscount(el.dataset.k); return; }
+    if (k === 'reset') { openResetConfirm(); return; }
+    if (k === 'legal') {
+      /* 약관·방침은 정보 시트(과 메뉴 위) — 닫으면 이 메뉴로 돌아옵니다. */
+      openLegal(el.dataset.doc === 'terms' ? 'terms' : 'privacy');
+      return;
+    }
+  });
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
   $('#liveChip').addEventListener('click', () => loadLive());
   $('#infoBtn').addEventListener('click', openSheet);
@@ -4073,9 +4415,14 @@ function boot() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      const mw = $('#menuWrap');
+      if (!$('#modalWrap')) {
+        if (!$('#sheetWrap').hidden) { closeSheet(); return; }
+        if (mw && !mw.hidden) { closeMenu(); return; }
+      }
       if (!$('#sheetWrap').hidden) closeSheet();
       if (!$('#drawer').hidden) closeDrawer();
-      if (state.route === 'map' && $('#sheetWrap').hidden && $('#drawer').hidden) {
+      if (state.route === 'map' && $('#sheetWrap').hidden && $('#drawer').hidden && (!mw || mw.hidden)) {
         if (navStack.length) go(navStack.pop()); else go('home');
       }
     }
@@ -4095,6 +4442,7 @@ function boot() {
       return;
     }
     if (k === 'intro-later') { markIntro(); modalClose(); return; }
+    if (k === 'reset-yes') { resetSavedData(); return; }
     if (k === 'exit-no') { modalClose(); return; }            /* 가드 히스토리는 그대로 유지 */
     if (k === 'exit-yes') { closeExitAndLeave(); return; }
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
@@ -4175,6 +4523,16 @@ function boot() {
   if (!location.hash) history.replaceState({ hg: 'route' }, '', '#/home');
   window.addEventListener('hashchange', onRoute);
   window.addEventListener('popstate', onOverlayPopState);
+  /* v6.6.10 — 화면 모드(자동/낮/밤). '자동'일 때는 기기 설정이 바뀌면 바로 따라갑니다. */
+  applyTheme();
+  try {
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq) {
+      const onScheme = () => { if (themeChoice() === 'auto') { applyTheme(); renderMenu(); } };
+      if (mq.addEventListener) mq.addEventListener('change', onScheme);
+      else if (mq.addListener) mq.addListener(onScheme);
+    }
+  } catch (e) { /* noop */ }
   /* 창 크기·회전이 바뀌면 지도 비율과 라벨 자리를 다시 잡습니다 */
   let rzT = null;
   window.addEventListener('resize', () => {
