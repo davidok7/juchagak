@@ -26,5 +26,3 @@ Allow: /
 
 User-agent: Yeti
 Allow: /
-
-Sitemap: https://davidok7.github.io/juchagak/llms.txt

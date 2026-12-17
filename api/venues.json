@@ -4,7 +4,8 @@
  "name": "주차각 거점·주차 피드",
  "description": "공연장·경기장·핫플 8개 거점의 주차장 정보(요금·입출구·대체 주차장·요일별 혼잡 곡선·120일 행사 일정)",
  "lang": "ko",
- "generated_at": "2026-12-17T10:26:32+09:00",
+ "generated_at": "2026-12-17T10:27:43+09:00",
+ "generated_at_note": "입력 데이터(data.js·mapdata.js·data/events_live.json)의 최신 수정 시각입니다.",
  "attribution": {
   "source": "주차각 (Juchagak)",
   "url": "https://davidok7.github.io/juchagak/",

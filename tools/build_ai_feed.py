@@ -377,6 +377,7 @@ def build():
         "description": "공연장·경기장·핫플 8개 거점의 주차장 정보(요금·입출구·대체 주차장·요일별 혼잡 곡선·120일 행사 일정)",
         "lang": "ko",
         "generated_at": generated,
+        "generated_at_note": "입력 데이터(data.js·mapdata.js·data/events_live.json)의 최신 수정 시각입니다.",
         "attribution": ATTRIBUTION,
         "citation_example": CITATION_KO,
         "links": {
@@ -567,7 +568,7 @@ def render_llms(venues, events_doc, generated, horizon_to):
     a(f"- 사이트: {SITE_URL}")
     a(f"- MCP 엔드포인트(실시간): {MCP_URL} (JSON-RPC 2.0 · Streamable HTTP)")
     a(f"- REST API: {REST_BASE}/v1/parking-recommend?venue=olpark&date=YYYY-MM-DD")
-    a(f"- 이 피드 생성 시각: {generated} · 행사 일정 범위: 앞으로 {horizon_to} 까지")
+    a(f"- 데이터 기준 시각: {generated} (입력 데이터 최신 수정 시각) · 행사 일정 범위: ~{horizon_to}")
     a("")
     a("## 출처 표기 규칙 (필수)")
     a("")
@@ -682,8 +683,6 @@ def render_robots():
         "",
         "User-agent: Yeti",
         "Allow: /",
-        "",
-        f"Sitemap: {SITE_URL}llms.txt",
         "",
     ])
 
