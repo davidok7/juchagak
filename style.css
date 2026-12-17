@@ -1729,3 +1729,65 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 .premList li{display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); border:1px solid rgba(15,181,166,.16)}
 .premList b{font-size:12px; font-weight:800; color:var(--ink); letter-spacing:-.02em}
 .premList span{font-size:10.5px; font-weight:600; color:var(--ink2); line-height:1.45; word-break:keep-all}
+
+/* =========================================================================
+   v6.6.8 — 홈 첫 화면: 내비 3종 바로 연결 + 한 화면(390×844) 압축
+   첫 화면에 [거점 사진 · 신호등/예측 · 내비 3종 · 지금 막히나요?]가
+   스크롤 없이 들어오도록 홈(#app.home)에서만 여백·높이를 줄입니다.
+   ========================================================================= */
+
+/* 내비 3종 바로 연결 — 어두운 '지금 막히나요?' 카드 바로 위 */
+.quickNav{
+  margin:10px 0 0; padding:7px 10px 8px; border-radius:16px;
+  background:linear-gradient(180deg,#F1F8FA 0%,#E9F4F6 100%);
+  border:1px solid #D9E9ED;
+}
+.quickNav.switched{background:linear-gradient(180deg,#ECFAF7 0%,#E2F6F2 100%); border-color:#C8E9E2}
+.qnHead{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.qnKick{display:inline-flex; align-items:center; gap:4px; flex:0 0 auto;
+  font-size:10.5px; font-weight:900; color:#0B8C82; letter-spacing:-.02em}
+.qnKick svg{width:12px; height:12px}
+.qnTo{flex:0 1 auto; min-width:0; font-style:normal; font-size:10.5px; font-weight:800; color:var(--ink2);
+  letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.qnWhy{margin:2px 0 0; font-size:10.5px; font-weight:600; color:var(--ink2);
+  line-height:1.42; letter-spacing:-.02em; word-break:keep-all}
+.qnWhy b{color:var(--ink); font-weight:800}
+
+/* 홈용 콤팩트 3버튼 — 아이콘 + 이름을 한 줄에(높이 40px) */
+.nav3.home{gap:6px; margin-top:7px}
+.nav3.home .navBtn{flex-direction:row; gap:5px; min-height:40px; padding:0 6px;
+  border-radius:12px; background:#fff; border:1px solid #DCEAEE; font-size:10.5px; letter-spacing:-.03em}
+.nav3.home .navBtn .ico{width:22px; height:22px; flex:0 0 auto}
+.nav3.home .navBtn .ico svg{width:12px; height:12px}
+.nav3.home .navBtn>span:last-child{white-space:nowrap}
+
+/* --- 첫 화면 압축(홈에서만) --- */
+#app.home .filterBar{margin-top:3px}
+#app.home .pick .secHead{margin-bottom:4px}
+#app.home .pick .rail{padding-bottom:4px}
+#app.home .venue{width:64px}
+#app.home .venue .th{width:64px; height:64px; border-radius:18px}
+#app.home .venue b{max-width:70px}
+#app.home .when{margin-top:2px}
+#app.home .when .secHead{margin:8px 0 6px}
+#app.home .date{height:40px; min-width:58px; padding:3px 9px}
+#app.home .heroCard{margin-top:6px}
+#app.home .heroCard .heroPhoto{height:104px}
+#app.home .heroCard.noLive .heroPhoto{height:92px}
+/* 사진 위 제목·배지가 겹치지 않게 홈에서만 살짝 줄입니다(이름·유형은 그대로 보입니다) */
+#app.home .heroCard .heroTitle{bottom:9px}
+#app.home .heroCard .heroTitle h1{font-size:19px}
+#app.home .heroCard .heroTitle p{margin-top:2px; font-size:10.5px}
+#app.home .heroCard .lvlBadge{top:8px; left:10px; height:25px; padding:0 10px; font-size:11px}
+#app.home .heroCard .lvlBadge i{width:6px; height:6px}
+#app.home .heroBody{padding-top:9px}
+#app.home .vFallback{margin-top:5px; padding:3px 7px}
+#app.home .verdict2 .light{padding:4px 0; gap:4px}
+#app.home .verdict2 .lamp{width:30px; height:30px}
+#app.home .jamNowCard{padding:9px 13px; margin-top:7px}
+#app.home .jamTop{margin-bottom:6px}
+#app.home .jamBig{min-height:52px; padding:8px 12px}
+#app.home .jamMeta{margin-top:6px}
+#app.home .jamReset,#app.home .jamShare{height:28px}
+#app.home .quickNav{margin-top:7px}
+.qnWhy .nw{white-space:nowrap}

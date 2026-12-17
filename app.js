@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.7';
+const VERSION = 'v6.6.8';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -679,7 +679,7 @@ function navButtons(name, lat, lng, opts) {
   const lb = (k) => (last === k ? '<em class="navLast">방금 쓴 앱</em>' : '');
   /* 카카오내비·티맵·네이버지도는 앱 스킴이라 웹(PC·앱 없는 기기)에서 눌러도 아무 일이 없습니다.
      웹에서는 카카오맵 길찾기 페이지로 열어 주고, 그 외 기기에서는 앱 스킴을 먼저 시도합니다. */
-  return `<div class="nav3${o.mini ? ' mini' : ''}">
+  return `<div class="nav3${o.mini ? ' mini' : ''}${o.home ? ' home' : ''}">
     <a class="navBtn" href="${u.tmap}" data-nav-app="tmap" data-nav-name="${escH(name)}" aria-label="티맵으로 ${escH(name)} 길안내">
       ${lb('tmap')}<span class="ico tmap">${NAV_ICOS.tmap}</span><span>티맵</span></a>
     <a class="navBtn" href="${u.naver}" data-nav-app="naver" data-nav-name="${escH(name)}" aria-label="네이버지도로 ${escH(name)} 길안내">
@@ -1177,6 +1177,31 @@ function updateReturnCue() {
   </div>`;
 }
 
+/* --- 홈 첫 화면: 내비 3종 바로 연결 (v6.6.8)
+   주차각의 두 장점을 그대로 목적지로 만듭니다.
+     ① 행사장 입구에서 제일 가까운 주차장  ② 덜 막히는 추천 입출구(게이트)
+   목적지 좌표는 상세·지도와 같은 '지금 안내 중인 진입 입구'(우회 전환했으면 그 입구)입니다.
+   상세 페이지의 길안내 카드(navButtons)는 그대로 두고, 첫 화면에서 한 번 더 꺼내 놓습니다. */
+function quickNavDest(v, plan) {
+  const s = String(plan.short || plan.pair || '').trim();
+  if (/입구$/.test(s)) return s;                 /* 게이트 기준이면 '동2문 입구' 그대로 */
+  return String(plan.pair || s).replace(v.name, '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+}
+function quickNavHTML(v) {
+  const nav = activeEntryPlan(v);
+  const det = getActiveDetour(v);
+  /* 한 줄에 들어가야 해서 목적지는 '거점 이름·괄호 설명'을 떼고 짧게 씁니다(전체 이름은 title·안내 시트에) */
+  const shortTo = quickNavDest(v, nav);
+  return `<section class="quickNav${det ? ' switched' : ''}" aria-label="내비 바로 연결 — 지금 안내 중인 진입 입구">
+    <div class="qnHead">
+      <span class="qnKick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c6 0 5-14 11-14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="5" cy="19" r="2.6" fill="currentColor"/></svg>내비 바로 연결</span>
+      <em class="qnTo" title="${escH(nav.pair)}">${det ? '우회 전환 · ' : '목적지 '}${escH(shortTo)}</em>
+    </div>
+    <p class="qnWhy"><b>행사장 입구에서 제일 가깝고 덜 막히는</b> <span class="nw">주차장·입출구로 연결</span></p>
+    ${navButtons(nav.name, nav.lat, nav.lng, { home: true })}
+  </section>`;
+}
+
 /* --- 홈·상세의 상시 큰 버튼 --- */
 function blockedNowHTML(v, inHero) {
   const det = getActiveDetour(v);
@@ -1644,6 +1669,8 @@ function render(dir) {
   view.innerHTML = html;
   view.classList.toggle('noscroll', state.route === 'map');
   document.getElementById('app').classList.toggle('sub', state.depth > 0);
+  /* v6.6.8 — 첫 화면 한 화면 압축 규칙은 홈에만 겁니다(상세·지도·요금비교는 그대로). */
+  document.getElementById('app').classList.toggle('home', state.route === 'home');
   document.getElementById('app').classList.toggle('mapfull', state.route === 'map');
   document.getElementById('app').classList.toggle('mapmode', state.route === 'map');
   $('#backBtn').hidden = state.depth === 0;
@@ -1777,6 +1804,7 @@ function homeHTML(v) {
         </div>
       </div>
       ${liveFallbackNote(st)}
+      ${quickNavHTML(v)}
       ${blockedNowHTML(v, true)}
       ${eventStrip(v, state.date, ver)}
       <div class="heroCta">
