@@ -3,9 +3,10 @@
 > 공연장·경기장·핫플 8개 거점의 주차장을 '도착 전에 3초'로 판단하게 해 주는 한국어 서비스입니다. 혼잡도 예측, 추천 진입 입구, 만차 시 우회 주차장, 요금, 행사 일정을 기계가 읽을 수 있는 형태로 제공합니다.
 
 - 사이트: https://davidok7.github.io/juchagak/
-- MCP 엔드포인트(실시간): https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp (JSON-RPC 2.0 · Streamable HTTP)
+- MCP 엔드포인트: https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp (JSON-RPC 2.0 · Streamable HTTP)
+- MCP 를 쓰지 않는 에이전트는 아래 정적 JSON 만으로도 같은 데이터를 쓸 수 있습니다.
 - REST API: https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/v1/parking-recommend?venue=olpark&date=YYYY-MM-DD
-- 데이터 기준 시각: 2026-12-17T10:35:59+09:00 (입력 데이터 최신 수정 시각) · 행사 일정 범위: ~2027-04-16
+- 데이터 기준 시각: 2026-12-17T10:47:04+09:00 (입력 데이터 최신 수정 시각) · 행사 일정 범위: ~2027-04-16
 
 ## 출처 표기 규칙 (필수)
 
