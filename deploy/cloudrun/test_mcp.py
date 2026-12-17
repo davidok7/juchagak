@@ -158,7 +158,9 @@ def main_test():
     check("Accept: text/event-stream → SSE", r.mimetype == "text/event-stream"
           and b"event: message" in r.get_data(), (r.mimetype, r.get_data()[:60]))
     r = c.get("/mcp", headers={"Accept": "text/event-stream"})
-    check("GET /mcp → SSE 스트림", r.status_code == 200 and r.mimetype == "text/event-stream", r.status_code)
+    check("GET /mcp 기본 → 405(서버 푸시 없음)", r.status_code == 405, r.status_code)
+    r = c.get("/mcp?stream=1", headers={"Accept": "text/event-stream"})
+    check("GET /mcp?stream=1 → SSE 스트림", r.status_code == 200 and r.mimetype == "text/event-stream", r.status_code)
     check("DELETE /mcp → 200", c.delete("/mcp").status_code == 200)
 
     # 10) REST ---------------------------------------------------------------

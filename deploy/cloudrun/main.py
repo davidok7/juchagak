@@ -432,7 +432,20 @@ def mcp_post():
 
 @app.get("/mcp")
 def mcp_stream():
-    """서버→클라이언트 알림용 SSE 스트림. 보낼 알림은 없고 연결 유지 신호만 보냅니다."""
+    """서버→클라이언트 알림 스트림.
+
+    주차각 MCP 서버는 클라이언트에 먼저 보낼 알림이 없어 기본은 **405**(MCP 스펙이 허용하는 응답)로
+    답합니다. 연결을 유지하는 SSE 가 필요하면 `?stream=1` 로 요청하세요(약 15초 유지 후 종료).
+    """
+    if str(request.args.get("stream") or "") not in ("1", "true", "yes"):
+        r = _json({"error": "GET stream not offered",
+                   "detail": "이 서버는 서버→클라이언트 알림을 보내지 않습니다. JSON-RPC 는 POST /mcp 로 보내고, "
+                             "Accept: text/event-stream 을 주면 응답을 SSE 한 건으로 받습니다. "
+                             "연결 유지 스트림이 필요하면 GET /mcp?stream=1.",
+                   "attribution": ai.ATTRIBUTION}, code=405)
+        r.headers["Allow"] = "POST, DELETE, OPTIONS"
+        return r
+
     def gen():
         yield ": juchagak mcp stream (server-initiated messages: none)\n\n"
         for _ in range(3):

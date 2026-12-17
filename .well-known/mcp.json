@@ -4,7 +4,7 @@
  "title": "주차각 MCP 서버 (Juchagak)",
  "description": "공연장·경기장·핫플 8개 거점의 주차 혼잡도·추천 입출구·대체 주차장·행사 일정을 AI 에이전트에 제공하는 MCP 서버입니다. 모든 응답에 출처 표기가 포함됩니다.",
  "version": "1.0.0",
- "generated_at": "2026-12-17T10:21:41+09:00",
+ "generated_at": "2026-12-17T10:25:13+09:00",
  "attribution": {
   "source": "주차각 (Juchagak)",
   "url": "https://davidok7.github.io/juchagak/",
@@ -27,7 +27,8 @@
    "text/event-stream"
   ],
   "auth": "none (공개 엔드포인트)",
-  "sse_get_supported": true
+  "sse_on_post": true,
+  "sse_get": "405 (서버 푸시 없음) · GET /mcp?stream=1 이면 연결 유지 스트림"
  },
  "server": {
   "name": "juchagak",

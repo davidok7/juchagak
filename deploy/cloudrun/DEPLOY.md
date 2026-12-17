@@ -17,7 +17,7 @@
 |---|---|
 | `GET /seoul-parking?start=1&end=1000[&compact=1]` | 서울 열린데이터광장 원본/축약 JSON |
 | `POST /mcp` | **MCP 서버** — JSON-RPC 2.0 · Streamable HTTP (2025-06-18) |
-| `GET /mcp` | MCP SSE 스트림(연결 유지용) |
+| `GET /mcp` | 405 — 서버 푸시 없음(스펙 허용). `GET /mcp?stream=1` 이면 연결 유지 SSE |
 | `GET /v1/parking-recommend?venue=olpark&date=YYYY-MM-DD` | 혼잡도·추천 입출구·대체 주차장·권장 도착·출발 |
 | `GET /v1/detour?venue=olpark` | 우회 주차장·요금 비교 |
 | `GET /v1/events?venue=olpark&days=30` | 다가오는 행사 |
