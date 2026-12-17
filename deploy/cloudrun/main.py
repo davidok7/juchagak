@@ -363,6 +363,9 @@ def _handle_rpc(msg):
             return _rpc_err(mid, -32602, "Invalid params: name is required")
         if not isinstance(args, dict):
             return _rpc_err(mid, -32602, "Invalid params: arguments must be an object")
+        if name not in [t["name"] for t in ai.TOOLS]:
+            return _rpc_err(mid, -32602, f"Unknown tool: {name}",
+                            {"available": [t["name"] for t in ai.TOOLS]})
         try:
             payload = ai.call_tool(get_engine(), name, args)
         except Exception as e:                                  # noqa: BLE001

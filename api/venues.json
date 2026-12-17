@@ -4,7 +4,7 @@
  "name": "주차각 거점·주차 피드",
  "description": "공연장·경기장·핫플 8개 거점의 주차장 정보(요금·입출구·대체 주차장·요일별 혼잡 곡선·120일 행사 일정)",
  "lang": "ko",
- "generated_at": "2026-12-17T10:25:13+09:00",
+ "generated_at": "2026-12-17T10:26:32+09:00",
  "attribution": {
   "source": "주차각 (Juchagak)",
   "url": "https://davidok7.github.io/juchagak/",
@@ -1355,7 +1355,11 @@
       "daily_max_won": 10000,
       "won_per_minute": 20.0,
       "won_per_10min": 200.0,
-      "two_hour_estimate_won": 2400,
+      "first_block": {
+       "minutes": 30,
+       "won": 1000
+      },
+      "two_hour_estimate_won": 2800,
       "capped_by_daily_max": false
      },
      "hours": "06:00~24:00",
@@ -1663,6 +1667,7 @@
       "estimated": true,
       "won_per_minute": 20.0,
       "won_per_10min": 200.0,
+      "won_per_hour": 1200.0,
       "two_hour_estimate_won": 2400
      },
      "hours": "24시간 무인",
@@ -1992,6 +1997,7 @@
      "daily_max_won": 60000,
      "won_per_minute": 100.0,
      "won_per_10min": 1000.0,
+     "won_per_hour": 4800.0,
      "two_hour_estimate_won": 12000,
      "capped_by_daily_max": false
     },
@@ -2105,6 +2111,7 @@
       "estimated": true,
       "won_per_minute": 60.0,
       "won_per_10min": 600.0,
+      "won_per_hour": 3600.0,
       "two_hour_estimate_won": 7200
      },
      "hours": "평일 09:00~19:00 · 토·일·공휴일 휴무",
@@ -2127,7 +2134,9 @@
      "fee_parsed": {
       "raw": "1시간 3,000원",
       "currency": "KRW",
-      "estimated": true
+      "estimated": true,
+      "won_per_hour": 3000.0,
+      "two_hour_estimate_won": 6000
      },
      "hours": "사찰 운영시간 기준 (봉은사 안내)",
      "usual_free_level": 34,
@@ -2806,7 +2815,12 @@
       "estimated": true,
       "won_per_minute": 30.0,
       "won_per_10min": 300.0,
-      "two_hour_estimate_won": 3600
+      "won_per_hour": 2166.7,
+      "first_block": {
+       "minutes": 30,
+       "won": 2000
+      },
+      "two_hour_estimate_won": 4700
      },
      "hours": "06:00~24:00 · 1일 상한 없음",
      "usual_free_level": 24,
@@ -2832,7 +2846,11 @@
       "daily_max_won": 15000,
       "won_per_minute": 30.0,
       "won_per_10min": 300.0,
-      "two_hour_estimate_won": 3600,
+      "first_block": {
+       "minutes": 30,
+       "won": 2000
+      },
+      "two_hour_estimate_won": 4700,
       "capped_by_daily_max": false
      },
      "hours": "06:00~24:00 · 3시간 초과분 30% 감면",

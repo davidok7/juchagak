@@ -138,15 +138,31 @@ def parse_fee(text):
             out["won_per_minute"] = round(won / minutes, 2)
             out["won_per_10min"] = round(rate, 1)
     # 2시간 추정 — 기본요금이 있으면 우선, 없으면 분당 요금으로 역산
+    hourly = None
+    if not base:
+        m = re.search(r"(\d{1,2})\s*시간\s*(?:당\s*)?([\d,]+)\s*원", t)
+        if m and int(m.group(1)) > 0:
+            hourly = _won(m.group(2)) / int(m.group(1))
+            out["won_per_hour"] = round(hourly, 1)
+    first = None
+    m = re.search(r"최초\s*(\d{1,3})\s*분\s*([\d,]+)\s*원", t)
+    if m:
+        first = {"minutes": int(m.group(1)), "won": _won(m.group(2))}
+        out["first_block"] = first
     two = None
-    if base and base["hours"] >= 2:
+    if hourly is not None and rate is None:
+        two = int(round(hourly * 2))
+    elif base and base["hours"] >= 2:
         two = base["won"]
     elif rate is not None:
-        charge_min = max(0, 120 - (free_min or 0))
-        two = int(round(rate * charge_min / 10.0))
         if base and base["hours"] < 2:
             rest = 120 - base["hours"] * 60
             two = base["won"] + int(round(rate * max(0, rest) / 10.0))
+        elif first:
+            two = first["won"] + int(round(rate * max(0, 120 - first["minutes"]) / 10.0))
+        else:
+            charge_min = max(0, 120 - (free_min or 0))
+            two = int(round(rate * charge_min / 10.0))
     if two is not None:
         cap = out.get("daily_max_won")
         out["two_hour_estimate_won"] = min(two, cap) if cap else two

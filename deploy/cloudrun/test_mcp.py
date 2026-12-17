@@ -142,7 +142,7 @@ def main_test():
     r, res = call(c, "get_venue_parking_status", {"venue_id": "olpark", "date": "2026-13-40"})
     check("잘못된 날짜 → 툴 오류", res.get("isError") is True, res)
     r, res = call(c, "nope", {})
-    check("없는 도구 → 툴 오류", res.get("isError") is True, res)
+    check("없는 도구 → -32602(프로토콜 오류)", res.get("code") == -32602, res)
     r = rpc(c, {"jsonrpc": "2.0", "id": 5, "method": "no/such"})
     check("없는 메서드 → -32601", (r.get_json().get("error") or {}).get("code") == -32601, r.get_json())
     r = c.post("/mcp", data="{not json", headers={"Content-Type": "application/json"})
