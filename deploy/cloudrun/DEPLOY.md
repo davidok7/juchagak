@@ -23,7 +23,7 @@
 | `GET /v1/events?venue=olpark&days=30` | 다가오는 행사 |
 | `GET /v1/venues` | 거점 8곳 요약 |
 | `GET /.well-known/mcp.json` | MCP 매니페스트(이 호스트) |
-| `GET /healthz` | 상태(키 보유 여부·캐시·피드 상태) |
+| `GET /health` | 상태(키 보유 여부·캐시·피드 상태). `*.run.app` 은 `/healthz` 를 Google Frontend 가 가로채 404 를 주므로 외부 확인은 `/health` |
 
 MCP 툴 3종: `get_venue_parking_status`, `get_detour_routes`, `list_upcoming_events`.
 모든 응답 맨 앞에 `attribution`(`source`·`url`·`citation_required`)이 들어가고,
@@ -103,7 +103,7 @@ echo
 echo "================ 프록시 URL ================"
 echo "$URL"
 echo "==========================================="
-curl -s "$URL/healthz"; echo
+curl -s "$URL/health"; echo
 curl -s "$URL/seoul-parking?start=1&end=3&compact=1" | head -c 600; echo
 curl -s "$URL/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 300; echo
 ```
@@ -132,7 +132,7 @@ gcloud run deploy juchagak-seoul-proxy --source deploy/cloudrun \
 URL=$(gcloud run services describe juchagak-seoul-proxy \
   --region=asia-northeast3 --format='value(status.url)')
 echo "$URL"
-curl -s "$URL/healthz"; echo
+curl -s "$URL/health"; echo
 curl -s "$URL/mcp" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 300; echo
 curl -s "$URL/mcp" -H 'Content-Type: application/json' \
@@ -156,7 +156,7 @@ GitHub Pages 프론트는 `data.js`의 `LIVE_ENDPOINTS.seoulProxy` 에 같은 �
 
 ```bash
 # 프록시 단독 확인
-curl -s "$URL/healthz"
+curl -s "$URL/health"
 curl -s "$URL/seoul-parking?start=1&end=1000&compact=1" | head -c 300
 
 # 미니앱 백엔드가 프록시를 거쳐 연결됐는지

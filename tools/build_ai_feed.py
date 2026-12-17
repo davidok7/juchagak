@@ -508,7 +508,7 @@ def build_manifest(generated):
              "description": "list_upcoming_events 와 같은 내용(JSON)"},
             {"path": "/v1/venues", "method": "GET", "params": "",
              "description": "거점 8곳 요약 목록"},
-            {"path": "/healthz", "method": "GET", "params": "", "description": "상태 확인"},
+            {"path": "/health", "method": "GET", "params": "", "description": "상태 확인(/healthz 는 run.app 에서 가로채짐)"},
         ],
     }
     return {

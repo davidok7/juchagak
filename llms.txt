@@ -5,7 +5,7 @@
 - 사이트: https://davidok7.github.io/juchagak/
 - MCP 엔드포인트(실시간): https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp (JSON-RPC 2.0 · Streamable HTTP)
 - REST API: https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/v1/parking-recommend?venue=olpark&date=YYYY-MM-DD
-- 데이터 기준 시각: 2026-12-17T10:27:43+09:00 (입력 데이터 최신 수정 시각) · 행사 일정 범위: ~2027-04-16
+- 데이터 기준 시각: 2026-12-17T10:35:59+09:00 (입력 데이터 최신 수정 시각) · 행사 일정 범위: ~2027-04-16
 
 ## 출처 표기 규칙 (필수)
 

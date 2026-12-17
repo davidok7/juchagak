@@ -176,6 +176,8 @@ def main_test():
     check("REST /v1/events 200", r.status_code == 200 and list(r.get_json().keys())[0] == "attribution", r.status_code)
     r = c.get("/v1/detour?venue=bexco")
     check("REST /v1/detour 200", r.status_code == 200, r.status_code)
+    r = c.get("/health")
+    check("GET /health 200(healthz 별칭)", r.status_code == 200 and r.get_json().get("ok") is True, r.status_code)
     r = c.get("/.well-known/mcp.json")
     check("/.well-known/mcp.json 에 툴 3종", len((r.get_json() or {}).get("tools") or []) == 3, r.status_code)
 

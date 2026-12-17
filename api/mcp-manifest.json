@@ -4,7 +4,7 @@
  "title": "주차각 MCP 서버 (Juchagak)",
  "description": "공연장·경기장·핫플 8개 거점의 주차 혼잡도·추천 입출구·대체 주차장·행사 일정을 AI 에이전트에 제공하는 MCP 서버입니다. 모든 응답에 출처 표기가 포함됩니다.",
  "version": "1.0.0",
- "generated_at": "2026-12-17T10:27:43+09:00",
+ "generated_at": "2026-12-17T10:35:59+09:00",
  "attribution": {
   "source": "주차각 (Juchagak)",
   "url": "https://davidok7.github.io/juchagak/",
@@ -139,10 +139,10 @@
     "description": "거점 8곳 요약 목록"
    },
    {
-    "path": "/healthz",
+    "path": "/health",
     "method": "GET",
     "params": "",
-    "description": "상태 확인"
+    "description": "상태 확인(/healthz 는 run.app 에서 가로채짐)"
    }
   ]
  },

@@ -229,8 +229,11 @@ def seoul_parking():
     return _cors(resp)
 
 
+@app.get("/health")
 @app.get("/healthz")
 def healthz():
+    """상태 확인. `*.run.app` 도메인은 Google Frontend 가 `/healthz` 를 가로채므로
+    외부에서는 `/health` 를 쓰세요(같은 응답)."""
     now = time.time()
     with _lock:
         ages = [round(now - v["ts"]) for v in _cache.values()]
@@ -263,7 +266,7 @@ def index():
                            "/v1/events": "GET ?venue=olpark&days=30",
                            "/v1/venues": "GET",
                            "/.well-known/mcp.json": "GET",
-                           "/healthz": "GET"},
+                           "/health": "GET (상태 확인 · /healthz 는 run.app 에서 가로채짐)"},
                 attribution=ai.ATTRIBUTION,
                 key_configured=bool(KEY), ttl=CACHE_TTL)
     return _cors(r)
