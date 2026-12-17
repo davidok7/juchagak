@@ -19,13 +19,13 @@
 | 발견 | `/api/mcp-manifest.json`, `/.well-known/mcp.json` | MCP 서버 카드(툴 3종 JSON Schema·전송 방식·REST 목록) |
 | 크롤러 | `/robots.txt` | GPTBot·ClaudeBot·OAI-SearchBot·PerplexityBot 등 허용 + llms.txt 안내 |
 | 메타 | `index.html` `<head>` | `rel="alternate"` 피드 링크 4종 + `ai-feed`·`llms-txt`·`mcp-endpoint` 메타 + JSON-LD `WebApplication` |
-| **MCP 서버** | `https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp` | JSON-RPC 2.0 · Streamable HTTP(2025-06-18). 툴 `get_venue_parking_status`·`get_detour_routes`·`list_upcoming_events` |
+| **MCP 서버** | `https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/mcp` | JSON-RPC 2.0 · Streamable HTTP(2025-06-18). 툴 `get_venue_parking_status`·`get_detour_routes`·`list_upcoming_events` (배포 전까지는 코드·시험 완료 상태, 상태 확인은 `/health`) |
 | REST | `/v1/parking-recommend`, `/v1/detour`, `/v1/events`, `/v1/venues` | 같은 내용을 GET JSON으로 |
 
 - 예측 엔진은 앱과 같은 규칙(요일 곡선 + 행사 도착·출발 분포 + 강수·적설 가중)을 서버에 옮겼고, 올림픽공원은 한국체육산업개발 실시간 주차대수를 60초 캐시로 반영합니다.
 - 요금 비교는 안내 문구를 숫자로 환산한 **2시간 추정·1일 상한**이며 `estimated`로 표시합니다.
 - 생성기 `tools/build_ai_feed.py`가 `data.js`·`mapdata.js`·`data/events_live.json`에서 피드를 만들고, 서버용 번들 `deploy/cloudrun/ai_feed.json`까지 함께 씁니다.
-- 시험: `deploy/cloudrun/test_mcp.py` 56건 통과(핸드셰이크·툴 3종·출처 문구·오류·배치·SSE·REST·레이트리밋·예측 상식).
+- 시험: `deploy/cloudrun/test_mcp.py` 58건 통과(핸드셰이크·툴 3종·출처 문구·오류·배치·SSE·REST·레이트리밋·예측 상식) + 실제 MCP SDK(2.3.0) 클라이언트 왕복 `test_mcp_client.py` PASS. 기존 `test_proxy.py` ALL PASS.
 
 ## v6.6.4에서 바뀐 것 — P1 4건 · P2 5건 · P0 상단 확인
 
