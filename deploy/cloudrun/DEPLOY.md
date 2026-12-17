@@ -115,6 +115,30 @@ curl -s "$URL/mcp" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id"
 {"status":"on","code":"INFO-000","rows":[{"name":"세종로 공영주차장(시)",...,"free":483,"pct":62,...}],...}
 ```
 
+## 6. 이미 돌고 있는 서비스에 코드 변경 반영(업데이트)
+
+처음 배포가 아니라 **`/mcp`·`/v1/*` 가 추가된 새 코드로 갈아끼울 때**는 아래 한 블록만 붙여넣으면 됩니다.
+(Cloud Shell 또는 gcloud 로그인이 된 PC. 기존 환경변수 `SEOUL_API_KEY` 는 지정하지 않으므로 그대로 보존됩니다.)
+
+```bash
+set -e
+PROJECT_ID=project-829f447f-c997-4beb-9f5
+gcloud config set project "$PROJECT_ID" -q
+rm -rf ~/juchagak-src && git clone --depth 1 https://github.com/davidok7/juchagak.git ~/juchagak-src
+cd ~/juchagak-src
+gcloud run deploy juchagak-seoul-proxy --source deploy/cloudrun \
+  --region=asia-northeast3 --allow-unauthenticated \
+  --memory=256Mi --cpu=1 --concurrency=20 --max-instances=3 --timeout=30 -q
+URL=$(gcloud run services describe juchagak-seoul-proxy \
+  --region=asia-northeast3 --format='value(status.url)')
+echo "$URL"
+curl -s "$URL/healthz"; echo
+curl -s "$URL/mcp" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -c 300; echo
+curl -s "$URL/mcp" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_venue_parking_status","arguments":{"venue_id":"olpark"}}}' | head -c 500; echo
+```
+
 ## 3. 앱에 연결
 
 `PROXY URL`을 **미니앱 백엔드**에 넘깁니다. 두 가지 방법 중 하나:
