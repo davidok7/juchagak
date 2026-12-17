@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.8';
+const VERSION = 'v6.6.9';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -107,6 +107,11 @@ const ROUTES = {
 
 /* 약관·방침 문의처 */
 const BIZ_EMAIL = 'davidok7@naver.com';
+/* 홈 맨 아래 Contact Us — 누르면 메일 앱에 제목 '[주차각 문의]'가 채워집니다.
+   메일 앱이 없는 환경(미니앱·PC 브라우저)에서는 옆의 '복사'로 주소만 가져갑니다. */
+const CONTACT_SUBJECT = '%5B%EC%A3%BC%EC%B0%A8%EA%B0%81%20%EB%AC%B8%EC%9D%98%5D';
+const CONTACT_MAILTO = `mailto:${BIZ_EMAIL}?subject=${CONTACT_SUBJECT}`;
+const CONTACT_LABEL = 'Contact Us';
 
 /* ------------------------------------------------------- 즐겨찾기(★)
    서버에 저장하지 않습니다. 이 기기의 localStorage 에만 남고,
@@ -1858,6 +1863,12 @@ function homeHTML(v) {
     <button type="button" data-act="legal" data-doc="terms">이용약관</button><span>·</span><button type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
   </footer>
   <p class="footNote ipNote">${IP_LINE}</p>
+  <div class="contactUs">
+    <a class="cuLink" href="${CONTACT_MAILTO}" aria-label="주차각 문의 메일 보내기 — ${BIZ_EMAIL}">
+      <span class="cuName">${CONTACT_LABEL}</span><span class="cuDot">·</span><span class="cuAddr">${BIZ_EMAIL}</span>
+    </a>
+    <button class="cuCopy" type="button" data-act="copyemail" aria-label="문의 메일 주소 복사">복사</button>
+  </div>
   `;
 }
 
@@ -4130,6 +4141,7 @@ function boot() {
       const t = b.textContent;
       b.textContent = '복사됨';
       b.classList.add('ok');
+      toast(`${BIZ_EMAIL} 복사됨`);
       setTimeout(() => { b.textContent = t; b.classList.remove('ok'); }, 1500);
     };
     const fail = () => {

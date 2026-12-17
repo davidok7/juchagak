@@ -1724,6 +1724,23 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 .homeFoot span{font-size:11px; color:var(--ink3)}
 /* 특허·상표 출원번호 — 작고 깔끔한 회색 한 줄 (숫자는 자리수 맞춤) */
 .ipNote{font-variant-numeric:tabular-nums; letter-spacing:.15px}
+/* v6.6.9 — 홈 맨 아래 Contact Us: 누르면 메일 앱(제목 [주차각 문의]), 옆 복사 버튼은 주소만 */
+.contactUs{display:flex; align-items:center; justify-content:center; gap:6px; margin:12px 2px 2px; flex-wrap:wrap}
+.cuLink{
+  display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:999px;
+  background:var(--soft); border:1px solid var(--line); text-decoration:none;
+  font-family:var(--font); font-size:11px; font-weight:700; color:var(--ink2); letter-spacing:-.01em;
+}
+.cuLink:active{background:#fff}
+.cuName{font-weight:800; color:var(--brand)}
+.cuDot{color:var(--ink3); font-weight:700}
+.cuAddr{font-variant-numeric:tabular-nums}
+.cuCopy{
+  border:1px solid var(--line); background:#fff; padding:6px 9px; border-radius:999px;
+  font-family:var(--font); font-size:10.5px; font-weight:800; color:var(--ink3);
+  cursor:pointer; letter-spacing:-.01em;
+}
+.cuCopy.ok{color:var(--brand); border-color:rgba(15,181,166,.35)}
 .shLink{text-decoration:none}
 .premList{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
 .premList li{display:flex; flex-direction:column; gap:1px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); border:1px solid rgba(15,181,166,.16)}
