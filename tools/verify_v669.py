@@ -19,6 +19,7 @@
 import http.server
 import json
 import os
+import re
 import socketserver
 import sys
 import threading
@@ -308,7 +309,7 @@ def main():
           return {
             ip: ip ? ip.textContent.trim() : null,
             hasCu: !!document.querySelector('#view .contactUs'),
-            cuText: link ? link.innerText.split(/[ \n\t]+/).join(' ').trim() : null,
+            cuText: link ? link.innerText.replace(/ +/g, ' ').trim() : null,
             href: link ? link.getAttribute('href') : null,
             label: link ? link.getAttribute('aria-label') : null,
             copyText: copy ? copy.innerText.trim() : null,
@@ -325,7 +326,7 @@ def main():
            and foot["tops"]["ip"]["t"] >= foot["tops"]["foot"]["b"], foot["tops"])
         ok("Contact Us가 홈 화면 마지막 블록", "contactUs" in str(foot["lastChild"]), foot["lastChild"])
         ok("문구 'Contact Us · davidok7@naver.com'",
-           foot["cuText"] == "Contact Us · davidok7@naver.com", foot["cuText"])
+           re.sub(r"\s+", " ", foot["cuText"] or "").strip() == "Contact Us · davidok7@naver.com", foot["cuText"])
         ok("링크 = mailto + 제목 [주차각 문의]",
            foot["href"] == "mailto:davidok7@naver.com?subject=%5B%EC%A3%BC%EC%B0%A8%EA%B0%81%20%EB%AC%B8%EC%9D%98%5D", foot["href"])
         ok("복사 버튼 = copyemail · 라벨 '복사'",
