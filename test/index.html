@@ -310,7 +310,7 @@
   }
   .step.is-locked .btn-secondary .arrow { opacity: .4; }
   .step.is-locked .step-title { color: #B9C6D6; }
-  .step.is-locked .btn-sub { opacity: .7; }
+  .step.is-locked .btn-sub { opacity: .45; }
   .step-hint {
     margin: 10px 0 0;
     padding: 9px 11px;
@@ -495,7 +495,7 @@
         Play 스토어에서 앱 설치 <span class="arrow" aria-hidden="true">↗</span>
       </a>
       <p class="step-hint" id="lockHint" role="status" aria-live="polite" hidden>잠깐! ①번 &lsquo;테스터 그룹 가입하기&rsquo;를 먼저 눌러주세요. 그래야 스토어에서 앱이 보여요.</p>
-      <a class="btn-sub" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener">웹에서 테스트 참여하기</a>
+      <a class="btn-sub" id="subTestLink" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener" aria-disabled="true">웹에서 테스트 참여하기</a>
     </article>
 
     <div class="skip-row">
@@ -527,6 +527,7 @@
   var step1Status = document.getElementById('step1Status');
   var lockHint = document.getElementById('lockHint');
   var skipBtn = document.getElementById('skipBtn');
+  var subTestLink = document.getElementById('subTestLink');
   var unlocked = false;
   var KEY = 'juchagak.test.step1';
 
@@ -537,6 +538,7 @@
     step2.classList.remove('btn-secondary');
     step2.classList.add('btn-primary');
     step2.setAttribute('aria-disabled', 'false');
+    subTestLink.setAttribute('aria-disabled', 'false');
     badgeLock.hidden = true;
     badgeGo.hidden = false;
     lockHint.hidden = true;
@@ -554,13 +556,24 @@
     try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* noop */ }
   });
 
+  function showLockHint() {
+    lockHint.hidden = false;
+    card2.classList.remove('shake');
+    void card2.offsetWidth;
+    card2.classList.add('shake');
+  }
+
   step2.addEventListener('click', function (e) {
     if (!unlocked) {
       e.preventDefault();
-      lockHint.hidden = false;
-      card2.classList.remove('shake');
-      void card2.offsetWidth;
-      card2.classList.add('shake');
+      showLockHint();
+    }
+  });
+
+  subTestLink.addEventListener('click', function (e) {
+    if (!unlocked) {
+      e.preventDefault();
+      showLockHint();
     }
   });
 
