@@ -136,27 +136,32 @@
     object-fit: cover;
   }
 
-  /* 순서 안내 스트립 */
+  /* 순서 안내 스트립 — 크고 선명하게 */
   .guide {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     margin: 0 0 9px;
-    padding: 8px 11px;
-    border-radius: 12px;
-    background: rgba(45, 212, 191, .12);
-    border: 1px dashed rgba(45, 212, 191, .55);
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: rgba(45, 212, 191, .14);
+    border: 1.5px dashed rgba(45, 212, 191, .7);
   }
-  .guide .hand { flex: none; font-size: 16px; line-height: 1.2; }
-  .guide p {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.45;
-    color: #DDEAF4;
+  .guide p { margin: 0; }
+  .guide strong {
+    display: block;
+    font-size: 17.5px;
+    font-weight: 800;
+    line-height: 1.35;
+    color: var(--mint);
+    letter-spacing: -.03em;
+  }
+  .guide .sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #DCE9F4;
     letter-spacing: -.02em;
   }
-  .guide b { color: var(--mint); font-weight: 800; }
 
   /* ①② 2단계 카드 */
   .steps {
@@ -168,19 +173,19 @@
     background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 12px 13px 13px;
+    padding: 11px 13px 12px;
   }
   .step-head {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
   .step-no {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 800;
     letter-spacing: .03em;
     color: var(--mint-ink);
@@ -190,16 +195,18 @@
   }
   .step-title {
     margin: 0;
-    font-size: 16.5px;
+    font-size: 17px;
     font-weight: 800;
     letter-spacing: -.02em;
     line-height: 1.3;
   }
   .step-desc {
-    margin: 0 0 8px;
-    font-size: 12.5px;
-    color: var(--sub);
+    margin: 0 0 9px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #C9D7E6;
     line-height: 1.45;
+    letter-spacing: -.02em;
   }
   .btn {
     display: flex;
@@ -207,8 +214,8 @@
     justify-content: center;
     gap: 8px;
     width: 100%;
-    min-height: 54px;
-    padding: 13px 14px;
+    min-height: 52px;
+    padding: 12px 14px;
     border-radius: 14px;
     font-size: 16.5px;
     font-weight: 800;
@@ -346,8 +353,10 @@
   </section>
 
   <section class="guide" aria-label="진행 순서 안내">
-    <span class="hand" aria-hidden="true">👉</span>
-    <p><b>①</b> 먼저 그룹 가입을 누르시고, 바로 <b>②</b> 앱 설치를 눌러주세요!</p>
+    <p>
+      <strong>👉 꼭 ①번부터 순서대로 눌러주세요!</strong>
+      <span class="sub">(① 그룹 가입을 먼저 안 하면 ② 스토어에서 앱이 안 보여요)</span>
+    </p>
   </section>
 
   <section class="steps" aria-label="참여 방법">
