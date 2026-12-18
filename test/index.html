@@ -34,7 +34,7 @@
     --bg: #0A1320;
     --panel: #111D2E;
     --panel-2: #16243A;
-    --line: rgba(45, 212, 191, .22);
+    --line: rgba(45, 212, 191, .24);
     --line-soft: rgba(255, 255, 255, .09);
     --mint: #2DD4BF;
     --mint-strong: #14B8A6;
@@ -42,17 +42,17 @@
     --text: #F4F8FC;
     --sub: #A3B3C6;
     --muted: #7C8DA3;
-    --radius: 18px;
+    --radius: 16px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
     background:
-      radial-gradient(120% 55% at 50% -10%, rgba(45, 212, 191, .16) 0%, rgba(45, 212, 191, 0) 60%),
+      radial-gradient(120% 50% at 50% -10%, rgba(45, 212, 191, .15) 0%, rgba(45, 212, 191, 0) 60%),
       var(--bg);
     color: var(--text);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
+    line-height: 1.45;
     letter-spacing: -.01em;
     word-break: keep-all;
     -webkit-font-smoothing: antialiased;
@@ -66,7 +66,7 @@
     width: 100%;
     max-width: 460px;
     margin: 0 auto;
-    padding: calc(14px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));
+    padding: calc(10px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));
   }
 
   /* 상단 브랜드 헤더 */
@@ -74,66 +74,59 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 4px 2px 12px;
+    gap: 8px;
+    padding: 0 2px 8px;
   }
   .brand-mark {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     font-weight: 800;
-    font-size: 19px;
+    font-size: 18px;
     letter-spacing: -.02em;
   }
   .brand-mark img {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     box-shadow: 0 0 0 1px rgba(45, 212, 191, .35);
   }
-  .brand-mark .gak {
-    color: var(--mint);
-  }
+  .brand-mark .gak { color: var(--mint); }
   .brand-tag {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--mint);
     background: rgba(45, 212, 191, .12);
     border: 1px solid var(--line);
     border-radius: 999px;
-    padding: 5px 10px;
+    padding: 4px 9px;
     white-space: nowrap;
   }
 
-  /* 안내 타이틀 */
-  .hero {
-    padding: 6px 2px 14px;
-  }
+  /* 안내 타이틀 (컴팩트) */
+  .hero { padding: 0 2px 10px; }
   .hero h1 {
     margin: 0;
-    font-size: 25px;
-    line-height: 1.32;
+    font-size: 21px;
+    line-height: 1.3;
     font-weight: 800;
     letter-spacing: -.03em;
   }
-  .hero h1 em {
-    font-style: normal;
-    color: var(--mint);
-  }
+  .hero h1 em { font-style: normal; color: var(--mint); }
   .hero p {
-    margin: 8px 0 0;
-    font-size: 14px;
+    margin: 5px 0 0;
+    font-size: 12.5px;
     color: var(--sub);
-    line-height: 1.55;
+    line-height: 1.5;
   }
 
   /* 배너 포스터 */
   .banner {
-    margin: 0 0 16px;
+    margin: 0 0 9px;
     border-radius: var(--radius);
     overflow: hidden;
     border: 1px solid var(--line-soft);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, .38);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .36);
     background: #070D19;
   }
   .banner img {
@@ -146,132 +139,67 @@
   /* 순서 안내 스트립 */
   .guide {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin: 0 0 14px;
-    padding: 13px 14px;
-    border-radius: 15px;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 9px;
+    padding: 8px 11px;
+    border-radius: 12px;
     background: rgba(45, 212, 191, .12);
     border: 1px dashed rgba(45, 212, 191, .55);
   }
-  .guide .hand {
-    flex: none;
-    font-size: 19px;
-    line-height: 1.35;
-  }
+  .guide .hand { flex: none; font-size: 16px; line-height: 1.2; }
   .guide p {
     margin: 0;
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
     color: #DDEAF4;
-  }
-  .guide strong {
-    display: block;
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--mint);
     letter-spacing: -.02em;
   }
-  .guide span.sub {
-    font-size: 12.5px;
-    color: var(--sub);
-  }
+  .guide b { color: var(--mint); font-weight: 800; }
 
-  /* 2단계 카드 */
+  /* ①② 2단계 카드 */
   .steps {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0;
   }
   .step {
-    position: relative;
     background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%);
-    border: 1px solid var(--line-soft);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 16px 16px 15px;
-    transition: border-color .25s ease, box-shadow .25s ease, opacity .25s ease;
-  }
-  .step.step-1 { border-color: var(--line); }
-  .step.is-locked { opacity: .92; }
-  .step.is-active {
-    border-color: var(--mint);
-    box-shadow: 0 0 0 1px rgba(45, 212, 191, .55), 0 14px 34px rgba(45, 212, 191, .24);
-    animation: stepGlow 1.5s ease-in-out 2;
-  }
-  @keyframes stepGlow {
-    0%, 100% { box-shadow: 0 0 0 1px rgba(45, 212, 191, .55), 0 14px 34px rgba(45, 212, 191, .18); }
-    50% { box-shadow: 0 0 0 3px rgba(45, 212, 191, .75), 0 16px 40px rgba(45, 212, 191, .38); }
-  }
-  .step.shake { animation: stepShake .38s ease; }
-  @keyframes stepShake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    50% { transform: translateX(5px); }
-    75% { transform: translateX(-3px); }
+    padding: 12px 13px 13px;
   }
   .step-head {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
   .step-no {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 800;
-    letter-spacing: .04em;
+    letter-spacing: .03em;
     color: var(--mint-ink);
     background: var(--mint);
     border-radius: 7px;
-    padding: 3px 8px;
-  }
-  .chip-done {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11.5px;
-    font-weight: 800;
-    color: var(--mint);
-    background: rgba(45, 212, 191, .14);
-    border: 1px solid rgba(45, 212, 191, .5);
-    border-radius: 999px;
-    padding: 3px 9px;
-  }
-  .chip-done[hidden], .lock-badge[hidden], .step-hint[hidden], .step-status[hidden] { display: none; }
-  .lock-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    font-size: 11.5px;
-    font-weight: 800;
-    color: #FFD98A;
-    background: rgba(255, 200, 87, .13);
-    border: 1px solid rgba(255, 200, 87, .45);
-    border-radius: 999px;
-    padding: 3px 9px;
-    white-space: nowrap;
-  }
-  .lock-badge.is-go {
-    color: var(--mint-ink);
-    background: var(--mint);
-    border-color: var(--mint);
+    padding: 2px 8px;
   }
   .step-title {
     margin: 0;
-    font-size: 17.5px;
+    font-size: 16.5px;
     font-weight: 800;
     letter-spacing: -.02em;
     line-height: 1.3;
   }
   .step-desc {
-    margin: 0 0 12px;
-    font-size: 13.5px;
+    margin: 0 0 8px;
+    font-size: 12.5px;
     color: var(--sub);
-    line-height: 1.5;
+    line-height: 1.45;
   }
   .btn {
     display: flex;
@@ -279,10 +207,10 @@
     justify-content: center;
     gap: 8px;
     width: 100%;
-    min-height: 56px;
-    padding: 14px 16px;
+    min-height: 54px;
+    padding: 13px 14px;
     border-radius: 14px;
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 800;
     letter-spacing: -.02em;
     text-align: center;
@@ -295,121 +223,81 @@
     background: linear-gradient(180deg, #4FE3D0 0%, var(--mint) 45%, var(--mint-strong) 100%);
     box-shadow: 0 8px 22px rgba(20, 184, 166, .32), inset 0 1px 0 rgba(255, 255, 255, .35);
   }
-  .btn-secondary {
-    color: var(--text);
-    background: #1B2C44;
-    border: 1px solid rgba(45, 212, 191, .42);
-  }
-  /* 잠금 상태: STEP 2 흐리게 */
-  .step.is-locked .btn-secondary {
-    color: #93A3B8;
-    background: #152237;
-    border-color: rgba(255, 255, 255, .1);
-    box-shadow: none;
-    opacity: .55;
-  }
-  .step.is-locked .btn-secondary .arrow { opacity: .4; }
-  .step.is-locked .step-title { color: #B9C6D6; }
-  .step.is-locked .btn-sub { opacity: .45; }
-  .step-hint {
-    margin: 10px 0 0;
-    padding: 9px 11px;
-    border-radius: 10px;
-    background: rgba(255, 200, 87, .12);
-    border: 1px solid rgba(255, 200, 87, .35);
-    color: #FFE0A3;
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  .step-status {
-    margin: 10px 0 0;
-    padding: 9px 11px;
-    border-radius: 10px;
-    background: rgba(45, 212, 191, .12);
-    border: 1px solid rgba(45, 212, 191, .4);
-    color: #CFEFE9;
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-  .skip-row {
-    margin: 12px 0 0;
-    text-align: center;
-  }
-  .skip-link {
-    display: inline-block;
-    padding: 7px 10px;
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--sub);
-    background: none;
-    border: none;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-  .skip-link:focus-visible { outline: 2px solid rgba(45, 212, 191, .55); outline-offset: 2px; border-radius: 6px; }
-  .btn .arrow {
-    font-size: 15px;
-    opacity: .9;
-  }
+  .btn .arrow { font-size: 15px; opacity: .9; }
   .btn-sub {
-    display: inline-flex;
+    display: flex;
+    width: fit-content;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    margin: 10px auto 0;
-    padding: 6px 8px;
-    font-size: 13px;
+    margin: 8px auto 0;
+    padding: 4px 8px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--mint);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .step-2 .btn-sub { display: flex; width: fit-content; }
+
+  /* ① → ② 사이 다음 화살표 */
+  .next {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 24px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--mint);
+    letter-spacing: .02em;
+  }
+  .next::before, .next::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(45, 212, 191, 0), rgba(45, 212, 191, .35));
+  }
+  .next::after { background: linear-gradient(90deg, rgba(45, 212, 191, .35), rgba(45, 212, 191, 0)); }
 
   /* 혜택 박스 */
   .benefit {
     display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    margin-top: 14px;
-    padding: 15px 15px;
+    align-items: center;
+    gap: 10px;
+    margin-top: 11px;
+    padding: 11px 12px;
     border-radius: var(--radius);
     background: linear-gradient(135deg, rgba(45, 212, 191, .16) 0%, rgba(45, 212, 191, .06) 100%);
     border: 1px solid rgba(45, 212, 191, .38);
   }
   .benefit .gift {
     flex: none;
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
     display: grid;
     place-items: center;
     background: rgba(45, 212, 191, .18);
-    font-size: 19px;
+    font-size: 16px;
   }
   .benefit p {
     margin: 0;
-    font-size: 14.5px;
-    line-height: 1.55;
+    font-size: 13.5px;
+    line-height: 1.5;
     color: #DDEAF4;
   }
-  .benefit strong {
-    color: var(--mint);
-    font-weight: 800;
-  }
+  .benefit strong { color: var(--mint); font-weight: 800; }
 
   /* 하단 */
   .foot {
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 15px;
+    padding-top: 13px;
     border-top: 1px solid var(--line-soft);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    font-size: 13.5px;
+    gap: 7px;
+    font-size: 13px;
     color: var(--sub);
     text-align: center;
   }
@@ -419,7 +307,7 @@
     gap: 6px;
     color: var(--text);
     font-weight: 700;
-    padding: 8px 14px;
+    padding: 7px 14px;
     border-radius: 999px;
     border: 1px solid var(--line-soft);
     background: rgba(255, 255, 255, .04);
@@ -430,10 +318,7 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .foot .copy {
-    font-size: 11.5px;
-    color: var(--muted);
-  }
+  .foot .copy { font-size: 11px; color: var(--muted); }
 
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: none; }
@@ -445,15 +330,15 @@
 
   <header class="brand">
     <a class="brand-mark" href="https://davidok7.github.io/juchagak/" aria-label="주차각 홈">
-      <img src="../assets/icon-gak-32.png" width="32" height="32" alt="" />
+      <img src="../assets/icon-gak-32.png" width="28" height="28" alt="" />
       <span><span class="gak">주차</span>각</span>
     </a>
     <span class="brand-tag">1기 창립 테스터 참여 안내</span>
   </header>
 
   <section class="hero">
-    <h1>도착할 때 막히면,<br /><em>짜증 나니까.</em></h1>
-    <p>공연·행사장 입구 가장 가까운 주차장·입출구를 알려주고, 쓰던 내비로 바로 연결해 드려요. 아래 2단계만 따라 하면 돼요.</p>
+    <h1>도착할 때 막히면, <em>짜증 나니까.</em></h1>
+    <p>입구 가장 가까운 주차장·입출구 안내 + 쓰던 내비 바로 연결. 아래 2단계면 끝!</p>
   </section>
 
   <section class="banner" aria-label="주차각 1기 테스터 초대 포스터">
@@ -462,45 +347,35 @@
 
   <section class="guide" aria-label="진행 순서 안내">
     <span class="hand" aria-hidden="true">👉</span>
-    <p>
-      <strong>꼭 ①번부터 순서대로 눌러주세요!</strong>
-      <span class="sub">(① 그룹 가입을 먼저 안 하면 ② 스토어에서 앱이 안 보여요)</span>
-    </p>
+    <p><b>①</b> 먼저 그룹 가입을 누르시고, 바로 <b>②</b> 앱 설치를 눌러주세요!</p>
   </section>
 
   <section class="steps" aria-label="참여 방법">
 
-    <article class="step step-1" id="step1Card">
+    <article class="step step-1">
       <div class="step-head">
         <span class="step-no">① STEP 1</span>
-        <span class="chip-done" id="doneChip" hidden>✓ 완료</span>
       </div>
       <h2 class="step-title">테스터 그룹 가입하기</h2>
       <p class="step-desc">구글 계정 로그인 후 상단 <strong style="color:#DDEAF4">[그룹 가입]</strong>을 눌러주세요.</p>
-      <a class="btn btn-primary" id="step1Btn" href="https://groups.google.com/g/juchagak-testers" target="_blank" rel="noopener">
+      <a class="btn btn-primary" href="https://groups.google.com/g/juchagak-testers" target="_blank" rel="noopener">
         테스터 그룹 가입하기 <span class="arrow" aria-hidden="true">↗</span>
       </a>
-      <p class="step-status" id="step1Status" role="status" aria-live="polite" hidden>새 탭에서 그룹 가입을 마쳤다면, 이제 아래 <strong>②번</strong>을 눌러주세요!</p>
     </article>
 
-    <article class="step step-2 is-locked" id="step2Card">
+    <div class="next" aria-hidden="true">↓ 다음</div>
+
+    <article class="step step-2">
       <div class="step-head">
         <span class="step-no">② STEP 2</span>
-        <span class="lock-badge" id="badgeLock">🔒 ①번 먼저 눌러주세요</span>
-        <span class="lock-badge is-go" id="badgeGo" hidden>이제 누를 차례!</span>
       </div>
       <h2 class="step-title">Play 스토어에서 앱 설치</h2>
       <p class="step-desc">주차각 앱을 설치하면 1기 테스터로 바로 시작돼요.</p>
-      <a class="btn btn-secondary" id="step2Btn" href="https://play.google.com/store/apps/details?id=com.juchagak.app" target="_blank" rel="noopener" aria-disabled="true">
+      <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.juchagak.app" target="_blank" rel="noopener">
         Play 스토어에서 앱 설치 <span class="arrow" aria-hidden="true">↗</span>
       </a>
-      <p class="step-hint" id="lockHint" role="status" aria-live="polite" hidden>잠깐! ①번 &lsquo;테스터 그룹 가입하기&rsquo;를 먼저 눌러주세요. 그래야 스토어에서 앱이 보여요.</p>
-      <a class="btn-sub" id="subTestLink" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener" aria-disabled="true">웹에서 테스트 참여하기</a>
+      <a class="btn-sub" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener">웹에서 테스트 참여하기</a>
     </article>
-
-    <div class="skip-row">
-      <button type="button" class="skip-link" id="skipBtn">이미 그룹 가입을 마치셨나요? 바로 설치하기 →</button>
-    </div>
 
   </section>
 
@@ -516,82 +391,5 @@
   </footer>
 
 </main>
-<script>
-(function () {
-  var step1 = document.getElementById('step1Btn');
-  var step2 = document.getElementById('step2Btn');
-  var card2 = document.getElementById('step2Card');
-  var doneChip = document.getElementById('doneChip');
-  var badgeLock = document.getElementById('badgeLock');
-  var badgeGo = document.getElementById('badgeGo');
-  var step1Status = document.getElementById('step1Status');
-  var lockHint = document.getElementById('lockHint');
-  var skipBtn = document.getElementById('skipBtn');
-  var subTestLink = document.getElementById('subTestLink');
-  var unlocked = false;
-  var KEY = 'juchagak.test.step1';
-
-  function unlock(fromSkip) {
-    unlocked = true;
-    card2.classList.remove('is-locked', 'shake');
-    card2.classList.add('is-active');
-    step2.classList.remove('btn-secondary');
-    step2.classList.add('btn-primary');
-    step2.setAttribute('aria-disabled', 'false');
-    subTestLink.setAttribute('aria-disabled', 'false');
-    badgeLock.hidden = true;
-    badgeGo.hidden = false;
-    lockHint.hidden = true;
-    if (fromSkip) {
-      doneChip.hidden = false;
-      doneChip.textContent = '이미 가입하셨다면 ②번으로 →';
-    }
-  }
-
-  step1.addEventListener('click', function () {
-    doneChip.textContent = '✓ 완료';
-    doneChip.hidden = false;
-    step1Status.hidden = false;
-    unlock(false);
-    try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* noop */ }
-  });
-
-  function showLockHint() {
-    lockHint.hidden = false;
-    card2.classList.remove('shake');
-    void card2.offsetWidth;
-    card2.classList.add('shake');
-  }
-
-  step2.addEventListener('click', function (e) {
-    if (!unlocked) {
-      e.preventDefault();
-      showLockHint();
-    }
-  });
-
-  subTestLink.addEventListener('click', function (e) {
-    if (!unlocked) {
-      e.preventDefault();
-      showLockHint();
-    }
-  });
-
-  skipBtn.addEventListener('click', function () {
-    unlock(true);
-    step2.focus({ preventScroll: true });
-    step2.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-
-  try {
-    if (sessionStorage.getItem(KEY) === '1') {
-      doneChip.textContent = '✓ 완료';
-      doneChip.hidden = false;
-      step1Status.hidden = false;
-      unlock(false);
-    }
-  } catch (e) { /* noop */ }
-})();
-</script>
 </body>
 </html>
