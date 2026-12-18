@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>주차각 1기 테스터 초대 — 도착할 때 막히면 짜증 나니까.</title>
+<meta name="description" content="공연·행사장 입구 가장 가까운 주차장·입출구 안내 &amp; 쓰던 내비 바로 연결. 설치 후 14일 유지 시 향후 프리미엄 서비스 무료 혜택!" />
+<meta name="theme-color" content="#0A1320" />
+<meta name="color-scheme" content="dark" />
+<meta name="robots" content="noindex, follow" />
+<link rel="canonical" href="https://davidok7.github.io/juchagak/test/" />
+
+<!-- OG / 소셜 미리보기 (카카오톡·커뮤니티) -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="주차각" />
+<meta property="og:url" content="https://davidok7.github.io/juchagak/test/" />
+<meta property="og:title" content="주차각 1기 테스터 초대 — 도착할 때 막히면 짜증 나니까." />
+<meta property="og:description" content="공연·행사장 입구 가장 가까운 주차장·입출구 안내 &amp; 쓰던 내비 바로 연결. 설치 후 14일 유지 시 향후 프리미엄 서비스 무료 혜택!" />
+<meta property="og:image" content="https://davidok7.github.io/juchagak/assets/og_second_1024x500.png" />
+<meta property="og:image:width" content="1024" />
+<meta property="og:image:height" content="500" />
+<meta property="og:image:alt" content="도착할 때 막히면 짜증 나니까. — 주차각 1기 창립 테스터 20명 한정" />
+<meta property="og:locale" content="ko_KR" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="주차각 1기 테스터 초대 — 도착할 때 막히면 짜증 나니까." />
+<meta name="twitter:description" content="공연·행사장 입구 가장 가까운 주차장·입출구 안내 &amp; 쓰던 내비 바로 연결. 설치 후 14일 유지 시 향후 프리미엄 서비스 무료 혜택!" />
+<meta name="twitter:image" content="https://davidok7.github.io/juchagak/assets/og_second_1024x500.png" />
+
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/icon-gak-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="../assets/icon-gak-180.png" />
+
+<style>
+  :root {
+    --bg: #0A1320;
+    --panel: #111D2E;
+    --panel-2: #16243A;
+    --line: rgba(45, 212, 191, .22);
+    --line-soft: rgba(255, 255, 255, .09);
+    --mint: #2DD4BF;
+    --mint-strong: #14B8A6;
+    --mint-ink: #052E2B;
+    --text: #F4F8FC;
+    --sub: #A3B3C6;
+    --muted: #7C8DA3;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(120% 55% at 50% -10%, rgba(45, 212, 191, .16) 0%, rgba(45, 212, 191, 0) 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    letter-spacing: -.01em;
+    word-break: keep-all;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+
+  .page {
+    width: 100%;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: calc(14px + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));
+  }
+
+  /* 상단 브랜드 헤더 */
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px 12px;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    font-size: 19px;
+    letter-spacing: -.02em;
+  }
+  .brand-mark img {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    box-shadow: 0 0 0 1px rgba(45, 212, 191, .35);
+  }
+  .brand-mark .gak {
+    color: var(--mint);
+  }
+  .brand-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--mint);
+    background: rgba(45, 212, 191, .12);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 5px 10px;
+    white-space: nowrap;
+  }
+
+  /* 안내 타이틀 */
+  .hero {
+    padding: 6px 2px 14px;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: 25px;
+    line-height: 1.32;
+    font-weight: 800;
+    letter-spacing: -.03em;
+  }
+  .hero h1 em {
+    font-style: normal;
+    color: var(--mint);
+  }
+  .hero p {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: var(--sub);
+    line-height: 1.55;
+  }
+
+  /* 배너 포스터 */
+  .banner {
+    margin: 0 0 16px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .38);
+    background: #070D19;
+  }
+  .banner img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1024 / 500;
+    object-fit: cover;
+  }
+
+  /* 2단계 카드 */
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .step {
+    position: relative;
+    background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius);
+    padding: 16px 16px 15px;
+  }
+  .step.step-1 { border-color: var(--line); }
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 6px;
+  }
+  .step-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    color: var(--mint-ink);
+    background: var(--mint);
+    border-radius: 7px;
+    padding: 3px 8px;
+  }
+  .step-title {
+    margin: 0;
+    font-size: 17.5px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.3;
+  }
+  .step-desc {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: var(--sub);
+    line-height: 1.5;
+  }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 56px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    text-align: center;
+    transition: transform .08s ease, filter .15s ease;
+  }
+  .btn:active { transform: scale(.985); filter: brightness(.95); }
+  .btn:focus-visible { outline: 3px solid rgba(45, 212, 191, .55); outline-offset: 2px; }
+  .btn-primary {
+    color: var(--mint-ink);
+    background: linear-gradient(180deg, #4FE3D0 0%, var(--mint) 45%, var(--mint-strong) 100%);
+    box-shadow: 0 8px 22px rgba(20, 184, 166, .32), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .btn-secondary {
+    color: var(--text);
+    background: #1B2C44;
+    border: 1px solid rgba(45, 212, 191, .42);
+  }
+  .btn .arrow {
+    font-size: 15px;
+    opacity: .9;
+  }
+  .btn-sub {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin: 10px auto 0;
+    padding: 6px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mint);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .step-2 .btn-sub { display: flex; width: fit-content; }
+
+  /* 혜택 박스 */
+  .benefit {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 14px;
+    padding: 15px 15px;
+    border-radius: var(--radius);
+    background: linear-gradient(135deg, rgba(45, 212, 191, .16) 0%, rgba(45, 212, 191, .06) 100%);
+    border: 1px solid rgba(45, 212, 191, .38);
+  }
+  .benefit .gift {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    background: rgba(45, 212, 191, .18);
+    font-size: 19px;
+  }
+  .benefit p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: #DDEAF4;
+  }
+  .benefit strong {
+    color: var(--mint);
+    font-weight: 800;
+  }
+
+  /* 하단 */
+  .foot {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--sub);
+    text-align: center;
+  }
+  .foot-web {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line-soft);
+    background: rgba(255, 255, 255, .04);
+  }
+  .foot a.mail {
+    color: var(--mint);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .foot .copy {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="brand">
+    <a class="brand-mark" href="https://davidok7.github.io/juchagak/" aria-label="주차각 홈">
+      <img src="../assets/icon-gak-32.png" width="32" height="32" alt="" />
+      <span><span class="gak">주차</span>각</span>
+    </a>
+    <span class="brand-tag">1기 창립 테스터 참여 안내</span>
+  </header>
+
+  <section class="hero">
+    <h1>도착할 때 막히면,<br /><em>짜증 나니까.</em></h1>
+    <p>공연·행사장 입구 가장 가까운 주차장·입출구를 알려주고, 쓰던 내비로 바로 연결해 드려요. 아래 2단계만 따라 하면 돼요.</p>
+  </section>
+
+  <section class="banner" aria-label="주차각 1기 테스터 초대 포스터">
+    <img src="../assets/og_second_1024x500.png" width="1024" height="500" alt="도착할 때 막히면 짜증 나니까. 공연·행사장 입구 가장 가까운 주차장·입출구 안내, 쓰던 내비 바로 연결. 1기 창립 테스터 20명 한정, 향후 프리미엄 서비스 무료 혜택." />
+  </section>
+
+  <section class="steps" aria-label="참여 방법">
+
+    <article class="step step-1">
+      <div class="step-head">
+        <span class="step-no">STEP 1</span>
+      </div>
+      <h2 class="step-title">테스터 그룹 가입하기</h2>
+      <p class="step-desc">구글 계정 로그인 후 상단 <strong style="color:#DDEAF4">[그룹 가입]</strong>을 눌러주세요.</p>
+      <a class="btn btn-primary" href="https://groups.google.com/g/juchagak-testers" target="_blank" rel="noopener">
+        테스터 그룹 가입하기 <span class="arrow" aria-hidden="true">↗</span>
+      </a>
+    </article>
+
+    <article class="step step-2">
+      <div class="step-head">
+        <span class="step-no">STEP 2</span>
+      </div>
+      <h2 class="step-title">Play 스토어에서 앱 설치</h2>
+      <p class="step-desc">주차각 앱을 설치하면 1기 테스터로 바로 시작돼요.</p>
+      <a class="btn btn-secondary" href="https://play.google.com/store/apps/details?id=com.juchagak.app" target="_blank" rel="noopener">
+        Play 스토어에서 앱 설치 <span class="arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="btn-sub" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener">웹에서 테스트 참여하기</a>
+    </article>
+
+  </section>
+
+  <section class="benefit" aria-label="테스터 혜택">
+    <span class="gift" aria-hidden="true">🎁</span>
+    <p>설치 후 <strong>14일 유지</strong> 시 향후 프리미엄 유료 서비스 <strong>무료 혜택</strong>이 제공됩니다.</p>
+  </section>
+
+  <footer class="foot">
+    <a class="foot-web" href="https://davidok7.github.io/juchagak/" target="_blank" rel="noopener">웹 버전 먼저 둘러보기 <span aria-hidden="true">↗</span></a>
+    <span>문의 <a class="mail" href="mailto:davidok7@naver.com">davidok7@naver.com</a></span>
+    <span class="copy">주차각 · 공연·핫플 갈 때, 주차장 뺑뺑이 3초 컷</span>
+  </footer>
+
+</main>
+</body>
+</html>
