@@ -136,31 +136,24 @@
     object-fit: cover;
   }
 
-  /* 순서 안내 스트립 — 크고 선명하게 */
+  /* 순서 안내 스트립 — 한 줄로 짧게 */
   .guide {
     margin: 0 0 9px;
-    padding: 10px 12px;
+    padding: 10px 10px;
     border-radius: 13px;
     background: rgba(45, 212, 191, .14);
     border: 1.5px dashed rgba(45, 212, 191, .7);
+    text-align: center;
   }
   .guide p { margin: 0; }
   .guide strong {
     display: block;
-    font-size: 17.5px;
+    font-size: 16px;
     font-weight: 800;
-    line-height: 1.35;
+    line-height: 1.3;
     color: var(--mint);
-    letter-spacing: -.03em;
-  }
-  .guide .sub {
-    display: block;
-    margin-top: 2px;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.4;
-    color: #DCE9F4;
-    letter-spacing: -.02em;
+    letter-spacing: -.04em;
+    white-space: nowrap;
   }
 
   /* ①② 2단계 카드 */
@@ -329,8 +322,7 @@
 
   <section class="guide" aria-label="진행 순서 안내">
     <p>
-      <strong>👉 꼭 ①번부터 순서대로 눌러주세요!</strong>
-      <span class="sub">(① 그룹 가입을 먼저 안 하면 ② 스토어에서 앱이 안 보여요)</span>
+      <strong>👉 꼭 ①번 가입 후 ②번 설치를 눌러주세요!</strong>
     </p>
   </section>
 
