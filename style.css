@@ -53,15 +53,36 @@ button{font-family:var(--font)}
 }
 
 /* ---------------------------------------------------------------- 상단 바 */
+/*
+  v6.6.12 — 첫 화면(루트: 홈·우회·요금비교) 헤더를 3열 정중앙 구조로:
+    위 줄   [≡]              [각] 주차각              [온도] [ⓘ]
+    아래 줄                ● 방금 확인 HH:MM
+  좌우 열을 같은 1fr 로 잡아 브랜드가 화면 정중앙에 옵니다.
+  하위 화면(.app.sub — 거점 상세 등)은 뒤로가기 + 제목(왼쪽) + 방금 확인·온도·ⓘ(오른쪽) 한 줄 유지.
+*/
 .bar{
   flex:0 0 auto; position:relative; z-index:20;
   display:flex; align-items:center; gap:8px;
   padding:calc(8px + env(safe-area-inset-top)) 16px 8px;
-  /* v6.6.11 — 커진 브랜드(최대 36px)가 들어갈 높이. 하위 화면([각] 숨김)에서도 같은 높이 유지 */
   min-height:calc(52px + env(safe-area-inset-top));
   background:rgba(245,247,249,.9);
   -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
 }
+.app:not(.sub) .bar{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-areas:"left brand right" "live live live";
+  align-items:center; column-gap:6px; row-gap:2px;
+  padding:calc(3px + env(safe-area-inset-top)) 16px 3px;
+  min-height:0;
+}
+.app:not(.sub) .iconbtn.menu,
+.app:not(.sub) .back{grid-area:left; justify-self:start}
+.app:not(.sub) .brand{grid-area:brand; justify-self:center}
+.app:not(.sub) .hstat{grid-area:right; justify-self:end; margin-left:0}
+.app:not(.sub) .liveChip{grid-area:live; justify-self:center}
+.app.sub .liveChip{margin-left:auto}
+.app.sub .hstat{margin-left:0}
 .back{
   flex:0 0 auto; width:32px; height:32px; margin-left:-8px;
   display:grid; place-items:center;
@@ -70,15 +91,16 @@ button{font-family:var(--font)}
 }
 .back[hidden]{display:none}
 .back svg{width:22px; height:22px}
-/* v6.6.11 — 상단 브랜드 [각]·주차각을 한눈에 크게. 360px에서도 오른쪽 칩(방금 확인·온도·ⓘ)과
-   겹치거나 두 줄로 깨지지 않는 선에서 화면 폭에 비례해 키웁니다
-   (360 → 아이콘 32.4·글자 19.4 / 390 → 35.1·21.1 / 412 이상 → 36·23). */
+/* v6.6.12 — [각] 주차각을 헤더 정중앙에서 한 단계 더 크게
+   (360 → 아이콘 37.8·글자 22.7 / 390 → 41·24.6 / 412 이상 → 42·26).
+   하위 화면 제목(.app.sub)은 v6.6.11 크기(17~23px)를 그대로 둬서 긴 거점 이름도 잘리지 않게 합니다. */
 .brand{display:flex; align-items:center; gap:clamp(7px, 2vw, 9px); min-width:0}
-.brand .mark{width:clamp(28px, 9vw, 36px); height:clamp(28px, 9vw, 36px); display:block; flex:0 0 auto;
+.brand .mark{width:clamp(32px, 10.5vw, 42px); height:clamp(32px, 10.5vw, 42px); display:block; flex:0 0 auto;
   border-radius:22%; box-shadow:0 1px 2px rgba(13,27,42,.16)}
 .app.sub .brand .mark{display:none}
-.brandName{font-size:clamp(17px, 5.4vw, 23px); font-weight:800; letter-spacing:-.035em; line-height:1.15;
+.brandName{font-size:clamp(19px, 6.3vw, 26px); font-weight:800; letter-spacing:-.035em; line-height:1.15;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.app.sub .brandName{font-size:clamp(17px, 5.4vw, 23px)}
 .hstat{margin-left:auto; display:flex; align-items:center; gap:6px}
 .chip{
   display:inline-flex; align-items:center; gap:5px;
@@ -587,7 +609,9 @@ a.cta.ghost{border:1px solid #E9EFF4}
 
 /* 상단 바: ☰ + 브랜드 + 퀵액션 */
 .bar{gap:6px}
-.iconbtn.menu{margin-left:-6px}
+/* v6.6.12 — 햄버거는 v6.6.11 로고(32~36)와 어색하지 않을 만큼만 단정하게: 30 → 31~34px, 선은 살짝 또렷하게(2.3) */
+.iconbtn.menu{margin-left:-6px; width:clamp(30px, 8.6vw, 34px); height:clamp(30px, 8.6vw, 34px)}
+.iconbtn.menu svg{width:clamp(17px, 4.7vw, 19px); height:clamp(17px, 4.7vw, 19px)}
 .back{margin-left:-6px}
 .bar .brandName{font-weight:800}
 .app.sub .brand .mark{display:none}
@@ -1788,16 +1812,19 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 .nav3.home .navBtn>span:last-child{white-space:nowrap}
 
 /* --- 첫 화면 압축(홈에서만) --- */
-#app.home .filterBar{margin-top:3px}
-#app.home .pick .secHead{margin-bottom:4px}
-#app.home .pick .rail{padding-bottom:4px}
+/* v6.6.12 — 헤더가 3열 정중앙 + ● 방금 확인 줄로 ~22~25px 높아진 만큼 홈 여백에서 덜어
+   첫 화면(390×844: 신호등 + 내비 3종 + 지금 막히나요? 카드)이 v6.6.11과 똑같이 들어오게 유지합니다. */
+#app.home .scroll{padding-top:0}
+#app.home .filterBar{margin-top:2px}
+#app.home .pick .secHead{margin:1px 0 3px}
+#app.home .pick .rail{padding-bottom:3px}
 #app.home .venue{width:64px}
 #app.home .venue .th{width:64px; height:64px; border-radius:18px}
 #app.home .venue b{max-width:70px}
-#app.home .when{margin-top:2px}
-#app.home .when .secHead{margin:8px 0 6px}
+#app.home .when{margin-top:0}
+#app.home .when .secHead{margin:6px 0 5px}
 #app.home .date{height:40px; min-width:58px; padding:3px 9px}
-#app.home .heroCard{margin-top:6px}
+#app.home .heroCard{margin-top:4px}
 #app.home .heroCard .heroPhoto{height:104px}
 #app.home .heroCard.noLive .heroPhoto{height:92px}
 /* 사진 위 제목·배지가 겹치지 않게 홈에서만 살짝 줄입니다(이름·유형은 그대로 보입니다) */
@@ -1806,11 +1833,11 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 #app.home .heroCard .heroTitle p{margin-top:2px; font-size:10.5px}
 #app.home .heroCard .lvlBadge{top:8px; left:10px; height:25px; padding:0 10px; font-size:11px}
 #app.home .heroCard .lvlBadge i{width:6px; height:6px}
-#app.home .heroBody{padding-top:9px}
+#app.home .heroBody{padding-top:8px}
 #app.home .vFallback{margin-top:5px; padding:3px 7px}
 #app.home .verdict2 .light{padding:4px 0; gap:4px}
 #app.home .verdict2 .lamp{width:30px; height:30px}
-#app.home .jamNowCard{padding:9px 13px; margin-top:7px}
+#app.home .jamNowCard{padding:8px 13px; margin-top:6px}
 #app.home .jamTop{margin-bottom:6px}
 #app.home .jamBig{min-height:52px; padding:8px 12px}
 #app.home .jamMeta{margin-top:6px}

@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.11';
+const VERSION = 'v6.6.12';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1922,7 +1922,7 @@ function homeHTML(v) {
   return `
   ${filterBar(list)}
 
-  <section class="pick" style="margin-top:2px">
+  <section class="pick" style="margin-top:0">
     <div class="secHead"><h2>어디 가나요?</h2>
       <span class="secTag">좌우로 넘겨 보세요</span></div>
     <div class="rail" id="venueRail" role="group" aria-label="거점 선택">${venueChips(list, v)}</div>
