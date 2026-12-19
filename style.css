@@ -113,7 +113,7 @@ button{font-family:var(--font)}
 .chip.on .dot{background:var(--green); box-shadow:0 0 0 3px rgba(22,196,127,.18)}
 .chip.fail .dot{background:var(--amber); box-shadow:0 0 0 3px rgba(255,176,32,.18)}
 .chip.spin .dot{animation:pulse .9s infinite}
-.chip.wx{cursor:default; color:var(--ink); font-weight:800}
+.chip.wx{cursor:pointer; color:var(--ink); font-weight:800}
 .iconbtn{
   width:30px; height:30px; flex:0 0 auto;
   display:grid; place-items:center;
@@ -2313,3 +2313,50 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] .proCta,
 [data-theme="dark"] .proModal .cta:not(.ghost){background:var(--brand); color:#04211F}
 [data-theme="dark"] .proModal .cta.ghost{background:var(--soft); color:var(--ink); border-color:#2A3846}
+
+/* ============================================================ v6.6.19
+   제미나이 재검수 TOP 4 — 홈 CTA 위계 · 사전예약 모달 2줄 압축 · 종료 안내(모달 공통 폭) */
+/* ① 홈 CTA 위계: 내비 바로 연결(1순위) → 막힘 제보(보조, 한 단계 낮춤) → 만날 시간 공유(단일 공유) */
+#app.home .quickNav{
+  background:#fff; border:1.5px solid #9FDFD5;
+  box-shadow:0 6px 16px rgba(15,181,166,.12);
+}
+#app.home .quickNav .qnKick{color:#078078}
+#app.home .jamNowCard.inHero{
+  background:var(--soft); color:var(--ink2);
+  border:1px solid var(--line); box-shadow:none;
+  padding:8px 11px 7px;
+}
+#app.home .jamNowCard.inHero .jamLive{color:#0B8C82}
+#app.home .jamNowCard.inHero .jamLive i{width:6px; height:6px; background:#8FB3BB; box-shadow:none}
+#app.home .jamNowCard.inHero .jamBadge{background:#fff; color:var(--ink3); border:1px solid var(--line); font-weight:700}
+#app.home .jamNowCard.inHero .jamBadge.on{background:#E7FAF7; color:#0B8C82; border-color:#BFE9E2}
+#app.home .jamNowCard.inHero .jamBig{
+  min-height:40px; padding:6px 10px; border-radius:13px;
+  background:#fff; color:var(--ink); border:1px solid #D6E2E8;
+  box-shadow:none; font-size:12.5px; font-weight:800; letter-spacing:-.025em;
+}
+#app.home .jamNowCard.inHero .jamBig:active{transform:scale(.99); background:#F1F5F8}
+#app.home .jamNowCard.inHero .jamBig:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+#app.home .jamNowCard.inHero .jamMeta{margin-top:5px}
+#app.home .jamNowCard.inHero .jamCur{color:var(--ink3); font-weight:600}
+#app.home .jamNowCard.inHero .jamCur b{color:var(--ink2); font-weight:800}
+#app.home .jamNowCard.inHero .jamReset{height:26px; background:#fff; border-color:var(--line); color:var(--ink2)}
+[data-theme="dark"] #app.home .quickNav{background:linear-gradient(180deg,#12242E 0%,#101B24 100%); border-color:#2E5F5A; box-shadow:0 6px 16px rgba(0,0,0,.22)}
+[data-theme="dark"] #app.home .quickNav .qnKick{color:#5FE3D4}
+[data-theme="dark"] #app.home .jamNowCard.inHero{background:#101A24; border-color:#1E2D39}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamLive{color:#5FE3D4}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamLive i{background:#4A7A80}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamBadge{background:#0C151E; color:#8FA3B5; border-color:#1E2D39}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamBadge.on{background:rgba(37,205,188,.14); color:#9BF6EC; border-color:rgba(37,205,188,.35)}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamBig{background:#15222D; color:#D6E2EA; border-color:#263847}
+[data-theme="dark"] #app.home .jamNowCard.inHero .jamCur b{color:#B7CDD9}
+
+/* ② PRO 사전예약 모달 — 2줄 압축(가격 요약 + 작은 보조줄, 최상단 h2 '지금 0원 · 출시 시 알림') */
+.proPayBox{margin:2px 0 9px; padding:8px 11px}
+.proPriceNow{margin:0; font-size:11.5px; font-weight:900; color:#075E57; letter-spacing:-.02em; line-height:1.5; word-break:keep-all}
+.proTiny{margin:2px 0 0; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.45; word-break:keep-all}
+[data-theme="dark"] .proPriceNow{color:#7FE6D6}
+@media (max-width: 374px){
+  .proPriceNow{font-size:10.5px; letter-spacing:-.03em}
+}
