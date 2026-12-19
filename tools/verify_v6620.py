@@ -424,6 +424,11 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
     p17 = d17.path()
     ic17 = open(p17, encoding="utf-8", newline="").read() if p17 else ""
     page.wait_for_timeout(1800)
+    # Abacus 응답이 간혹 2초 넘게 걸려서 응답 기록이 늦게 도착 — 최대 6초까지 확인
+    for _ in range(12):
+        if any("save-ics" in h["url"] for h in hits17):
+            break
+        page.wait_for_timeout(500)
     ok("[LIVE] 실배포 '출발 D-1 알림 저장' → .ics 다운로드 · D-1(-P1D)·1시간 전(-PT60M)·출발 시각(PT0M) 알람 · 주차각 URL",
        d17.suggested_filename.endswith(".ics") and "BEGIN:VCALENDAR" in ic17 and "TRIGGER:-P1D" in ic17
        and "TRIGGER:-PT60M" in ic17 and "TRIGGER:PT0M" in ic17
