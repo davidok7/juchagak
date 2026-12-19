@@ -56,7 +56,9 @@ button{font-family:var(--font)}
 .bar{
   flex:0 0 auto; position:relative; z-index:20;
   display:flex; align-items:center; gap:8px;
-  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+  padding:calc(8px + env(safe-area-inset-top)) 16px 8px;
+  /* v6.6.11 — 커진 브랜드(최대 36px)가 들어갈 높이. 하위 화면([각] 숨김)에서도 같은 높이 유지 */
+  min-height:calc(52px + env(safe-area-inset-top));
   background:rgba(245,247,249,.9);
   -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
 }
@@ -68,10 +70,15 @@ button{font-family:var(--font)}
 }
 .back[hidden]{display:none}
 .back svg{width:22px; height:22px}
-.brand{display:flex; align-items:center; gap:7px; min-width:0}
-.brand .mark{width:26px; height:26px; display:block; flex:0 0 auto}
+/* v6.6.11 — 상단 브랜드 [각]·주차각을 한눈에 크게. 360px에서도 오른쪽 칩(방금 확인·온도·ⓘ)과
+   겹치거나 두 줄로 깨지지 않는 선에서 화면 폭에 비례해 키웁니다
+   (360 → 아이콘 32.4·글자 19.4 / 390 → 35.1·21.1 / 412 이상 → 36·23). */
+.brand{display:flex; align-items:center; gap:clamp(7px, 2vw, 9px); min-width:0}
+.brand .mark{width:clamp(28px, 9vw, 36px); height:clamp(28px, 9vw, 36px); display:block; flex:0 0 auto;
+  border-radius:22%; box-shadow:0 1px 2px rgba(13,27,42,.16)}
 .app.sub .brand .mark{display:none}
-.brandName{font-size:17px; font-weight:800; letter-spacing:-.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.brandName{font-size:clamp(17px, 5.4vw, 23px); font-weight:800; letter-spacing:-.035em; line-height:1.15;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .hstat{margin-left:auto; display:flex; align-items:center; gap:6px}
 .chip{
   display:inline-flex; align-items:center; gap:5px;
@@ -582,7 +589,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .bar{gap:6px}
 .iconbtn.menu{margin-left:-6px}
 .back{margin-left:-6px}
-.bar .brandName{font-weight:700}
+.bar .brandName{font-weight:800}
 .app.sub .brand .mark{display:none}
 
 /* 4탭 */
@@ -1913,6 +1920,7 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] body{background:#070C13}
 [data-theme="dark"] .app{box-shadow:0 0 0 1px rgba(255,255,255,.05), 0 30px 90px rgba(0,0,0,.62)}
 [data-theme="dark"] .bar{background:rgba(14,22,33,.9)}
+[data-theme="dark"] .brand .mark{box-shadow:0 0 0 1px rgba(234,241,247,.18), 0 2px 10px rgba(0,0,0,.45)}
 
 /* --- 밝은 고정 배경을 쓰던 면들 → 카드/소프트 */
 [data-theme="dark"] .chip,
