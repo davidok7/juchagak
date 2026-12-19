@@ -204,8 +204,9 @@ def main():
                                       timezone_id="Asia/Seoul")
             ctx.add_init_script("try { localStorage.setItem('juchagak.intro.v1', '2026-12-19'); } catch (e) {}")
             page = ctx.new_page()
-            reqs, ce = [], []
+            reqs, ce, badres = [], [], []
             page.on("request", lambda r: reqs.append(r.url) if "api.open-meteo.com" in r.url else None)
+            page.on("response", lambda r: badres.append((r.status, r.url)) if r.status >= 400 else None)
             page.on("console", lambda m: ce.append(f"{m.type}: {m.text}") if m.type == "error" else None)
             page.on("pageerror", lambda e: page_errors.append(str(e)))
             page.goto(base, wait_until="load")
@@ -244,10 +245,17 @@ def main():
                 if vid == "bexco":
                     page.screenshot(path=os.path.join(OUT, f"{tag}live_home_bexco.png"))
             coords_used = [venue_from_meteo_url(u) for u in reqs]
-            ok("[LIVE] 실배포에서 8개 거점 좌표 URL 각 1회(총 8) · 고정 신사동 좌표 0회 · 콘솔 오류 0",
+            # v6.6부터 있던 익명 'move-<거점>' 카운터(abacus.jasoncameron.dev/get/...)는 아직 없는 키에 404를 돌려주어
+            # 브라우저가 그 404를 콘솔에 찍습니다 — 이번 날씨 변경과 무관한 기존 동작이라 따로 셉니다.
+            abacus_bad = [b for b in badres if "abacus.jasoncameron.dev" in b[1]]
+            other_bad = [b for b in badres if "abacus.jasoncameron.dev" not in b[1]]
+            abacus_ce = [e for e in ce if "404" in e]
+            other_ce = [e for e in ce if e not in abacus_ce]
+            ok("[LIVE] 실배포에서 8개 거점 좌표 URL 각 1회(총 8) · 고정 신사동 좌표 0회 · 그 밖 콘솔 오류 0",
                len(reqs) == 8 and sorted(x for x in coords_used if x) == sorted(v[0] for v in VENUES)
-               and all(OLD_FIXED not in u for u in reqs) and not ce,
-               {"n": len(reqs), "coords": coords_used, "console": ce[:3], "rows": live_rows})
+               and all(OLD_FIXED not in u for u in reqs) and not other_ce and not other_bad,
+               {"n": len(reqs), "coords": coords_used, "console": ce[:3], "other_bad": other_bad[:5],
+                "abacus_404_기존": len(abacus_bad), "rows": live_rows})
             ok("[LIVE] 페이지 예외 0", not page_errors, page_errors[:3])
             console_errors.extend(ce)
             ctx.close()
