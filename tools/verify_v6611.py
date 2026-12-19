@@ -121,16 +121,15 @@ def main():
                     is_mobile=True, has_touch=True, user_agent=UA, locale="ko-KR",
                     timezone_id="Asia/Seoul", color_scheme=theme,
                     permissions=["clipboard-read", "clipboard-write"])
-                if not args.url:
-                    ctx.add_init_script("try { localStorage.setItem('juchagak.theme.v1', '\"%s\"'); } catch (e) {}" % theme)
-                    ctx.route("**/api/live", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(LIVE)))
-                    ctx.route("**/api/promo*", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
-                    ctx.route("**/api/anon*", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
-                    ctx.route("https://api.open-meteo.com/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(LIVE["weather"])))
-                    ctx.route("https://www.ksponco.or.kr/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps([{"parking_sum": 812}])))
-                    ctx.route("https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"status":"off","rows":[]}'))
-                    ctx.route("https://raw.githubusercontent.com/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"status":"off","rows":[]}'))
-                    ctx.route("https://abacus.jasoncameron.dev/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"value": 1}'))
+                ctx.add_init_script("try { localStorage.setItem('juchagak.theme.v1', '\"%s\"'); } catch (e) {}" % theme)
+                ctx.route("**/api/live", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(LIVE)))
+                ctx.route("**/api/promo*", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                ctx.route("**/api/anon*", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+                ctx.route("https://api.open-meteo.com/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(LIVE["weather"])))
+                ctx.route("https://www.ksponco.or.kr/**", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps([{"parking_sum": 812}])))
+                ctx.route("https://juchagak-seoul-proxy-848298983341.asia-northeast3.run.app/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"status":"off","rows":[]}'))
+                ctx.route("https://raw.githubusercontent.com/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"status":"off","rows":[]}'))
+                ctx.route("https://abacus.jasoncameron.dev/**", lambda r: r.fulfill(status=200, content_type="application/json", body='{"value": 1}'))
                 page = ctx.new_page()
                 ce = []
                 page.on("console", lambda m: ce.append(f"{m.type}: {m.text}") if m.type == "error" else None)
