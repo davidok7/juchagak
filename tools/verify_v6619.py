@@ -619,7 +619,7 @@ def main():
        and "proBenefitSub" not in pm_src and "PRO_PLAN.benefitFine" not in pm_src and "PRO_PLAN.testerNote" not in pm_src
        and "proBenefitHTML()" not in pm_src
        and "proBenefitHTML()" in appjs.split("function proCardHTML()")[1].split("function proMailto")[0],
-       {"modal": MODAL_HEAD in pm_src, "cardKeep": "proBenefitHTML()" in appjs})
+       {"planHead": "PRO_PLAN.modalHead" in pm_src, "cardKeep": "proBenefitHTML()" in appjs})
     ok("v6.6.19 정적: 시간대별 상태 문구 — preOpenInfo·verdictHead·basisLabel(pre) · home·상세 모두 verdictHead 사용 · peak 시각 HH:MM · 옛 '현재 ' 하드코딩 0",
        "function preOpenInfo(" in appjs and "function verdictHead(" in appjs and "ver.basis === 'pre'" in appjs
        and "beforeOpen" in appjs and "deepNight" in appjs and "beforeEvent" in appjs and "v.openFrom" in appjs
