@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.20';
+const VERSION = 'v6.6.21';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -137,6 +137,7 @@ const CONTACT_LABEL = 'Contact Us';
    v6.6.18 — '네, 닫아 주세요'가 앱 안 이전 화면(#/map 등)을 다시 열던 버그 수정(히스토리 칸 번호 i로 문서 전체를 건너뛰어 나가기).
    v6.6.19 — 제미나이 재검수 TOP 4(심야·개장 전 상태 문구 정합성 · 홈 CTA 위계 · 사전예약 모달 2줄 압축 · 종료 안내 순화) + 공유 문구 카카오맵 긴 URL 제거.
    v6.6.20 — 공유 딥링크(?v=<venue>&lot=<lot> → 해당 거점·주차장 선택/강조 + 내비 3종) + Play 공개 전환 스위치(PLAY_PUBLIC_RELEASE).
+   v6.6.21 — '지금 기능은 계속 무료 · 추가 기능만 PRO' 를 PRO 사전예약 카드·모달 첫머리에 명시 + 홈 '막힘 제보·익명' 카드·버튼을 v6.6.18 진한 네이비 + 민트 그라데이션으로 복원(중복 '일행에게 공유하기'는 뺀 상태 유지).
    이 모달(카카오·네이버·구글 간편가입으로 회원+사전예약 동시 처리)은 백엔드·OAuth 콘솔 설정 전까지 그대로 둡니다 —
    설정 없는 가짜 간편가입 버튼은 배포하지 않습니다.
    실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
@@ -147,6 +148,8 @@ const PRO_PLAN = {
   name: '주차각 프로',
   badge: 'PRO 사전예약',
   noPay: '지금은 결제되지 않아요 · 프로 기능 출시 전',
+  /* v6.6.21 — 'PRO'만 보고 지금 기능까지 유료로 바뀐다고 오해하지 않도록 카드·모달 첫머리에 크게 명시 */
+  keepFree: '지금 기능은 계속 무료 · 추가 기능만 PRO',
   benefit: '사전예약 · 프로 기능 출시 전 · 첫 1개월 무료 + 평생 30% 할인',
   price: '정가 연 12,900원 예상',
   price2: '얼리버드 연 9,000원 수준',
@@ -157,6 +160,7 @@ const PRO_PLAN = {
   submitLabel: '사전예약 — 첫 1개월 무료 + 얼리버드',
   /* v6.6.19 — 라이브 사전예약 모달 전용(2줄 압축): 최상단 '지금 0원 · 출시 시 알림' + 가격 요약 + 작은 보조줄 */
   modalHead: '지금 0원 · 출시 시 알림',
+  modalFree: '지금 쓰는 기능(지도·입구 추천·내비·요금비교·공유)은 계속 무료예요.',
   modalLead: '프로 기능 출시 전에 필요한 기능을 골라 주세요',
   modalPriceLine: '정가 연 12,900원 예상 → 얼리버드 평생 30% (연 9,000원 수준)',
   modalTiny: '1기 테스터 별도 무료 · 변동 가능',
@@ -404,6 +408,15 @@ function proFeatureLabels(picks) {
 function proBenefitHTML() {
   return escH(PRO_PLAN.benefit).replace(/^사전예약/, '<b class="proKey">사전예약</b>');
 }
+/* v6.6.21 — '지금 기능은 계속 무료'를 굵게, '· 추가 기능만 PRO'는 그대로 이어 붙입니다(innerText = PRO_PLAN.keepFree) */
+function proKeepFreeHTML() {
+  const parts = PRO_PLAN.keepFree.split(' · ');
+  return `<b>${escH(parts[0])}</b>` + (parts.length > 1 ? ' · ' + escH(parts.slice(1).join(' · ')) : '');
+}
+/* v6.6.21 — 모달 첫 줄 '지금 쓰는 기능(…)은 계속 무료예요.' 끝 구절만 굵게 */
+function proModalFreeHTML() {
+  return escH(PRO_PLAN.modalFree).replace('계속 무료예요.', '<b>계속 무료예요.</b>');
+}
 function proCardHTML() {
   return `<section class="proCard" aria-label="${escH(PRO_PLAN.name)} 사전예약 — ${escH(PRO_PLAN.noPay)}">
     <div class="proTop">
@@ -411,6 +424,7 @@ function proCardHTML() {
       <span class="proNoPay">${escH(PRO_PLAN.noPay)}</span>
     </div>
     <h3 class="proTitle">${escH(PRO_PLAN.cardTitle)}</h3>
+    <p class="proFreeNote">${proKeepFreeHTML()}</p>
     <p class="proFeat">${PRO_PLAN.features.map((f) => escH(f.label)).join(' · ')}</p>
     <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${proBenefitHTML()}</p>
     <p class="proFine">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} ${escH(PRO_PLAN.benefitFine)}</p>
@@ -447,6 +461,7 @@ function proModalFormHTML() {
   }).join('');
   return `
     <div class="mdHead"><span class="mdTag">사전예약 · ${escH(PRO_PLAN.name)}</span><h2>${escH(PRO_PLAN.modalHead)}</h2></div>
+    <p class="proFreeNow">${proModalFreeHTML()}</p>
     <div class="proBenefitBox proPayBox">
       <p class="proPriceNow">${escH(PRO_PLAN.modalPriceLine)}</p>
       <p class="proTiny">${escH(PRO_PLAN.modalTiny)}</p>
@@ -2920,7 +2935,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.20//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.21//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',

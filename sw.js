@@ -2,7 +2,7 @@
    · HTML/항해 요청: 네트워크 우선(항상 최신), 실패하면 캐시
    · 정적 파일: 캐시 우선 + 뒤에서 갱신(stale-while-revalidate)
    · 버전을 올리면 예전 캐시는 activate 에서 지웁니다. */
-const VERSION = 'juchagak-6.6.20';
+const VERSION = 'juchagak-6.6.21';
 const CORE = [
   './',
   'index.html',
