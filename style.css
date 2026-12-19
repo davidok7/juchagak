@@ -1481,8 +1481,28 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .dOpt.on{background:var(--brand); border-color:var(--brand); color:#fff}
 .dCta{display:grid; grid-template-columns:1fr 1fr; gap:7px}
 .dCta .cta{font-size:12.5px; padding:0 8px}
+.dCta .cta.wide{grid-column:1 / -1}
 .dNote{margin-top:8px; font-size:10.5px; line-height:1.55; color:var(--ink3); word-break:keep-all}
 .dEmpty{font-size:12px; font-weight:600; color:var(--ink3); padding:2px 0 4px; word-break:keep-all}
+
+/* ---------------------------------------- v6.6.17 동행자 공유("우리 몇 시에 만나?") */
+.meetShare{
+  display:flex; align-items:center; gap:10px; width:100%; margin-top:9px;
+  padding:9px 11px; border-radius:14px; cursor:pointer; text-align:left;
+  border:1px solid rgba(15,181,166,.34);
+  background:linear-gradient(100deg, rgba(15,181,166,.10), rgba(47,107,255,.07));
+  font-family:var(--font);
+}
+.meetShare:active{transform:scale(.99)}
+.msIco{flex:0 0 auto; width:32px; height:32px; border-radius:10px; display:grid; place-items:center;
+  background:#fff; font-size:15px; box-shadow:0 1px 3px rgba(13,27,42,.08)}
+.msT{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px}
+.msT b{font-size:12.5px; font-weight:900; color:var(--ink); letter-spacing:-.03em}
+.msT em{font-style:normal; font-size:10.5px; font-weight:600; color:var(--ink3);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.meetShare .ar{color:var(--ink3); font-weight:800}
+/* 홈 hero: 공유 버튼이 생기면 그 아래 CTA 여백을 원래 구분선 간격으로 되돌립니다 */
+.meetShare + .heroCta{margin-top:10px}
 
 /* 행사 줄의 알림 버튼 — 폭을 고정해 둘째 줄(회관·출처)과 자리를 다투지 않게 */
 .ev .evAl{
@@ -1580,7 +1600,21 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .dpStat{margin-top:8px; font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5}
 .dpStat b{color:var(--ink2); font-weight:800}
 .dpH{margin:14px 0 4px; font-size:12.5px; font-weight:900; letter-spacing:-.03em; color:var(--ink)}
+.dpIcsNote{margin:0 0 5px; font-size:10.5px; font-weight:600; color:var(--ink3); line-height:1.5; word-break:keep-all}
+.dpIcsNote b{color:#087F75; font-weight:800}
 .dpList{display:flex; flex-direction:column}
+/* v6.6.17 — 행사 줄마다 출발 D-1 알림(.ics) 바로 저장 버튼 */
+.dpRowItem{display:flex; align-items:center; gap:6px; border-top:1px solid var(--line)}
+.dpRowItem:first-child{border-top:0}
+.dpRowItem.on{background:#F3F7FF; border-radius:12px}
+.dpRowItem.on .dpD b{color:#23408F}
+.dpRowItem .dpItem{flex:1 1 auto; min-width:0; border-top:0}
+.dpIcs{
+  flex:0 0 auto; height:30px; padding:0 9px; border-radius:999px; cursor:pointer;
+  border:1px solid rgba(15,181,166,.42); background:#F1FBF9; color:#0B8C82;
+  font-family:var(--font); font-size:10.5px; font-weight:800; letter-spacing:-.02em; white-space:nowrap;
+}
+.dpIcs:active{background:var(--soft)}
 .dpItem{
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px;
   width:100%; padding:9px 2px; border:0; border-top:1px solid var(--line);
@@ -2018,6 +2052,14 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] .slBar{background:#24313C}
 [data-theme="dark"] .dpChip.on,
 [data-theme="dark"] .dpItem.on{background:rgba(125,163,255,.16); color:#DCE6FF}
+/* v6.6.17 — 동행자 공유 버튼·날짜 시트 D-1 저장 버튼(어두운 테마) */
+[data-theme="dark"] .dpRowItem{border-color:#273441}
+[data-theme="dark"] .dpRowItem.on{background:rgba(125,163,255,.16)}
+[data-theme="dark"] .dpRowItem.on .dpD b{color:#9FB8FF}
+[data-theme="dark"] .dpIcs{background:rgba(37,205,188,.16); color:#5FE3D4; border-color:rgba(37,205,188,.42)}
+[data-theme="dark"] .dpIcsNote b{color:#5FE3D4}
+[data-theme="dark"] .meetShare{background:linear-gradient(100deg, rgba(37,205,188,.14), rgba(47,107,255,.10)); border-color:rgba(37,205,188,.36)}
+[data-theme="dark"] .msIco{background:rgba(255,255,255,.08); box-shadow:none}
 [data-theme="dark"] .ngTag,
 [data-theme="dark"] .dtTag,
 [data-theme="dark"] .shTag,

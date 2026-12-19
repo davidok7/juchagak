@@ -1,4 +1,4 @@
-# 주차각 v6.6.16 — 테스터 초대 페이지 옛 문구('20명 한정') 제거·혜택 문구 통일 · 포스터 배지 정정
+# 주차각 v6.6.17 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) 접근성 · 익명 클릭 카운트
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,23 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.17에서 바뀐 것 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) · 익명 클릭 카운트
+
+제미나이 중간 점검(2026-12-20)의 바이럴·리텐션 추천 2종을 구현하고, 3월 범정부 공공데이터 창업경진대회 증빙 지표로 **익명 클릭 카운트**(개인정보 없음)를 붙였습니다. 기존 PRO 사전예약 모달·테스터 초대 페이지·테스터 구분은 그대로입니다.
+
+| 항목 | 내용 |
+|---|---|
+| 동행자 공유 버튼 | 홈 hero(행사 줄 바로 아래)와 상세 상단에 **`📤 만날 시간 공유`** 카드형 버튼(`.meetShare`, 부제 `우리 몇 시에 만나? · 추천 주차·입차 시각`). 첫 화면(390×844) 위쪽 3열 헤더·신호등·내비 3종·`지금 막히나요?` 카드는 그대로 두고 스크롤 아래에 배치 · 행사 당일 출발 카드에도 `📤 만날 시간 공유` 버튼 |
+| 공유 카드 내용 | `🗓 우리 몇 시에 만나? — {거점}` · `🚗 추천 주차: {입구 · 주차장 · 도보 N분}` · `⏰ 입차 목표: HH:MM (행사 N시간 전)`(출발지 등록 시 `출발 HH:MM` 병기) · `🎤 행사: {제목} ({날짜} {요일} {시작}~{종료} · {회관})` · `🧭 내비 링크: https://map.kakao.com/link/to/…` · `📍 주차각: https://davidok7.github.io/juchagak/` — 행사 없는 날은 `📅 날짜: … · 잡힌 행사 없음` + `⏰ 입차 목표: 하루 종일 여유로워요` |
+| 공유 동작 | Web Share API(`navigator.share`) 지원 기기에서는 바로 OS 공유창 · 미지원 기기에서는 **클립보드 복사 + 토스트**(`동행자 공유 카드 복사 완료! 카톡·문자에 붙여넣기 하세요`). `navigator.share` 사용자가 취소(`AbortError`)하면 아무 일도 하지 않음 |
+| 출발 D-1 알림(.ics) 접근성 | 기존 `.ics` 출발 알림을 다듬어 **`📅 출발 D-1 알림 저장`**(행사 당일 출발 카드, 전체 폭 기본 버튼)으로 라벨 변경 · 상세 `행사` 카드의 행사 줄 버튼 `알림` → **`D-1 알림`**(46px 고정·잘림 0 유지) · **`📅 다른 날짜` 시트의 다가오는 행사마다 `📅 D-1 저장` 버튼**(시트를 닫지 않고 바로 저장) · 안내 문구도 `하루 전(D-1)·1시간 전·출발 시각`으로 정확히 |
+| .ics 내용 | 행사 날짜(`YYYY-MM-DD (요일)`)·목표 입차(추천 입차 시각)·출발 시각·예상 만차·추천 진입·우회 주차장·주차각 링크 + **VALARM 3개**: `TRIGGER:-P1D`(하루 전 `내일 …`) · `TRIGGER:-PT60M`(1시간 전 — 출발지 미등록 시 `1시간 뒤 입차 목표`, 등록 시 `1시간 뒤 출발`) · `TRIGGER:PT0M`(출발 시각 `지금 출발할 시간이에요`). DTSTART=출발 시각(출발지 등록 시) 또는 입차 목표 시각. `PRODID:-//juchagak//v6.6.17//KO` |
+| 익명 클릭 카운트(증빙 지표) | 기존 `Abacus` 패턴(`/hit` 만 호출, 개인정보 없음)으로 **`share-companion`** (동행자 공유 클릭) · **`save-ics`** (출발 D-1 알림 저장 클릭)를 `juchagak-v66` 네임스페이스에 적재 — GitHub Pages `https://abacus.jasoncameron.dev/hit/juchagak-v66/{key}`, 로컬·미니앱 백엔드는 `POST api/anon {"key":"…"}`. `anonBump()` 는 non-blocking 이라 서버가 실패해도 공유·저장은 그대로 되고 `localStorage` pending 에 쌓임 |
+| 버전·캐시 | v6.6.17 (`?v=6.6.17`, OG `?v=6617`, `sw.js` `juchagak-6.6.17`, manifest `6.6.17`, `terms.html`·`privacy.html` `legal.js?v=6.6.17`, `test/index.html` 포스터 토큰 `?v=6.6.17`) · TWA `.aab` 재빌드 불필요 |
+| 홍보 포스터 사본 배지 통일 | 옛 `20명 한정` 배지가 남아 있던 사본 4종+미니앱 사본 4장을 통일 문구 **`1기 테스터 · 기간 내 참여 후 14일 유지 시 무료 혜택`**으로 교체 — `downloads/juchagak_promo_poster/`(`gemini_second_1024x500.png`= `assets/og_second_1024x500.png` 와 동일 파일 · `gemini_store_1024x500_v2.png` · `gemini_sns_v2.png` · `gemini_second_sns.png`) · `mini-apps/juchagak-ops/`(`poster_second_store.png` · `poster_store.png` · `poster_sns.png` · `poster_second_sns.png`, 관제판 미니앱 재업로드·검증) · 원본 백업 `.tmp/poster_backup_20261220/` · `work/build_v2.py`·`build_second.py` 문구 상수 갱신 |
+| 시험 | `tools/verify_v6617.py` — 로컬 **140/140 통과**(v6.6.16 검사 116개 + v6.6.17 검사 24개: 정적 4 · 390×844 렌더/흐름 19 · 실패 폴백 1) · 실배포 `--url https://davidok7.github.io/juchagak/` 결과는 아래 배포 기록 참고 |
+| 스크린샷 | `downloads/juchagak_v6617_home.png` · `juchagak_v6617_meet_share.png` · `juchagak_v6617_companion_toast.png` · `juchagak_v6617_depart.png` · `juchagak_v6617_events.png` · `juchagak_v6617_datepick.png` · `juchagak_v6617_live_home.png` · 변경 전 `juchagak_v6617_before_*.png` · 포스터 배지 비교 `juchagak_v6617_poster_badges_before_after.png` · 전체 `downloads/juchagak_v6617_verify/` |
 
 ## v6.6.16에서 바뀐 것 — 테스터 초대 페이지 옛 문구('20명 한정') 제거·혜택 문구 통일 · 포스터 배지 정정
 

@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.16';
+const VERSION = 'v6.6.17';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -120,6 +120,7 @@ const CONTACT_LABEL = 'Contact Us';
    v6.6.15 — 시점 문구를 '프로 기능 출시 전'으로 정확히 적고 불필요한 표현을 덜어 내고,
    '사전예약'을 카드 제목·혜택 맨 앞에 크게, 가격은 연간 패스 기준(연 12,900원→9,000원 예상).
    v6.6.16 — 테스터 초대 페이지(test/)의 옛 '20명 한정' 문구를 뺄 때 함께 올린 버전.
+   v6.6.17 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) 접근성 · 익명 클릭 카운트 추가.
    이 모달(카카오·네이버·구글 간편가입으로 회원+사전예약 동시 처리)은 백엔드·OAuth 콘솔 설정 전까지 그대로 둡니다 —
    설정 없는 가짜 간편가입 버튼은 배포하지 않습니다.
    실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
@@ -1215,6 +1216,22 @@ function anonCommit(key) {
     return anonCached(key);
   }).catch(() => anonCached(key));
 }
+/* v6.6.17 — 기능 클릭 익명 카운트(3월 공공데이터 대회 증빙 지표: 동행자 공유·D-1 알림 저장).
+   기존 pro-preorder 와 같은 /hit 패턴(개인 정보 없이 키만 올림)이고, 실패해도 사용자 동작을 막지 않습니다. */
+const COMPANION_ANON_KEY = 'share-companion';
+const ICS_ANON_KEY = 'save-ics';
+function anonBump(key) {
+  if (!state.anon) state.anon = { remote: {}, pending: {} };
+  state.anon.pending[key] = (Number(state.anon.pending[key]) || 0) + 1;
+  saveAnon();
+  return anonHitRemote(key).then((val) => {
+    if (val == null) throw new Error('no value');
+    state.anon.remote[key] = Math.max(Number(state.anon.remote[key]) || 0, Number(val) || 0);
+    state.anon.pending[key] = Math.max(0, (Number(state.anon.pending[key]) || 0) - 1);
+    saveAnon();
+    return { ok: true, count: state.anon.remote[key] };
+  }).catch(() => ({ ok: false, count: anonCached(key) }));
+}
 /* 누적 클릭 수는 시간창·중복 방지가 없는 집계라 사람 수로 읽히는 문구를 쓰지 않습니다.
    우회 전환이 적용된 카드에는 사실 그대로 '입출구 분산 안내가 적용된 대체 주차장입니다'만 보여 줍니다. */
 const ANON_APPLIED_TEXT = '입출구 분산 안내가 적용된 대체 주차장입니다';
@@ -1789,6 +1806,68 @@ function copyShareText() {
   copyText(text).then((ok) => toast(ok ? '복사 완료! 카톡·문자에 붙여넣기 하세요' : '본문을 길게 눌러 복사해 주세요'));
 }
 
+/* --- v6.6.17 동행자 공유 카드 — "우리 몇 시에 만나?" ----------------------
+   지금 고른 거점·행사(있으면)·추천 주차(입구·주차장)·입차 목표 시각·내비 링크를
+   카톡·문자에 바로 붙여넣을 수 있는 한 장 요약으로 만듭니다.
+   Web Share API 를 쓰고, 지원하지 않는 기기에서는 클립보드 복사 + 토스트로 안내합니다. */
+function walkTextOf(v) {
+  const mv = mven(v);
+  const s3 = String((((mv.steps || [])[2]) || {}).s || '');
+  const wm = s3.match(/도보\s*\d+\s*분/);
+  return wm ? wm[0].replace(/\s+/g, ' ') : '';
+}
+function mainEventOf(v, date) {
+  const evs = eventsOn(v, date);
+  return evs.length ? evs.slice().sort((a, b) => (Number(b.cars) || 0) - (Number(a.cars) || 0))[0] : null;
+}
+function buildCompanionShare(v) {
+  const date = state.date || isoDate();
+  const ev = mainEventOf(v, date);
+  const entry = activeEntryPlan(v);
+  const plan = ev ? departPlan(v, date, ev) : null;
+  const ver = ev ? null : computeVerdict(v, date);
+  const target = plan ? plan.arriveBy : (ver ? ver.arrive : null);
+  const leave = plan ? plan.leave : null;
+  const u = navUrls(entry.name, entry.lat, entry.lng);
+  const walk = walkTextOf(v);
+  const when = `${md(date)} ${dayOf(date)}요일`;
+  const lines = [`🗓 우리 몇 시에 만나? — ${v.name}`, ''];
+  lines.push(`🚗 추천 주차: ${entry.pair}${walk ? ' · ' + walk : ''}`);
+  if (target != null) {
+    lines.push(`⏰ 입차 목표: ${hhmm(target)}${leave != null ? ' (출발 ' + hhmm(leave) + ')' : ''}${plan ? ' · 행사 ' + Math.round((plan.start - target) / 30) / 2 + '시간 전' : ''}`);
+  } else {
+    lines.push('⏰ 입차 목표: 하루 종일 여유로워요 — 편한 시간에 입차하세요');
+  }
+  if (ev) lines.push(`🎤 행사: ${ev.title} (${when} ${ev.start}~${ev.end || ''}${ev.hall ? ' · ' + ev.hall : ''})`);
+  else lines.push(`📅 날짜: ${when} · 잡힌 행사 없음`);
+  lines.push(`🧭 내비 링크: ${u.web}`);
+  lines.push(`📍 주차각: ${SHARE_APP_URL}`);
+  return { title: `주차각 — 우리 몇 시에 만나? (${v.name})`, text: lines.join('\n'), url: SHARE_APP_URL, venue: v };
+}
+function copyCompanionShare(info) {
+  copyText(info.text).then((ok) => toast(ok
+    ? '동행자 공유 카드 복사 완료! 카톡·문자에 붙여넣기 하세요'
+    : '복사가 막혔어요 — 화면에서 길게 눌러 복사해 주세요'));
+  return info;
+}
+function shareCompanion() {
+  const v = venue();
+  const info = buildCompanionShare(v);
+  state.companionInfo = info;
+  anonBump(COMPANION_ANON_KEY);          /* 익명 클릭 카운트 — 실패해도 공유는 그대로 진행 */
+  if (navigator.share) {
+    try {
+      const p = navigator.share({ title: info.title, text: info.text });
+      if (p && p.catch) p.catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        copyCompanionShare(info);
+      });
+      return info;
+    } catch (e) { /* 미지원 → 복사 폴백 */ }
+  }
+  return copyCompanionShare(info);
+}
+
 /* --------------------------------------------------------------- 실시간 */
 function normalizeKmaWeather(kma) {
   if (!kma || !kma.hours) return null;
@@ -2190,6 +2269,15 @@ function filterBar(list) {
   </div>`;
 }
 
+/* v6.6.17 — 동행자 공유 버튼: "우리 몇 시에 만나?" 요약 카드를 한 번에 보냅니다. */
+function meetShareHTML(v) {
+  return `<button class="meetShare" type="button" data-act="companion" aria-label="${escH(v.name)} 만날 시간 동행자에게 공유 — 우리 몇 시에 만나? 요약 카드 보내기">
+    <span class="msIco" aria-hidden="true">📤</span>
+    <span class="msT"><b>만날 시간 공유</b><em>우리 몇 시에 만나? · 추천 주차·입차 시각</em></span>
+    <span class="ar">›</span>
+  </button>`;
+}
+
 /* --------------------------------------------------------------- 홈 화면 */
 function homeHTML(v) {
   const st = statusNow(v, state.date);
@@ -2248,6 +2336,7 @@ function homeHTML(v) {
       ${quickNavHTML(v)}
       ${blockedNowHTML(v, true)}
       ${eventStrip(v, state.date, ver)}
+      ${meetShareHTML(v)}
       <div class="heroCta">
         <button class="cta" type="button" data-act="page" data-route="venue">상세 동선·요금 보기</button>
         <button class="cta ghost" type="button" data-act="page" data-route="map">지도로 보기</button>
@@ -2379,6 +2468,7 @@ function venueHTML(v) {
     </div>
     ${liveFallbackNote(st)}
     ${eventStrip(v, state.date, ver)}
+    ${meetShareHTML(v)}
   </section>
 
   ${blockedNowHTML(v)}
@@ -2523,10 +2613,10 @@ function eventsHTML(v) {
       <span class="t">${e.start}~${e.end}</span>
       <span class="n" title="${escH(e.title)}">${escH(e.title)}</span>
       <button class="evAl" type="button" data-act="alarm" data-d="${e.date}" data-i="${i}"
-        aria-label="${escH(e.title)} 행사 전 출발 알림 받기">알림</button>
+        aria-label="${escH(e.title)} 출발 D-1 알림(.ics) 저장">D-1 알림</button>
       <span class="h">${escH(e.hall)}${tag(e.src)}${e.timeEstimated ? ' · 운영시간 추정' : ''}</span>
     </div>`).join('') + `<p class="b4n" style="margin-top:8px">${(mven(v).evNote) || ''}${kNote}</p>
-    <p class="evHint">행사마다 [알림]을 누르면 <b>캘린더(.ics) 파일</b>이 저장됩니다 — 폰 캘린더에 넣으면 화면을 닫아도 하루 전·출발 시각에 알려 줍니다.</p>`;
+    <p class="evHint">행사마다 [D-1 알림]을 누르면 <b>캘린더(.ics) 파일</b>이 저장됩니다 — 티켓 예매 직후 저장해 두면 폰 캘린더가 하루 전(D-1)·1시간 전·출발 시각에 알려 줍니다.</p>`;
 }
 
 /* ============================================================== 2단계 기능
@@ -2612,7 +2702,9 @@ function departPlan(v, date, ev) {
   };
 }
 
-/* .ics — 폰 캘린더에 들어가면 화면을 닫아도 행사 전날/당일 알림이 옵니다. */
+/* .ics — 폰 캘린더에 들어가면 화면을 닫아도 행사 전날/당일 알림이 옵니다.
+   v6.6.17 — '티켓 예매 직후' 흐름: 행사 날짜·도착 목표(추천 입차 시각)·출발 시각을 담고,
+   알림을 하루 전(D-1) · 1시간 전 · 출발 시각 3번 울리게 합니다. */
 function icsStamp(d, min) {
   const dt = new Date(d + 'T00:00:00');
   dt.setMinutes(min);
@@ -2624,19 +2716,28 @@ function icsEscape(s) {
 function icsText(v, date, ev, plan) {
   const dep = plan.leave != null ? plan.leave : plan.arriveBy;
   const endMin = dep + 30;
+  const when = `${date} (${dayOf(date)})`;
+  const leadH = Math.round((plan.start - plan.arriveBy) / 60 * 10) / 10;
   const desc = [
     `행사: ${ev.title} (${ev.hall || v.name})`,
-    `행사 시작: ${ev.start}~${ev.end || ''}`,
-    `목표 도착: ${hhmm(plan.arriveBy)} (행사 ${Math.round((plan.start - plan.arriveBy) / 60 * 10) / 10}시간 전)`,
+    `행사 날짜: ${when} ${ev.start}~${ev.end || ''}`,
+    `목표 입차: ${hhmm(plan.arriveBy)} (행사 ${leadH}시간 전)`,
+    plan.leave != null ? `출발 시각: ${hhmm(plan.leave)}` : '',
     plan.tr ? `이동: 약 ${plan.tr.min}분${plan.tr.assumed ? ' (선택한 거리 기준)' : ' (등록한 출발지 · 직선거리 기반 추정)'}` : '이동 시간: 미등록 — 앱에서 출발지를 등록하면 시각이 자동으로 맞춰집니다',
     `예상 만차: ${plan.fullHour != null ? hhmm(plan.fullHour * 60 + 30) : plan.peakHour != null ? hhmm(plan.peakHour * 60 + 30) + ' 최고 ' + plan.peakPct + '%' : '–'}`,
     `추천 진입: ${plan.gate}`,
     plan.alt ? `우회 주차장: ${plan.alt}` : '',
+    '출발 D-1 알림: 하루 전(D-1) · 1시간 전 · 출발 시각에 캘린더가 알려 줍니다',
     `주차각 바로 열기: ${APP_URL}`
   ].filter(Boolean).join('\n');
   const uid = `juchagak-${v.id}-${date.replace(/-/g, '')}-${String(ev.start || '0000').replace(':', '')}@juchagak`;
+  const alarmD1 = `내일 ${ev.title} — ${v.name} · ${hhmm(dep)} 출발 · ${hhmm(plan.arriveBy)} 입차 목표 · ${plan.gate}`;
+  const alarm1h = plan.leave != null
+    ? `1시간 뒤 ${hhmm(dep)} 출발 — ${v.name} ${ev.title} · ${plan.gate}`
+    : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
+  const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.5//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.17//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -2645,13 +2746,17 @@ function icsText(v, date, ev, plan) {
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
     `DTSTART;TZID=Asia/Seoul:${icsStamp(date, dep)}`,
     `DTEND;TZID=Asia/Seoul:${icsStamp(date, endMin)}`,
-    `SUMMARY:${icsEscape('🚗 지금 출발 — ' + v.name + ' ' + ev.title)}`,
+    `SUMMARY:${icsEscape('🚗 ' + hhmm(dep) + ' 출발 — ' + v.name + ' ' + ev.title)}`,
     `LOCATION:${icsEscape(v.name + ' ' + (ev.hall || '') + ' · ' + plan.gate)}`,
     `DESCRIPTION:${icsEscape(desc)}`,
     `URL:${APP_URL}`,
-    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY',
-    `DESCRIPTION:${icsEscape('주차각 — ' + v.name + ' 행사 출발할 시간이에요')}`,
-    'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D',
+    `DESCRIPTION:${icsEscape(alarmD1)}`, 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT60M',
+    `DESCRIPTION:${icsEscape(alarm1h)}`, 'END:VALARM',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M',
+    `DESCRIPTION:${icsEscape(alarmNow)}`, 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR', ''
   ].join('\r\n');
 }
 function saveIcs(name, text) {
@@ -2911,10 +3016,11 @@ function departCardHTML(v) {
     <p class="dMeta">행사 ${Math.round((plan.start - plan.arriveBy) / 30) / 2}시간 전 도착 기준 · 예상 만차 ${fullTxt} · 추천 진입 ${escH(plan.gate)}${plan.alt ? ' · 우회 ' + escH(plan.alt) : ''}</p>
     ${opts}
     <div class="dCta">
-      <button class="cta" type="button" data-act="ics" data-d="${next.date}" data-i="${eventsOn(v, next.date).indexOf(next.ev)}">📅 캘린더에 저장</button>
+      <button class="cta wide" type="button" data-act="ics" data-d="${next.date}" data-i="${eventsOn(v, next.date).indexOf(next.ev)}">📅 출발 D-1 알림 저장</button>
       <button class="cta ghost" type="button" data-act="notify" data-d="${next.date}" data-i="${eventsOn(v, next.date).indexOf(next.ev)}">🔔 이 기기 알림</button>
+      <button class="cta ghost" type="button" data-act="companion">📤 만날 시간 공유</button>
     </div>
-    <p class="dNote">캘린더(.ics)에는 출발 시각·예상 만차·추천 진입·우회 주차장·주차각 링크가 함께 들어갑니다. 이동 시간은 ${tr && !tr.assumed ? '등록한 출발지에서 직선거리로 추정' : '선택한 거리 기준'}이고 실주행 안내가 아닙니다.</p>
+    <p class="dNote">출발 D-1 알림(.ics)에는 행사 날짜·도착 목표·출발 시각·예상 만차·추천 진입·우회 주차장·주차각 링크가 들어가고, 폰 캘린더에 넣으면 하루 전(D-1)·1시간 전·출발 시각에 알려 줍니다. 이동 시간은 ${tr && !tr.assumed ? '등록한 출발지에서 직선거리로 추정' : '선택한 거리 기준'}이고 실주행 안내가 아닙니다.</p>
   </section>`;
 }
 
@@ -2986,15 +3092,19 @@ function openDatePick() {
     </div>
     <div class="dpStat">${all ? `행사가 있는 날 <b>${days.length}일</b> · 일정 <b>${all}건</b> (오늘부터 ${DATE_SPAN_DAYS}일)` : `앞으로 ${DATE_SPAN_DAYS}일 안에 잡힌 행사가 없어요 — 평시 혼잡 기준으로 보여 드립니다.`}</div>
     ${rows.length ? `<h3 class="dpH">다가오는 행사</h3>
+    <p class="dpIcsNote">티켓 예매 직후 — 오른쪽 <b>📅 D-1 저장</b>을 누르면 그 행사의 출발 D-1 알림(.ics)을 바로 캘린더에 저장합니다.</p>
     <div class="dpList" role="list">${rows.map((d) => {
     const e0 = d.evs[0];
     const more = d.evs.length > 1 ? `외 ${d.evs.length - 1}건` : '';
     const on = d.date === state.date;
-    return `<button class="dpItem${on ? ' on' : ''}" type="button" role="listitem" data-mact="date-jump" data-d="${d.date}" aria-label="${md(d.date)} ${dayOf(d.date)}요일 ${escH(e0.title)} 보기">
+    return `<div class="dpRowItem${on ? ' on' : ''}" role="listitem">
+      <button class="dpItem" type="button" data-mact="date-jump" data-d="${d.date}" aria-label="${md(d.date)} ${dayOf(d.date)}요일 ${escH(e0.title)} 보기">
         <span class="dpD"><b>${md(d.date)}</b><em>${dayOf(d.date)}</em></span>
         <span class="dpT"><b>${escH(e0.title)}</b><em>${e0.start}${e0.end ? '~' + e0.end : ''}${e0.hall ? ' · ' + escH(e0.hall) : ''}${more ? ' · ' + more : ''}</em></span>
         <span class="ar">›</span>
-      </button>`;
+      </button>
+      <button class="dpIcs" type="button" data-mact="date-ics" data-d="${d.date}" data-i="0" aria-label="${md(d.date)} ${dayOf(d.date)}요일 ${escH(e0.title)} 출발 D-1 알림 저장">📅 D-1 저장</button>
+    </div>`;
   }).join('')}</div>
     ${days.length > rows.length ? `<p class="mdFine">아래로 더 있습니다 — 달력에서 직접 고르거나 ${monthLabel(monthOf(days[rows.length].date))} 바로가기를 눌러 주세요.</p>` : ''}`
     : `<p class="mdFine">이 거점은 공연·전시·축제 일정이 아직 수집되지 않았습니다. 행사가 잡히면 하루 두 번 자동으로 받아 반영합니다.</p>`}
@@ -3032,6 +3142,7 @@ function makeAlarm(dayStr, idx, wantNotify) {
   const text = icsText(v, date, ev, plan);
   const fname = `juchagak-${v.id}-${date.replace(/-/g, '')}-${String(ev.start || '').replace(':', '')}.ics`;
   rememberAlarm(v, date, ev, plan);
+  anonBump(ICS_ANON_KEY);   /* 출발 D-1 알림(.ics) 저장 클릭 — 익명 카운트(실패해도 저장은 계속) */
   if (wantNotify) {
     /* ≡ 메뉴 › 푸시 알림 › 출발 알림이 꺼져 있으면 권한을 묻지 않고 캘린더 파일만 저장합니다. */
     if (!notifyPrefs().depart) {
@@ -3050,7 +3161,7 @@ function makeAlarm(dayStr, idx, wantNotify) {
     return;
   }
   const ok = saveIcs(fname, text);
-  toast(ok ? '캘린더 파일을 저장했어요 — 열어서 추가해 주세요' : '저장이 막혔어요. 브라우저에서 다시 시도해 주세요');
+  toast(ok ? '출발 D-1 알림 파일을 저장했어요 — 캘린더에 추가해 주세요' : '저장이 막혔어요. 브라우저에서 다시 시도해 주세요');
 }
 
 /* 공식 슬로건 한 벌 — 첫 실행 안내 카드·ⓘ 정보 시트 상단·설명 문구가 같은 모양을 씁니다.
@@ -4615,6 +4726,7 @@ function runAction(act, el) {
     clearActiveDetour(venue()); clearBlocked(venue()); render(null); toast('원래 추천으로 되돌렸어요'); return;
   }
   if (act === 'share') { doShare(el.dataset.mode || 'default'); return; }
+  if (act === 'companion') { shareCompanion(); return; }
   if (act === 'pro') { openProModal(); return; }
 }
 
@@ -4763,6 +4875,7 @@ function boot() {
     if (k === 'exit-yes') { closeExitAndLeave(); return; }
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
     if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
+    if (k === 'date-ics') { makeAlarm(a.dataset.d, a.dataset.i, false); return; }
     if (k === 'promo-hide') { markPromo(false, true); modalClose(); return; }
     if (k === 'nav-go') {
       const info = state.pendingNav;
