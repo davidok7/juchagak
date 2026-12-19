@@ -42,7 +42,7 @@
     --text: #F4F8FC;
     --sub: #A3B3C6;
     --muted: #7C8DA3;
-    --radius: 16px;
+    --radius: 14px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
@@ -66,7 +66,7 @@
     width: 100%;
     max-width: 460px;
     margin: 0 auto;
-    padding: calc(10px + env(safe-area-inset-top)) 16px calc(22px + env(safe-area-inset-bottom));
+    padding: calc(8px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom));
   }
 
   /* 상단 브랜드 헤더 */
@@ -75,19 +75,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 0 2px 8px;
+    padding: 0 2px 5px;
   }
   .brand-mark {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     font-weight: 800;
-    font-size: 18px;
+    font-size: 17.5px;
     letter-spacing: -.02em;
   }
   .brand-mark img {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 8px;
     box-shadow: 0 0 0 1px rgba(45, 212, 191, .35);
   }
@@ -99,30 +99,32 @@
     background: rgba(45, 212, 191, .12);
     border: 1px solid var(--line);
     border-radius: 999px;
-    padding: 4px 9px;
+    padding: 3px 9px;
     white-space: nowrap;
   }
 
   /* 안내 타이틀 (컴팩트) */
-  .hero { padding: 0 2px 10px; }
+  .hero { padding: 0 2px 6px; }
   .hero h1 {
     margin: 0;
-    font-size: 21px;
-    line-height: 1.3;
+    font-size: 20px;
+    line-height: 1.25;
     font-weight: 800;
     letter-spacing: -.03em;
   }
   .hero h1 em { font-style: normal; color: var(--mint); }
   .hero p {
-    margin: 5px 0 0;
+    margin: 2px 0 0;
     font-size: 12.5px;
     color: var(--sub);
-    line-height: 1.5;
+    line-height: 1.38;
   }
 
   /* 배너 포스터 */
   .banner {
-    margin: 0 0 9px;
+    width: 100%;
+    max-width: 330px;
+    margin: 0 auto 8px;
     border-radius: var(--radius);
     overflow: hidden;
     border: 1px solid var(--line-soft);
@@ -138,9 +140,9 @@
 
   /* 순서 안내 스트립 — 한 줄로 짧게 */
   .guide {
-    margin: 0 0 9px;
-    padding: 10px 10px;
-    border-radius: 13px;
+    margin: 0 0 8px;
+    padding: 7px 10px;
+    border-radius: 12px;
     background: rgba(45, 212, 191, .14);
     border: 1.5px dashed rgba(45, 212, 191, .7);
     text-align: center;
@@ -156,7 +158,7 @@
     white-space: nowrap;
   }
 
-  /* ①② 2단계 카드 */
+  /* ①②③ 3단계 카드 */
   .steps {
     display: flex;
     flex-direction: column;
@@ -166,44 +168,51 @@
     background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 11px 13px 12px;
+    padding: 8px 12px 8px;
   }
   .step-head {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
   }
   .step-no {
+    flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11.5px;
+    font-size: 10.5px;
     font-weight: 800;
     letter-spacing: .03em;
     color: var(--mint-ink);
     background: var(--mint);
-    border-radius: 7px;
-    padding: 2px 8px;
+    border-radius: 6px;
+    padding: 2px 7px;
+    white-space: nowrap;
   }
   .step-title {
     margin: 0;
-    font-size: 17px;
+    font-size: 16.5px;
     font-weight: 800;
     letter-spacing: -.02em;
     line-height: 1.3;
   }
   .step-desc {
-    margin: 0 0 9px;
-    font-size: 14.5px;
+    margin: 0 0 6px;
+    font-size: 14px;
     font-weight: 600;
     color: #C9D7E6;
-    line-height: 1.45;
+    line-height: 1.36;
     letter-spacing: -.02em;
+  }
+  .step-desc strong {
+    color: #DDEAF4;
+    font-weight: 800;
   }
   .step-note {
     color: var(--mint);
     font-weight: 800;
+    white-space: nowrap;
   }
   .btn {
     display: flex;
@@ -211,10 +220,10 @@
     justify-content: center;
     gap: 8px;
     width: 100%;
-    min-height: 52px;
-    padding: 12px 14px;
-    border-radius: 14px;
-    font-size: 16.5px;
+    min-height: 46px;
+    padding: 9px 12px;
+    border-radius: 13px;
+    font-size: 16px;
     font-weight: 800;
     letter-spacing: -.02em;
     text-align: center;
@@ -229,14 +238,14 @@
   }
   .btn .arrow { font-size: 15px; opacity: .9; }
 
-  /* ① → ② 사이 다음 화살표 */
+  /* 단계 사이 다음 화살표 */
   .next {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 24px;
-    font-size: 11.5px;
+    height: 14px;
+    font-size: 11px;
     font-weight: 800;
     color: var(--mint);
     letter-spacing: .02em;
@@ -253,41 +262,41 @@
   .benefit {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-top: 11px;
-    padding: 11px 12px;
+    gap: 9px;
+    margin-top: 8px;
+    padding: 8px 11px;
     border-radius: var(--radius);
     background: linear-gradient(135deg, rgba(45, 212, 191, .16) 0%, rgba(45, 212, 191, .06) 100%);
     border: 1px solid rgba(45, 212, 191, .38);
   }
   .benefit .gift {
     flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
     display: grid;
     place-items: center;
     background: rgba(45, 212, 191, .18);
-    font-size: 16px;
+    font-size: 15px;
   }
   .benefit p {
     margin: 0;
-    font-size: 13.5px;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.42;
     color: #DDEAF4;
   }
   .benefit strong { color: var(--mint); font-weight: 800; }
 
   /* 하단 */
   .foot {
-    margin-top: 15px;
-    padding-top: 13px;
+    margin-top: 8px;
+    padding-top: 8px;
     border-top: 1px solid var(--line-soft);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 7px;
-    font-size: 13px;
+    gap: 3px;
+    font-size: 12.5px;
     color: var(--sub);
     text-align: center;
   }
@@ -297,7 +306,7 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .foot .copy { font-size: 11px; color: var(--muted); }
+  .foot .copy { font-size: 10.5px; color: var(--muted); }
 
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: none; }
@@ -309,7 +318,7 @@
 
   <header class="brand">
     <a class="brand-mark" href="https://davidok7.github.io/juchagak/" aria-label="주차각 홈">
-      <img src="../assets/icon-gak-32.png" width="28" height="28" alt="" />
+      <img src="../assets/icon-gak-32.png" width="26" height="26" alt="" />
       <span><span class="gak">주차</span>각</span>
     </a>
     <span class="brand-tag">1기 창립 테스터 참여 안내</span>
@@ -317,7 +326,7 @@
 
   <section class="hero">
     <h1>도착할 때 막히면, <em>짜증 나니까.</em></h1>
-    <p>입구 가장 가까운 주차장·입출구 안내 + 쓰던 내비 바로 연결. 아래 2단계면 끝!</p>
+    <p>입구 가장 가까운 주차장·입출구 안내 + 쓰던 내비 바로 연결. 아래 3단계면 끝!</p>
   </section>
 
   <section class="banner" aria-label="주차각 1기 테스터 초대 포스터">
@@ -326,7 +335,7 @@
 
   <section class="guide" aria-label="진행 순서 안내">
     <p>
-      <strong>👉 꼭 ①번 가입 후 ②번 설치를 눌러주세요!</strong>
+      <strong>👉 꼭 ① → ② → ③ 순서대로 눌러주세요!</strong>
     </p>
   </section>
 
@@ -335,22 +344,35 @@
     <article class="step step-1">
       <div class="step-head">
         <span class="step-no">① STEP 1</span>
+        <h2 class="step-title">테스터 그룹 가입하기</h2>
       </div>
-      <h2 class="step-title">테스터 그룹 가입하기</h2>
-      <p class="step-desc">구글 계정 로그인 후 상단 <strong style="color:#DDEAF4">[그룹 가입]</strong>을 눌러주세요.</p>
+      <p class="step-desc">구글 계정 로그인 후 상단 <strong>[그룹 가입]</strong>을 눌러주세요.</p>
       <a class="btn btn-primary" href="https://groups.google.com/g/juchagak-testers" target="_blank" rel="noopener">
         테스터 그룹 가입하기 <span class="arrow" aria-hidden="true">↗</span>
       </a>
     </article>
 
-    <div class="next" aria-hidden="true">↓ 다음</div>
+    <div class="next" aria-hidden="true">↓</div>
 
     <article class="step step-2">
       <div class="step-head">
         <span class="step-no">② STEP 2</span>
+        <h2 class="step-title">테스터 참여하기 (옵트인)</h2>
       </div>
-      <h2 class="step-title">Play 스토어에서 앱 설치</h2>
-      <p class="step-desc">주차각 앱을 설치하면 1기 테스터로 바로 시작돼요. <span class="step-note">가입 후 5분쯤 지나면 설치가 열려요!</span></p>
+      <p class="step-desc">들어가서 <strong>[테스터 되기]</strong>를 눌러주세요. <span class="step-note">가입 후 5분쯤 지나면 열려요!</span></p>
+      <a class="btn btn-primary" href="https://play.google.com/apps/testing/com.juchagak.app" target="_blank" rel="noopener">
+        테스터 참여하기 (옵트인) <span class="arrow" aria-hidden="true">↗</span>
+      </a>
+    </article>
+
+    <div class="next" aria-hidden="true">↓</div>
+
+    <article class="step step-3">
+      <div class="step-head">
+        <span class="step-no">③ STEP 3</span>
+        <h2 class="step-title">Play 스토어에서 앱 설치</h2>
+      </div>
+      <p class="step-desc">설치까지 완료하면 1기 테스터 참여가 끝나요!</p>
       <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.juchagak.app" target="_blank" rel="noopener">
         Play 스토어에서 앱 설치 <span class="arrow" aria-hidden="true">↗</span>
       </a>
