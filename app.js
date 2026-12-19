@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.14';
+const VERSION = 'v6.6.15';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -117,23 +117,25 @@ const CONTACT_MAILTO = `mailto:${BIZ_EMAIL}?subject=${CONTACT_SUBJECT}`;
 const CONTACT_LABEL = 'Contact Us';
 
 /* ===================================================== v6.6.14 주차각 프로 사전예약(가짜 문)
-   실제 결제·카드 입력은 없습니다. 정식 출시 전 수요 조사와 '출시 알림 신청'만 받습니다.
+   v6.6.15 — 시점 문구를 '프로 기능 출시 전'으로 정확히 적고 불필요한 표현을 덜어 내고,
+   '사전예약'을 카드 제목·혜택 맨 앞에 크게, 가격은 연간 패스 기준(연 12,900원→9,000원 예상).
+   실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
    가격·혜택·기능 문구는 이 PRO_PLAN 한 곳만 고치면 홈 카드·메뉴·모달이 함께 바뀝니다.
-   - benefit(혜택)은 과장하지 않습니다: 할인율·최종 가격은 '예상'/'정식 출시 때 안내'로만 적습니다.
+   - benefit(혜택)은 과장하지 않습니다: 할인율·최종 가격은 '예상'/'변동될 수 있음'으로만 적습니다.
    - testerNote 로 기존 1기 테스터 무료 혜택과 충돌하지 않음을 분명히 밝힙니다. */
 const PRO_PLAN = {
   name: '주차각 프로',
-  badge: 'PRO 준비 중',
-  noPay: '지금은 결제되지 않아요 · 정식 출시 전 수요 조사',
-  benefit: '정식 출시 전 사전예약 · 출시 후 첫 1개월 무료 + 평생 30% 할인',
-  price: '정가 월 2,900원 예상',
-  price2: '얼리버드 월 2,000원 수준',
-  benefitFine: '확정가는 정식 출시 시 안내',
+  badge: 'PRO 사전예약',
+  noPay: '지금은 결제되지 않아요 · 프로 기능 출시 전',
+  benefit: '사전예약 · 프로 기능 출시 전 · 첫 1개월 무료 + 평생 30% 할인',
+  price: '정가 연 12,900원 예상',
+  price2: '얼리버드 연 9,000원 수준',
+  benefitFine: '(제휴 혜택 추가에 따라 변동될 수 있음 · 얼리버드 평생 30% 유지)',
   testerNote: '1기 테스터는 별도로 기존 무료 혜택 유지',
-  cardTitle: '주차각 프로가 준비 중이에요',
-  cardCta: '프로 사전예약 (첫 달 무료)',
-  submitLabel: '첫 달 무료 + 얼리버드 예약',
-  doneTitle: '신청 의향이 기록됐어요! 정식 출시 때 알려드릴게요.',
+  cardTitle: '주차각 프로 사전예약',
+  cardCta: '사전예약 (첫 1개월 무료)',
+  submitLabel: '사전예약 — 첫 1개월 무료 + 얼리버드',
+  doneTitle: '신청 의향이 기록됐어요! 프로 기능 출시 때 알려드릴게요.',
   features: [
     { key: 'vacancy', label: '실시간 빈자리 진입 알림', note: '실시간 대수가 연결된 주차장의 빈자리가 열리면 바로 알려드려요' },
     { key: 'depart', label: '출발 시각 푸시 알림', note: '앱을 닫아 두어도 행사 시작에 맞춰 출발 시각을 미리 알려드려요' },
@@ -358,7 +360,7 @@ function soonBlock(cls) {
 
 /* ---------------------------------------------------- v6.6.14 주차각 프로 사전예약
    - 진입점 2곳: 홈 '지금 막히나요?' 카드 아래 프로 예고 카드 1개 + ≡ 메뉴 1개
-   - 모달: 원하는 기능(선택 체크) · 이메일(선택) → '첫 달 무료 + 얼리버드 예약'
+   - 모달: 원하는 기능(선택 체크) · 이메일(선택) → '사전예약 — 첫 1개월 무료 + 얼리버드'
    - 이메일을 넣으면 메일 앱(mailto:davidok7@naver.com)에 제목·내용을 채워 여는 것뿐입니다.
      서버 전송·저장 없음 — 이용자가 메일 앱에서 [보내기]를 눌러야 전달됩니다.
    - 이메일 없이도 의향은 이 기기(localStorage) + 익명 클릭 카운터(/hit)에만 기록합니다(개인 식별 정보 0).
@@ -373,6 +375,10 @@ function proSaved() {
 function proFeatureLabels(picks) {
   return (picks || []).map((k) => (PRO_PLAN.features.find((f) => f.key === k) || {}).label).filter(Boolean);
 }
+/* 혜택 맨 앞의 '사전예약'을 굵고 크게 — innerText 는 그대로 PRO_PLAN.benefit 과 같습니다 */
+function proBenefitHTML() {
+  return escH(PRO_PLAN.benefit).replace(/^사전예약/, '<b class="proKey">사전예약</b>');
+}
 function proCardHTML() {
   return `<section class="proCard" aria-label="${escH(PRO_PLAN.name)} 사전예약 — ${escH(PRO_PLAN.noPay)}">
     <div class="proTop">
@@ -381,25 +387,25 @@ function proCardHTML() {
     </div>
     <h3 class="proTitle">${escH(PRO_PLAN.cardTitle)}</h3>
     <p class="proFeat">${PRO_PLAN.features.map((f) => escH(f.label)).join(' · ')}</p>
-    <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${escH(PRO_PLAN.benefit)}</p>
-    <p class="proFine">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</p>
+    <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${proBenefitHTML()}</p>
+    <p class="proFine">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} ${escH(PRO_PLAN.benefitFine)}</p>
     <p class="proFine">${escH(PRO_PLAN.testerNote)}</p>
     <button class="cta proCta" type="button" data-act="pro" aria-label="${escH(PRO_PLAN.name)} ${escH(PRO_PLAN.cardCta)} — ${escH(PRO_PLAN.benefit)}">${escH(PRO_PLAN.cardCta)}</button>
   </section>`;
 }
 function proMailto(picks, email) {
   const labels = proFeatureLabels(picks);
-  const subject = '[주차각 프로] 출시 알림 신청 — 첫 달 무료 + 얼리버드';
+  const subject = '[주차각 프로] 출시 알림 신청 — 첫 1개월 무료 + 얼리버드';
   const body = [
     '주차각 프로 출시 알림을 신청합니다.',
     '',
     '- 관심 기능: ' + (labels.length ? labels.join(', ') : '따로 없음'),
     '- 알림 받을 이메일: ' + email,
-    '- 가격: ' + PRO_PLAN.price + ' → ' + PRO_PLAN.price2 + ' (' + PRO_PLAN.benefitFine + ')',
+    '- 가격: ' + PRO_PLAN.price + ' → ' + PRO_PLAN.price2 + ' ' + PRO_PLAN.benefitFine,
     '- 사전예약 혜택: ' + PRO_PLAN.benefit,
     '- ' + PRO_PLAN.testerNote,
     '',
-    '지금은 결제가 없는 수요 조사 단계입니다. 이 메일은 ' + BIZ_EMAIL + ' 로 발송됩니다.',
+    '지금은 결제가 없는 사전예약 단계입니다. 이 메일은 ' + BIZ_EMAIL + ' 로 발송됩니다.',
     '(주차각 앱의 프로 사전예약 버튼에서 보냄)'
   ].join('\r\n');
   return `mailto:${BIZ_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -415,11 +421,11 @@ function proModalFormHTML() {
       </label>`;
   }).join('');
   return `
-    <div class="mdHead"><span class="mdTag">${escH(PRO_PLAN.name)} · 사전예약</span><h2>어떤 기능이 필요하세요?</h2></div>
-    <p class="mdLead">${escH(PRO_PLAN.noPay)}. 정식 출시 전에 필요한 기능을 골라 주세요 <em class="proOptMark">(선택)</em>.</p>
+    <div class="mdHead"><span class="mdTag">사전예약 · ${escH(PRO_PLAN.name)}</span><h2>어떤 기능이 필요하세요?</h2></div>
+    <p class="mdLead">지금은 결제되지 않아요. 프로 기능 출시 전에 필요한 기능을 골라 주세요 <em class="proOptMark">(선택)</em>.</p>
     <div class="proBenefitBox">
-      <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${escH(PRO_PLAN.benefit)}</p>
-      <p class="proBenefitSub">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</p>
+      <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${proBenefitHTML()}</p>
+      <p class="proBenefitSub">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} ${escH(PRO_PLAN.benefitFine)}</p>
       <p class="proBenefitSub">${escH(PRO_PLAN.testerNote)}</p>
     </div>
     <div class="proOpts" role="group" aria-label="원하는 주차각 프로 기능 (선택)">${opt}</div>
@@ -441,7 +447,7 @@ function proDoneHTML() {
     <div class="proDoneBox">
       <p><b>관심 기능</b><span>${labels.length ? escH(labels.join(' · ')) : '따로 고르지 않았어요'}</span></p>
       <p><b>사전예약 혜택</b><span>${escH(PRO_PLAN.benefit)}</span></p>
-      <p><b>가격</b><span>${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</span></p>
+      <p><b>가격</b><span>${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} ${escH(PRO_PLAN.benefitFine)}</span></p>
       <p><b>1기 테스터</b><span>${escH(PRO_PLAN.testerNote)}</span></p>
     </div>
     ${d.emailed ? `
