@@ -2198,3 +2198,74 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] .kmapCanvas .kmapLogo{filter:invert(1) hue-rotate(180deg)}
 [data-theme="dark"] .kmap{background:#0D141D}
 [data-theme="dark"] .mapPage .mapTop .filter.on{background:var(--brand); border-color:var(--brand); color:#04211F}
+
+/* =========================================================================
+   v6.6.14 — 주차각 프로 사전예약(가짜 문) 카드 · 모달 · ≡ 메뉴 진입점
+   실제 결제·카드 입력 없이 '출시 전 수요 조사 + 출시 알림 신청'만 받습니다.
+   공개 카운터·남은 자리 숫자 없음.
+   ========================================================================= */
+.proCard{margin:12px 0 0; padding:12px 14px 13px; border-radius:20px;
+  background:linear-gradient(150deg,#F1FBFA 0%,#EBF6FA 100%);
+  border:1px solid #D2E8EC; box-shadow:0 1px 2px rgba(13,27,42,.04)}
+.proTop{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+.proTag{display:inline-flex; align-items:center; height:20px; padding:0 7px; border-radius:999px;
+  background:rgba(15,181,166,.14); color:#067A71; font-size:9.5px; font-weight:900; letter-spacing:.01em; white-space:nowrap}
+.proNoPay{font-size:10px; font-weight:700; color:var(--ink2); line-height:1.35; word-break:keep-all}
+.proTitle{margin:7px 0 0; font-size:15px; font-weight:900; letter-spacing:-.035em; color:var(--ink); line-height:1.3}
+.proFeat{margin:3px 0 0; font-size:11px; font-weight:600; color:var(--ink2); line-height:1.5; word-break:keep-all}
+.proBenefit{margin:8px 0 0; font-size:11.5px; font-weight:900; color:#075E57; letter-spacing:-.02em; line-height:1.45; word-break:keep-all}
+.proGift{font-style:normal}
+.proFine{margin:2px 0 0; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.45; word-break:keep-all}
+.proCta{display:flex; width:100%; flex:0 0 auto; height:46px; margin-top:10px; border-radius:14px; font-size:13.5px; font-weight:900}
+.proMenuRow{background:linear-gradient(150deg,#F1FBFA,#EBF6FA); border-color:#D2E8EC}
+
+/* 모달 — 원하는 기능 선택 · 이메일(선택) · 예약 버튼 */
+.proBenefitBox{margin:2px 0 8px; padding:9px 11px; border-radius:14px;
+  background:linear-gradient(150deg,#F0FBF8,#EAF7FB); border:1px solid #CFEAE6}
+.proBenefitBox .proBenefit{margin:0; font-size:12px}
+.proBenefitSub{margin:2px 0 0; font-size:10.5px; font-weight:600; color:var(--ink2); line-height:1.42; word-break:keep-all}
+.proOpts{display:flex; flex-direction:column; gap:5px; margin:0 0 2px}
+.proOpt{display:flex; align-items:flex-start; gap:9px; padding:8px 10px; border-radius:13px;
+  background:var(--soft); border:1px solid var(--line); cursor:pointer}
+.proOpt input{width:18px; height:18px; margin:1px 0 0; flex:0 0 auto; accent-color:var(--brand); cursor:pointer}
+.proOptT{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px}
+.proOptT b{font-size:12.5px; font-weight:800; color:var(--ink); letter-spacing:-.02em}
+.proOptT em{font-style:normal; font-size:10px; font-weight:600; color:var(--ink3); line-height:1.4; word-break:keep-all}
+.proOpt.on,
+.proOpt:has(input:checked){border-color:rgba(15,181,166,.45); background:#EBFAF8}
+.proLabel{display:block; margin:10px 2px 4px; font-size:11.5px; font-weight:800; color:var(--ink2)}
+.proLabel i{font-style:normal; font-size:10px; font-weight:700; color:var(--ink3); margin-left:2px}
+.proInput{width:100%; height:42px; padding:0 12px; border-radius:13px; border:1px solid var(--line);
+  background:#fff; color:var(--ink); font-family:var(--font); font-size:14px; font-weight:700}
+.proInput::placeholder{color:var(--ink3); font-weight:600}
+.proInput:focus{outline:2px solid rgba(15,181,166,.45); outline-offset:1px; border-color:var(--brand)}
+.proErr{margin:5px 2px 0; font-size:11px; font-weight:700; color:var(--red); line-height:1.4}
+.proErr[hidden]{display:none}
+.proOptMark{font-style:normal; color:var(--ink3); font-weight:700}
+.modalBox .proFine{margin-top:6px; font-size:10px; line-height:1.5}
+.proSubmit{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  width:100%; flex:0 0 auto; height:auto; min-height:50px; margin-top:10px; padding:7px 12px; border-radius:15px}
+.proSubmit span{font-size:14px; font-weight:900; letter-spacing:-.02em}
+.proSubmit em{font-style:normal; font-size:10.5px; font-weight:700; opacity:.82}
+.proDoneBox{margin:4px 0 10px; padding:11px 12px; border-radius:14px; background:var(--soft); border:1px solid var(--line)}
+.proDoneBox p{display:flex; gap:8px; margin:0 0 5px; font-size:11.5px; font-weight:600; color:var(--ink2); line-height:1.5; word-break:keep-all}
+.proDoneBox p:last-child{margin-bottom:0}
+.proDoneBox b{flex:0 0 68px; font-weight:800; color:var(--ink3); font-size:10.5px}
+.proDoneBox span{flex:1 1 auto; min-width:0}
+.proMailAgain{margin-top:2px}
+.modalBox .proMailAgain + .proFine{margin-top:8px}
+
+/* 밤 테마 */
+[data-theme="dark"] .proCard{background:linear-gradient(150deg,#122327 0%,#131C29 100%); border-color:#24413E}
+[data-theme="dark"] .proMenuRow{background:linear-gradient(150deg,#122327,#131C29); border-color:#24413E}
+[data-theme="dark"] .proTag{background:rgba(37,205,188,.16); color:#5FE3D4}
+[data-theme="dark"] .proBenefit{color:#7FE6D6}
+[data-theme="dark"] .proBenefitBox{background:linear-gradient(150deg,#122722,#141F2B); border-color:#24413E}
+[data-theme="dark"] .proOpt.on,
+[data-theme="dark"] .proOpt:has(input:checked){border-color:rgba(37,205,188,.55); background:rgba(37,205,188,.12)}
+[data-theme="dark"] .proInput{background:var(--soft); border-color:#2A3846; color:var(--ink)}
+[data-theme="dark"] .proDoneBox{border-color:#2A3846}
+/* 밤 테마에서 기본 .cta(밝은 var(--ink) 바탕 + 흰 글씨)는 대비가 낮아, 새 프로 버튼만 민트 바탕+어두운 글씨로 */
+[data-theme="dark"] .proCta,
+[data-theme="dark"] .proModal .cta:not(.ghost){background:var(--brand); color:#04211F}
+[data-theme="dark"] .proModal .cta.ghost{background:var(--soft); color:var(--ink); border-color:#2A3846}

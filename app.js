@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.13';
+const VERSION = 'v6.6.14';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -115,6 +115,34 @@ const BIZ_EMAIL = 'davidok7@naver.com';
 const CONTACT_SUBJECT = '%5B%EC%A3%BC%EC%B0%A8%EA%B0%81%20%EB%AC%B8%EC%9D%98%5D';
 const CONTACT_MAILTO = `mailto:${BIZ_EMAIL}?subject=${CONTACT_SUBJECT}`;
 const CONTACT_LABEL = 'Contact Us';
+
+/* ===================================================== v6.6.14 주차각 프로 사전예약(가짜 문)
+   실제 결제·카드 입력은 없습니다. 정식 출시 전 수요 조사와 '출시 알림 신청'만 받습니다.
+   가격·혜택·기능 문구는 이 PRO_PLAN 한 곳만 고치면 홈 카드·메뉴·모달이 함께 바뀝니다.
+   - benefit(혜택)은 과장하지 않습니다: 할인율·최종 가격은 '예상'/'정식 출시 때 안내'로만 적습니다.
+   - testerNote 로 기존 1기 테스터 무료 혜택과 충돌하지 않음을 분명히 밝힙니다. */
+const PRO_PLAN = {
+  name: '주차각 프로',
+  badge: 'PRO 준비 중',
+  noPay: '지금은 결제되지 않아요 · 정식 출시 전 수요 조사',
+  benefit: '정식 출시 전 사전예약 · 출시 후 첫 1개월 무료 + 평생 30% 할인',
+  price: '정가 월 2,900원 예상',
+  price2: '얼리버드 월 2,000원 수준',
+  benefitFine: '확정가는 정식 출시 시 안내',
+  testerNote: '1기 테스터는 별도로 기존 무료 혜택 유지',
+  cardTitle: '주차각 프로가 준비 중이에요',
+  cardCta: '프로 사전예약 (첫 달 무료)',
+  submitLabel: '첫 달 무료 + 얼리버드 예약',
+  doneTitle: '신청 의향이 기록됐어요! 정식 출시 때 알려드릴게요.',
+  features: [
+    { key: 'vacancy', label: '실시간 빈자리 진입 알림', note: '실시간 대수가 연결된 주차장의 빈자리가 열리면 바로 알려드려요' },
+    { key: 'depart', label: '출발 시각 푸시 알림', note: '앱을 닫아 두어도 행사 시작에 맞춰 출발 시각을 미리 알려드려요' },
+    { key: 'multi', label: '다중 거점 비교', note: '여러 공연장·행사장의 주차 상황과 요금을 한 화면에서 비교해요' },
+    { key: 'discount', label: '제휴 주차 할인', note: '주변 제휴 주차장 할인 정보를 모아 보여 드려요' }
+  ]
+};
+const PRO_KEY = 'juchagak.pro.v1';      /* 이 기기에 남기는 사전예약 의향(이메일 원문은 저장하지 않음) */
+const PRO_ANON_KEY = 'pro-preorder';    /* 익명 클릭 카운터 키 — /hit 로만 부릅니다(없는 키 /get 404 방지) */
 
 /* ======================================================= v6.6.10 앱 설정(≡ 메뉴)
    상단 ≡ 메뉴에서 바꾸는 값들입니다. 모두 이 기기(localStorage)에만 남고 서버로 보내지 않습니다.
@@ -326,6 +354,162 @@ function soonBlock(cls) {
     <div class="soonHead"><span class="soonTag">준비 중</span><b>앞으로 추가될 기능</b></div>
     <p class="soonList">실시간 빈자리 변동 알림 · 제휴 주차 할인</p>
   </section>`;
+}
+
+/* ---------------------------------------------------- v6.6.14 주차각 프로 사전예약
+   - 진입점 2곳: 홈 '지금 막히나요?' 카드 아래 프로 예고 카드 1개 + ≡ 메뉴 1개
+   - 모달: 원하는 기능(선택 체크) · 이메일(선택) → '첫 달 무료 + 얼리버드 예약'
+   - 이메일을 넣으면 메일 앱(mailto:davidok7@naver.com)에 제목·내용을 채워 여는 것뿐입니다.
+     서버 전송·저장 없음 — 이용자가 메일 앱에서 [보내기]를 눌러야 전달됩니다.
+   - 이메일 없이도 의향은 이 기기(localStorage) + 익명 클릭 카운터(/hit)에만 기록합니다(개인 식별 정보 0).
+   - 실제 결제·카드 입력 UI 없음. */
+function proSaved() {
+  const r = safeJsonGet(PRO_KEY, null);
+  if (!r || typeof r !== 'object') return null;
+  const keys = PRO_PLAN.features.map((f) => f.key);
+  const picks = Array.isArray(r.picks) ? r.picks.filter((k) => keys.includes(k)) : [];
+  return { at: Number(r.at) || 0, picks: picks, email: !!r.email };
+}
+function proFeatureLabels(picks) {
+  return (picks || []).map((k) => (PRO_PLAN.features.find((f) => f.key === k) || {}).label).filter(Boolean);
+}
+function proCardHTML() {
+  return `<section class="proCard" aria-label="${escH(PRO_PLAN.name)} 사전예약 — ${escH(PRO_PLAN.noPay)}">
+    <div class="proTop">
+      <span class="proTag">${escH(PRO_PLAN.badge)}</span>
+      <span class="proNoPay">${escH(PRO_PLAN.noPay)}</span>
+    </div>
+    <h3 class="proTitle">${escH(PRO_PLAN.cardTitle)}</h3>
+    <p class="proFeat">${PRO_PLAN.features.map((f) => escH(f.label)).join(' · ')}</p>
+    <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${escH(PRO_PLAN.benefit)}</p>
+    <p class="proFine">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</p>
+    <p class="proFine">${escH(PRO_PLAN.testerNote)}</p>
+    <button class="cta proCta" type="button" data-act="pro" aria-label="${escH(PRO_PLAN.name)} ${escH(PRO_PLAN.cardCta)} — ${escH(PRO_PLAN.benefit)}">${escH(PRO_PLAN.cardCta)}</button>
+  </section>`;
+}
+function proMailto(picks, email) {
+  const labels = proFeatureLabels(picks);
+  const subject = '[주차각 프로] 출시 알림 신청 — 첫 달 무료 + 얼리버드';
+  const body = [
+    '주차각 프로 출시 알림을 신청합니다.',
+    '',
+    '- 관심 기능: ' + (labels.length ? labels.join(', ') : '따로 없음'),
+    '- 알림 받을 이메일: ' + email,
+    '- 가격: ' + PRO_PLAN.price + ' → ' + PRO_PLAN.price2 + ' (' + PRO_PLAN.benefitFine + ')',
+    '- 사전예약 혜택: ' + PRO_PLAN.benefit,
+    '- ' + PRO_PLAN.testerNote,
+    '',
+    '지금은 결제가 없는 수요 조사 단계입니다. 이 메일은 ' + BIZ_EMAIL + ' 로 발송됩니다.',
+    '(주차각 앱의 프로 사전예약 버튼에서 보냄)'
+  ].join('\r\n');
+  return `mailto:${BIZ_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+function proModalFormHTML() {
+  const saved = proSaved();
+  const prev = saved ? saved.picks : [];
+  const opt = PRO_PLAN.features.map((f) => {
+    const on = prev.includes(f.key);
+    return `<label class="proOpt${on ? ' on' : ''}">
+        <input type="checkbox" name="proPick" value="${f.key}"${on ? ' checked' : ''}>
+        <span class="proOptT"><b>${escH(f.label)}</b><em>${escH(f.note)}</em></span>
+      </label>`;
+  }).join('');
+  return `
+    <div class="mdHead"><span class="mdTag">${escH(PRO_PLAN.name)} · 사전예약</span><h2>어떤 기능이 필요하세요?</h2></div>
+    <p class="mdLead">${escH(PRO_PLAN.noPay)}. 정식 출시 전에 필요한 기능을 골라 주세요 <em class="proOptMark">(선택)</em>.</p>
+    <div class="proBenefitBox">
+      <p class="proBenefit"><span class="proGift" aria-hidden="true">🎁</span> ${escH(PRO_PLAN.benefit)}</p>
+      <p class="proBenefitSub">${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</p>
+      <p class="proBenefitSub">${escH(PRO_PLAN.testerNote)}</p>
+    </div>
+    <div class="proOpts" role="group" aria-label="원하는 주차각 프로 기능 (선택)">${opt}</div>
+    <label class="proLabel" for="proEmail">출시 알림 받을 이메일 <i>선택</i></label>
+    <input class="proInput" id="proEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" maxlength="120" aria-describedby="proFine">
+    <p class="proErr" id="proErr" role="alert" hidden></p>
+    <p class="proFine" id="proFine">이메일은 서버에 저장하지 않아요. 아래 버튼을 누르면 입력한 내용이 채워진 <b>메일 앱</b>이 열리고, 메일 앱에서 <b>보내기</b>를 눌러야 주차각(${BIZ_EMAIL})으로 전달돼요. 이메일을 비워 두면 익명으로 의향만 기록됩니다. 카드·결제 정보는 받지 않아요.</p>
+    <button class="cta wide proSubmit" type="button" data-mact="pro-submit">
+      <span>${escH(PRO_PLAN.submitLabel)}</span><em>출시 알림 신청 · 지금은 결제되지 않아요</em>
+    </button>
+    <button class="more wide" type="button" data-mclose="1">닫기</button>`;
+}
+let proDoneInfo = null;   /* 이번 신청 결과 — 완료 화면에만 씁니다 */
+function proDoneHTML() {
+  const d = proDoneInfo || { picks: [], emailed: false, mailto: '' };
+  const labels = proFeatureLabels(d.picks);
+  return `
+    <div class="mdHead"><span class="mdTag">사전예약 완료</span><h2>${escH(PRO_PLAN.doneTitle)}</h2></div>
+    <div class="proDoneBox">
+      <p><b>관심 기능</b><span>${labels.length ? escH(labels.join(' · ')) : '따로 고르지 않았어요'}</span></p>
+      <p><b>사전예약 혜택</b><span>${escH(PRO_PLAN.benefit)}</span></p>
+      <p><b>가격</b><span>${escH(PRO_PLAN.price)} → ${escH(PRO_PLAN.price2)} · ${escH(PRO_PLAN.benefitFine)}</span></p>
+      <p><b>1기 테스터</b><span>${escH(PRO_PLAN.testerNote)}</span></p>
+    </div>
+    ${d.emailed ? `
+      <p class="mdLead">메일 앱에 신청 메일을 채워 열었어요. <b>보내기</b>를 누르면 ${BIZ_EMAIL}로 접수돼요.</p>
+      <a class="cta ghost wide proMailAgain" href="${escH(d.mailto)}">메일 앱이 안 열렸다면 다시 열기</a>`
+    : `
+      <p class="mdLead">이메일을 남기지 않아 개별 알림을 보내드리기 어려워요. 출시 소식은 주차각 화면에서 먼저 알려드릴게요.</p>
+      <button class="cta ghost wide" type="button" data-mact="pro-back">이메일 남기고 알림 받기</button>`}
+    <p class="proFine">${escH(PRO_PLAN.noPay)} · 결제 정보는 받지 않았어요.</p>
+    <button class="cta wide" type="button" data-mclose="1">닫기</button>`;
+}
+function openProModal() {
+  proDoneInfo = null;
+  modalOpen('proModal', proModalFormHTML(), '주차각 프로 사전예약');
+}
+function renderProForm() {
+  const m = $('#modalWrap');
+  if (!m) return;
+  const box = m.querySelector('.modalBox');
+  if (!box) return;
+  box.innerHTML = proModalFormHTML();
+  box.scrollTop = 0;
+}
+/* 익명 카운터 — /hit 만 부릅니다. 새 키에 /get 을 먼저 부르면 404가 나므로 쓰지 않습니다. */
+function proHitCounter() {
+  if (!state.anon) state.anon = { remote: {}, pending: {} };
+  const key = PRO_ANON_KEY;
+  state.anon.pending[key] = (Number(state.anon.pending[key]) || 0) + 1;
+  saveAnon();
+  return anonHitRemote(key).then((val) => {
+    if (val == null) throw new Error('no value');
+    state.anon.remote[key] = Math.max(Number(state.anon.remote[key]) || 0, Number(val) || 0);
+    state.anon.pending[key] = Math.max(0, (Number(state.anon.pending[key]) || 0) - 1);
+    saveAnon();
+    return { ok: true, count: state.anon.remote[key] };
+  }).catch(() => ({ ok: false, count: anonCached(key) }));
+}
+function submitPro() {
+  const m = $('#modalWrap');
+  if (!m) return;
+  const box = m.querySelector('.modalBox') || m;
+  const picks = $$('input[name="proPick"]:checked', box).map((x) => x.value);
+  const emailEl = $('#proEmail', box);
+  const email = String((emailEl && emailEl.value) || '').trim();
+  const err = $('#proErr', box);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (err) { err.hidden = false; err.textContent = '이메일 주소 형식을 확인해 주세요 (예: name@example.com)'; }
+    if (emailEl) emailEl.focus();
+    return;
+  }
+  if (err) err.hidden = true;
+  const mailto = email ? proMailto(picks, email) : '';
+  safeJsonSet(PRO_KEY, { at: Date.now(), picks: picks, email: !!email });
+  proDoneInfo = { picks: picks, emailed: !!email, mailto: mailto };
+  box.innerHTML = proDoneHTML();
+  box.scrollTop = 0;
+  if (mailto) {
+    /* 방금 누른 버튼의 연장이라 메일 앱 열기 허용 — 실제 발송은 이용자가 메일 앱에서 [보내기]로 합니다 */
+    try {
+      const a = document.createElement('a');
+      a.href = mailto; a.style.display = 'none'; a.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { a.remove(); } catch (e) { /* noop */ } }, 500);
+    } catch (e) { /* 메일 앱이 없으면 완료 화면의 '다시 열기' 링크를 씁니다 */ }
+  }
+  /* 익명 클릭 수는 조용히 기록만 합니다 — 화면에는 숫자를 띄우지 않습니다(공개 카운터 없음) */
+  proHitCounter();
 }
 
 /* ------------------------------------------------------------------ 시간 */
@@ -2062,6 +2246,8 @@ function homeHTML(v) {
       ${breadHTML(v, state.date)}
     </div>
   </article>
+
+  ${proCardHTML()}
 
   <div class="mapPreview" data-act="page" data-route="map" role="button" tabindex="0" aria-label="${v.name} 주차장 안내 지도 열기">
     <div class="miniMap">
@@ -4032,6 +4218,12 @@ function menuHTML() {
         aria-label="${escH(label)} ${on ? '끄기' : '켜기'}"><i></i><span class="mSwT">${on ? '켜짐' : '꺼짐'}</span></button>
     </div>`;
   return `
+    <h3>주차각 프로</h3>
+    <button class="mRow proMenuRow" type="button" data-mnact="pro" aria-label="${escH(PRO_PLAN.name)} 사전예약 — ${escH(PRO_PLAN.benefit)}">
+      <span class="mIco">🎁</span>
+      <span class="mT"><b>${escH(PRO_PLAN.name)} 사전예약</b><em>${escH(PRO_PLAN.noPay)}</em></span>
+      <span class="mAr">›</span>
+    </button>
     <h3>앱 설정</h3>
     <button class="mRow" type="button" data-mnact="sethome" aria-label="출발지 등록하거나 바꾸기">
       <span class="mIco">🏠</span>
@@ -4129,10 +4321,10 @@ function closeMenu() {
 }
 
 /* 저장 데이터 초기화 — 지우는 범위를 먼저 보여 주고, 확인 뒤에 한 번에 지웁니다. */
-const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면';
+const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면 · 프로 사전예약 의향';
 function resetKeys() {
   return [FAV_KEY, HOME_KEY, ALARM_KEY, PROMO_KEY, NAV_GUIDE_SKIP_KEY, NAV_AWAY_KEY, LAST_NAV_KEY,
-    DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY];
+    DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY, PRO_KEY];
 }
 function openResetConfirm() {
   modalOpen('exitModal', `
@@ -4414,6 +4606,7 @@ function runAction(act, el) {
     clearActiveDetour(venue()); clearBlocked(venue()); render(null); toast('원래 추천으로 되돌렸어요'); return;
   }
   if (act === 'share') { doShare(el.dataset.mode || 'default'); return; }
+  if (act === 'pro') { openProModal(); return; }
 }
 
 function bindPage() {
@@ -4499,6 +4692,7 @@ function boot() {
     if (k === 'buffer') { setDepartBuffer(el.dataset.k); return; }
     if (k === 'discount') { setDiscount(el.dataset.k); return; }
     if (k === 'reset') { openResetConfirm(); return; }
+    if (k === 'pro') { openProModal(); return; }
     if (k === 'legal') {
       /* 약관·방침은 정보 시트(과 메뉴 위) — 닫으면 이 메뉴로 돌아옵니다. */
       openLegal(el.dataset.doc === 'terms' ? 'terms' : 'privacy');
@@ -4577,6 +4771,17 @@ function boot() {
     }
     if (k === 'share-copy') { copyShareText(); return; }
     if (k === 'share-retry') { retrySystemShare(); return; }
+    if (k === 'pro-submit') { submitPro(); return; }
+    if (k === 'pro-back') { renderProForm(); return; }
+  });
+
+  /* 프로 사전예약 기능 체크박스 — 고른 항목을 초록 테두리로 표시합니다(:has 를 못 쓰는 환경용) */
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('input[name="proPick"]')) {
+      const l = t.closest('.proOpt');
+      if (l) l.classList.toggle('on', t.checked);
+    }
   });
 
   /* 가로 탭·칩 류는 문서 레벨에서 한 번만 위임 — 내비 직전 안내 시트를 거칩니다. */
