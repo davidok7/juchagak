@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.12';
+const VERSION = 'v6.6.13';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -54,6 +54,9 @@ const state = {
   date: null,
   live: { weather: null, parking: null, at: null, mode: 'idle' },
   wx: null,
+  /* v6.6.13 — 거점별 날씨: 지금 고른 거점(venId)의 좌표로 Open-Meteo를 부르고 10분 캐시 */
+  wxVenId: null, wxAppliedAt: 0,
+  wxByVen: {}, wxPending: {}, wxTryAt: {},
   hour: new Date().getHours(),
   pickHour: null,
   route: 'home',
@@ -1634,6 +1637,86 @@ function normalizeWeather(raw) {
   return wx;
 }
 
+/* ---------------------------------------------- v6.6.13 거점별 날씨 (Open-Meteo)
+   기존에는 data.js의 고정 좌표(서울 신사동 37.5219, 127.0286)로만 받아 어느 거점을 봐도
+   같은 온도가 떴습니다. 이제 지금 고른 거점(VENUES[].anchor)의 좌표로 Open-Meteo를 부르고,
+   거점별 결과를 10분간 메모리(state.wxByVen)에 캐시해 거점을 오가도 다시 부르지 않습니다. */
+const WX_TTL = 10 * 60 * 1000;      /* 거점별 날씨 캐시 유효 10분 */
+const WX_RETRY_MS = 30 * 1000;      /* 실패 뒤 자동 재시도 간격 30초 */
+const isStaticHost = () => /(^|\.)github\.io$/.test(location.hostname);
+
+function wxCoords(v) {
+  const a = v && v.anchor;
+  if (a && a.lat != null && a.lng != null && isFinite(Number(a.lat)) && isFinite(Number(a.lng))) {
+    return { lat: Number(a.lat), lng: Number(a.lng) };
+  }
+  /* 좌표가 없는 예외에만 쓰는 기본 좌표(기존 서울 신사동 값) */
+  const fb = (typeof LIVE_ENDPOINTS !== 'undefined' && LIVE_ENDPOINTS.weatherFallback) || { lat: 37.5219, lng: 127.0286 };
+  return { lat: Number(fb.lat), lng: Number(fb.lng) };
+}
+function weatherUrlFor(v) {
+  const c = wxCoords(v);
+  return String(LIVE_ENDPOINTS.weather).replace('{lat}', c.lat.toFixed(4)).replace('{lng}', c.lng.toFixed(4));
+}
+
+/* 지금 보고 있는 거점의 날씨를 화면(온도 칩 · state.wx · 정보 시트)에 반영 */
+function applyVenueWeather(venId) {
+  const v = VENUES.find((x) => x.id === venId) || VENUES[0];
+  const e = state.wxByVen[v.id];
+  state.wxVenId = v.id;
+  state.wxAppliedAt = e ? e.at : 0;
+  state.live.weather = e ? e.raw : null;
+  state.wx = (e && e.wx) || normalizeKmaWeather(state.kma);
+  renderLiveChips();
+  syncSheetWeather();
+}
+
+/* 거점별 Open-Meteo 호출. 응답이 늦게 와도 지금 보고 있는 거점이 맞을 때만 화면에 반영합니다. */
+function fetchVenueWeather(venId) {
+  if (state.wxPending[venId]) return state.wxPending[venId];
+  const v = VENUES.find((x) => x.id === venId);
+  if (!v) return Promise.resolve(null);
+  state.wxTryAt[venId] = Date.now();
+  const direct = () => fetch(weatherUrlFor(v), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  /* 미니앱·로컬 백엔드가 있으면 같은 거점 좌표로 받아 주는 api/weather 를 먼저 묻고,
+     없으면(깃허브 페이지 등 정적 호스팅) Open-Meteo 를 직접 부릅니다. */
+  const req = (!isStaticHost() && location.protocol.startsWith('http'))
+    ? fetch('api/weather?v=' + encodeURIComponent(v.id), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => (j && j.weather && j.weather.current ? j.weather : null))
+        .catch(() => null)
+        .then((w) => w || direct())
+    : direct();
+  const p = req
+    .then((raw) => {
+      if (!raw || !raw.current || raw.current.temperature_2m == null) return null;
+      state.wxByVen[venId] = { raw, wx: normalizeWeather(raw), at: Date.now() };
+      delete state.wxTryAt[venId];   /* 성공 → TTL 만료 시 바로 다시 부를 수 있게 */
+      /* 응답이 늦게 돌아온 이전 거점 날씨가 현재 거점을 덮어쓰지 않도록 venId 가드 */
+      if (state.venId === venId) { applyVenueWeather(venId); render(null); }
+      return raw;
+    })
+    .then((res) => { delete state.wxPending[venId]; return res; },
+          () => { delete state.wxPending[venId]; return null; });
+  state.wxPending[venId] = p;
+  return p;
+}
+
+/* 지금 거점의 캐시를 확인하고, 없거나 만료됐으면 백그라운드로 불러옵니다.
+   opts.force = true 면 캐시가 있어도 새로 받습니다(● 방금 확인 칩 클릭 등). */
+function syncVenueWeather(opts = {}) {
+  const v = venue();
+  if (!v) return Promise.resolve(null);
+  const e = state.wxByVen[v.id];
+  if (state.wxVenId !== v.id || state.wxAppliedAt !== (e ? e.at : 0)) applyVenueWeather(v.id);
+  const fresh = !!e && (Date.now() - e.at) <= WX_TTL;
+  if (fresh && !opts.force) return Promise.resolve(e.raw);
+  if (state.wxPending[v.id]) return state.wxPending[v.id];
+  if (!opts.force && Date.now() - (state.wxTryAt[v.id] || 0) < WX_RETRY_MS) return Promise.resolve(e ? e.raw : null);
+  return fetchVenueWeather(v.id);
+}
+
 let retryTimer = null;
 
 /* 서울 실시간 주차대수 결과를 상태에 반영 (via: 'proxy' | 'static' | 'backend') */
@@ -1643,24 +1726,23 @@ function applySeoulLive(j, via) {
   if (p) p.status = 'on';
 }
 
-async function loadLive(isRetry = false) {
+async function loadLive(isRetry = false, opts = {}) {
   const chip = $('#liveChip');
   if (chip) chip.classList.add('spin');
   state.hour = new Date().getHours();
-  let weather = null, parking = null, mode = 'fail';
+  let parking = null, mode = 'fail';
 
   /* 백엔드(api/live)는 정적 호스팅(GitHub Pages)에서는 애초에 없는 길이라 —
      부르자마자 404가 콘솔에 찍히므로 github.io 에서는 건너뛰고 공개 API 직접 호출로 갑니다.
      미니앱·로컬 서버 등 그 밖의 http 환경에서는 백엔드를 먼저 물어봅니다. */
-  const staticHost = /(^|\.)github\.io$/.test(location.hostname);
+  const staticHost = isStaticHost();
   if (!staticHost && location.protocol.startsWith('http')) {
     try {
       const r = await fetch('api/live', { cache: 'no-store' });
       if (r.ok) {
         const j = await r.json();
-        weather = j.weather || null;
         parking = (j.parking && typeof j.parking.olpark === 'number') ? j.parking.olpark : null;
-        if (weather) mode = 'backend';
+        if (parking != null) mode = 'backend';
         if (Array.isArray(j.sources)) {
           j.sources.forEach((s) => {
             const p = PUBLIC_SOURCES.find((x) => x.id === s.id);
@@ -1679,12 +1761,12 @@ async function loadLive(isRetry = false) {
     } catch (e) { /* 백엔드 없음 — 직접 호출 */ }
   }
 
-  if (!weather) {
-    try {
-      const r = await fetch(LIVE_ENDPOINTS.weather, { cache: 'no-store' });
-      if (r.ok) { weather = await r.json(); mode = 'direct'; }
-    } catch (e) { /* CORS·네트워크 실패 */ }
-  }
+  /* v6.6.13 — 날씨는 서울 고정 좌표가 아니라 지금 고른 거점(VENUES[].anchor)의 좌표로 받습니다.
+     거점별 캐시(state.wxByVen)가 10분 유효하면 다시 부르지 않습니다.
+     isRetry(4초 뒤 1회 재시도)면 캐시가 없을 때만 강제로 다시 부릅니다. */
+  const wxForce = !!opts.forceWx || (isRetry && !state.wxByVen[venue().id]);
+  const wxP = syncVenueWeather({ force: wxForce });
+
   if (parking == null) {
     try {
       const r = await fetch(LIVE_ENDPOINTS.ksponco, { cache: 'no-store' });
@@ -1692,7 +1774,6 @@ async function loadLive(isRetry = false) {
         const j = await r.json();
         const n = Array.isArray(j) ? j[0]?.parking_sum : j?.parking_sum;
         if (typeof n === 'number') parking = n;
-        if (mode === 'fail' && weather) mode = 'direct';
       }
     } catch (e) { /* 실패 → 예측치로 */ }
   }
@@ -1740,14 +1821,21 @@ async function loadLive(isRetry = false) {
     }
   }
 
-  const gotWx = !!weather || !!(state.kma && state.kma.hours), gotPark = parking != null;
-  if (!weather && state.live.weather) { weather = state.live.weather; mode = state.live.mode; }
+  if (wxP && wxP.then) await wxP;
+  const vNow = venue();
+  const eNow = state.wxByVen[vNow.id];
+  const gotWx = !!(eNow && eNow.raw) || !!(state.kma && state.kma.hours), gotPark = parking != null;
   if (parking == null && state.live.parking != null) parking = state.live.parking;
+  if (mode === 'fail' && eNow && eNow.raw) mode = 'direct';
 
-  state.live = { weather, parking, at: (gotWx || gotPark) ? new Date() : (state.live.at || new Date()), mode };
-  state.wx = normalizeWeather(weather) || normalizeKmaWeather(state.kma);
+  state.live = { weather: (eNow && eNow.raw) || null, parking,
+                 at: (gotWx || gotPark) ? new Date() : (state.live.at || new Date()), mode };
+  state.wx = (eNow && eNow.wx) || normalizeKmaWeather(state.kma);
+  state.wxVenId = vNow.id;
+  state.wxAppliedAt = eNow ? eNow.at : 0;
   if (chip) chip.classList.remove('spin');
   renderLiveChips();
+  syncSheetWeather();
   render(null);
 
   const failed = !gotWx || !gotPark;
@@ -1814,6 +1902,8 @@ function onRoute() {
 function render(dir) {
   const view = $('#view');
   if (!view) return;
+  /* 우리 거점이 바뀌면 그 거점 캐시는 즉시 반영하고, 없거나 만료됐으면 백그라운드로 받아옵니다 */
+  syncVenueWeather();
   renderLiveChips();
   const v = venue();
   let html = '';
@@ -4113,13 +4203,29 @@ function publicApiSummary(pubs, seoulSt) {
   return (evN == null && feN == null) ? '연동 정보 준비 중' : '예정된 공연·축제 없음';
 }
 
+/* v6.6.13 — 정보 시트 '지금 연결 > 날씨' 는 지금 고른 거점 기준임을 함께 적습니다 */
+function sheetWxLine() {
+  const w = state.wx;
+  if (!w) return '날씨 정보 불러오는 중 · 가중 없이 예측';
+  const v = venue();
+  const pp = w.pp[`${state.date}T${pad(state.hour)}:00`];
+  return `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''} · ${escH(v.name)} 기준`;
+}
+function sheetWxFactorLine() {
+  const f = weatherFactor(state.hour, state.date);
+  return `${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}`;
+}
+function syncSheetWeather() {
+  const wrap = $('#sheetWrap');
+  if (!wrap || wrap.hidden) return;
+  const a = $('#sheetWx'); if (a) a.innerHTML = sheetWxLine();
+  const b = $('#sheetWxFactor'); if (b) b.innerHTML = sheetWxFactorLine();
+}
+
 function openSheet() {
   const v = venue();
-  const w = state.wx;
   const { parking, at } = state.live;
-  const f = weatherFactor(state.hour, state.date);
   const evs = eventsOn(v, state.date);
-  const pp = w ? w.pp[`${state.date}T${pad(state.hour)}:00`] : null;
   const mv = mven(v);
   const kma = state.kma;
   const counts = state.counts || {};
@@ -4132,7 +4238,7 @@ function openSheet() {
   $('#sheetBody').innerHTML = `
     ${sloganHTML('inSheet')}
     <h3>이 화면의 숫자</h3>
-    <p><span class="tag live">실시간</span>지금 이 화면에서 받아온 값 — 서울 날씨 Open-Meteo·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
+    <p><span class="tag live">실시간</span>지금 이 화면에서 받아온 값 — 거점 날씨 Open-Meteo(지금 고른 거점 좌표)·기상청 단기예보, 올림픽공원 주차대수 한국체육산업개발, 주변 공영주차장 공공데이터포털, 공연 일정 KOPIS, 주변 축제 한국관광공사.</p>
     <p><span class="tag est">예측</span>행사 규모 × 도착·출차 분포 × 시간대 수요 곡선 × 날씨 계수로 계산한 값. 현장과 다를 수 있습니다.</p>
     <p><span class="tag guess">추정</span>실시간 대수가 연결되지 않은 주차장은 빈자리·퍼센트를 찍지 않고 <b>실시간 미제공 · 평시 보통/혼잡 추정</b>으로만 적습니다. 혼잡도(%)는 예측 모델 값입니다.</p>
 
@@ -4141,9 +4247,9 @@ function openSheet() {
     <p>지도를 불러올 수 없는 환경에서는 간이 지도(OpenStreetMap 형상)로 자동 전환해 같은 동선·핀을 보여 줍니다.</p>
 
     <h3>지금 연결</h3>
-    <div class="kv"><span>날씨</span><span>${w ? `${Math.round(w.temp)}° ${WMO_SHORT[w.code] || '–'} · 바람 ${Math.round(w.wind)}km/h${pp != null ? ` · 강수확률 ${pp}%` : ''}` : '날씨 정보 불러오는 중 · 가중 없이 예측'}</span></div>
+    <div class="kv"><span>날씨</span><span id="sheetWx">${sheetWxLine()}</span></div>
     <div class="kv"><span>기상청 단기예보</span><span>${kma && kma.now ? `${kma.now.tmp != null ? Math.round(kma.now.tmp) + '°' : '–'} ${kmaLabel(kma.now)} · 강수확률 ${kma.now.pop != null ? kma.now.pop + '%' : '–'} · ${kma.base} 발표` : '연동 준비 중 (Open-Meteo 사용)'}</span></div>
-    <div class="kv"><span>혼잡 가중</span><span>${f.mult === 1 ? '없음' : '+' + Math.round((f.mult - 1) * 100) + '%'} · ${f.why}</span></div>
+    <div class="kv"><span>혼잡 가중</span><span id="sheetWxFactor">${sheetWxFactorLine()}</span></div>
     <div class="kv"><span>주차 실시간</span><span>${parking != null ? `올림픽공원 ${parking.toLocaleString()}대 · 동2문·남2문·북2문 합계` : '실시간 주차 정보 불러오는 중 · 예측으로 표시'}</span></div>
     <div class="kv"><span>공연·축제 정보</span><span>${publicApiSummary(pubs, seoulSt)}</span></div>
     <div class="kv"><span>서울 실시간 주차대수</span><span>${seoulSt === 'on'
@@ -4169,7 +4275,7 @@ function openSheet() {
       ? '서울 열린데이터광장 실시간 주차대수가 지금은 연결되지 않아, 연결된 주차장만 빈자리 대수로 보여 드립니다. 연결되지 않은 주차장은 실시간 미제공 · 평시 추정으로 표시합니다.'
       : seoulSt === 'on' ? '서울 열린데이터광장 실시간 주차대수가 연결됐습니다. 이름·주소가 맞는 공영주차장은 카드의 빈자리가 <b>실시간 대수</b>로 바뀝니다.'
       : '연결된 데이터는 같은 화면의 행사·우회 주차장 카드에 자동으로 합쳐집니다.'}${kopisEv.length ? ` <b>이 거점 KOPIS 공연 ${kopisEv.length}건.</b>` : ''}${pubs.length ? ` <b>주변 공영주차장 ${pubs.length}곳.</b>` : ''}</p>
-    <p style="margin-top:6px;color:var(--ink3);font-size:11.5px">'매일 반영 중'은 실시간 API 대신 매일 1회 자동 갱신되는 일정 데이터(data/events_live.json)로 반영된다는 뜻이고, '연동 준비 중' 항목은 실시간 API 인증키 연동 전입니다. 날씨는 Open-Meteo로 표시합니다.</p>
+    <p style="margin-top:6px;color:var(--ink3);font-size:11.5px">'매일 반영 중'은 실시간 API 대신 매일 1회 자동 갱신되는 일정 데이터(data/events_live.json)로 반영된다는 뜻이고, '연동 준비 중' 항목은 실시간 API 인증키 연동 전입니다. 날씨는 지금 고른 거점의 좌표로 Open-Meteo에서 표시합니다.</p>
 
     <h3>${v.name}</h3>
     <div class="kv"><span>총 대수</span><span>${v.capNote}</span></div>
@@ -4400,7 +4506,7 @@ function boot() {
     }
   });
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
-  $('#liveChip').addEventListener('click', () => loadLive());
+  $('#liveChip').addEventListener('click', () => loadLive(false, { forceWx: true }));
   $('#infoBtn').addEventListener('click', openSheet);
   const rcBox = $('#returnCue');
   if (rcBox) rcBox.addEventListener('click', (e) => {

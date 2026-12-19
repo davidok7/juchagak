@@ -47,12 +47,18 @@ KST = ZoneInfo("Asia/Seoul")
 TIMEOUT = 4.0
 UA = "juchagak/4.1 (+public parking congestion prototype)"
 
-WEATHER_URL = (
-    "https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286"
+WEATHER_PARAMS = (
     "&current=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m"
     "&hourly=precipitation_probability,precipitation,snowfall"
     "&timezone=Asia%2FSeoul&forecast_days=2"
 )
+# 기본값은 서울 신사동 좌표 — v6.6.13부터 화면은 지금 고른 거점 좌표로 /api/weather?v=venId 를 부릅니다.
+WEATHER_URL = "https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286" + WEATHER_PARAMS
+
+
+def _weather_url(lat, lng):
+    return ("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" % (float(lat), float(lng))
+            + WEATHER_PARAMS)
 KSPONCO_URL = "https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504"
 
 SEOUL_BASE = "http://openapi.seoul.go.kr:8088/{key}/json/GetParkingInfo/1/1000/"
@@ -268,6 +274,14 @@ def _fetch_weather():
 
 def src_weather():
     return _cached("openmeteo.json", 600, _fetch_weather)
+
+
+def src_weather_venue(vid):
+    """v6.6.13 — 거점 좌표별 Open-Meteo 날씨(10분 캐시). /api/weather?v=venId 가 씁니다."""
+    vid = vid if vid in VENUES else "olpark"
+    v = VENUES[vid]
+    return _cached("openmeteo_%s.json" % vid, 600,
+                   lambda: _get_json(_weather_url(v["lat"], v["lng"]), timeout=TIMEOUT))
 
 
 def _fetch_ksponco():
@@ -1196,6 +1210,21 @@ def _payload_sources(weather_rec, ksponco_rec, seoul_rec, nat_res, kma_rec, kopi
         _src_entry("kor-service2", fest_rec, "data_go_kr", sum(len(v) for v in ((fest_rec or {}).get("data") or {}).values()) if (fest_rec or {}).get("ok") else None),
         _src_entry("seoul-parking", seoul_rec, "seoul", ((seoul_rec or {}).get("data") or {}).get("list_total_count") if (seoul_rec or {}).get("ok") else None, force_key=bool(SEOUL_PROXY or KEYS.get("seoul"))),
     ]
+
+
+@app.get("/api/weather")
+def weather_venue():
+    """거점 좌표 기준 Open-Meteo 날씨 — 미니앱·로컬 백엔드용(v6.6.13).
+    q: v=<거점 id> (olpark·jamsil·gocheok·coex·yeouido·sac·bexco·seoulgrand) → Open-Meteo 응답 그대로."""
+    vid = (request.args.get("v") or "olpark").strip()
+    if vid not in VENUES:
+        vid = "olpark"
+    v = VENUES[vid]
+    rec = src_weather_venue(vid)
+    data = rec.get("data") if rec and (rec.get("ok") or rec.get("data")) else None
+    return jsonify({"ok": bool(rec and rec.get("ok")), "venue": vid, "name": v["name"],
+                    "lat": v["lat"], "lng": v["lng"], "weather": data,
+                    "error": (rec or {}).get("error") if not (rec or {}).get("ok") else None})
 
 
 @app.get("/api/live")

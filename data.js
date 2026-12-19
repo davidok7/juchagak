@@ -10,11 +10,14 @@
 const LIVE_ENDPOINTS = {
   /* 올림픽공원 실시간 주차대수 — 한국체육산업개발 공개 API(CORS 허용, 60초 갱신) */
   ksponco: 'https://www.ksponco.or.kr/online/main/parkingorsApi.do?apiKey=PARKING21803504',
-  /* 서울 실시간 날씨 — Open-Meteo (키 불필요) */
-  weather: 'https://api.open-meteo.com/v1/forecast?latitude=37.5219&longitude=127.0286' +
+  /* 실시간 날씨 — Open-Meteo (키 불필요). v6.6.13부터 좌표는 서울 신사동 고정값이 아니라
+     지금 고른 거점(VENUES[].anchor)의 좌표입니다 — app.js가 {lat}·{lng}에 채워 넣습니다. */
+  weather: 'https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lng}' +
     '&current=temperature_2m,precipitation,rain,snowfall,weather_code,wind_speed_10m' +
     '&hourly=precipitation_probability,precipitation,snowfall' +
     '&timezone=Asia%2FSeoul&forecast_days=2',
+  /* 좌표가 없는 예외 상황에만 쓰는 기본 좌표(기존 서울 신사동 값) */
+  weatherFallback: { lat: 37.5219, lng: 127.0286 },
   /* 서울 열린데이터광장 실시간 주차대수 — Cloud Run 프록시(8088 우회, 24시간 무중단)
      base 주소(...run.app)든 엔드포인트(.../seoul-parking)든 넣으면 GitHub Pages에서도
      실시간 대수가 켜집니다(app.js 가 ?start=1&end=1000&compact=1 을 붙여 호출).
