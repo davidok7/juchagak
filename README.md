@@ -23,7 +23,8 @@
 | 이메일(선택) | 제목 `[주차각 프로] 출시 알림 신청 — 첫 1개월 무료 + 얼리버드` · 본문에 연간 가격·혜택·`결제가 없는 사전예약 단계입니다` (월 2,900원·수요 조사 없음) |
 | '수요 조사' 제거 | 카드·모달·메뉴·완료 화면·mailto 본문·`legal.js` 약관·방침에서 `수요 조사`·`정식 출시` 제거 — 실제 결제 없음·출시 알림 신청 사실은 그대로 유지(`legal.js` 제4조① `결제가 이루어지지 않는 사전예약 접수`, 최종 조건은 `프로 기능 출시 시 안내`) |
 | 버전·캐시 | v6.6.15 (`?v=6.6.15`, OG `?v=6615`, `sw.js` `juchagak-6.6.15`, manifest `6.6.15`, `terms.html`·`privacy.html` `legal.js?v=6.6.15`) · TWA `.aab` 재빌드 불필요(웹 변경을 그대로 비춤, Play Console 미접촉) |
-| 시험 | `tools/verify_v6615.py` — TBD |
+| 시험 | `tools/verify_v6615.py` — 로컬 **112/112 통과**(360×800·390×844·412×915 낮·밤 6조합, '사전예약' 앞세움·18px 제목·proKey 13.34px, 카드·모달 문구/대비/넘침, 금지 표현 0, 이메일 있음/없음/형식 오류 흐름, mailto·익명 카운터·저장 안전성, 메뉴 진입·복귀, 실패 폴백, 콘솔·페이지 오류 0) · 실배포 `--url https://davidok7.github.io/juchagak/` **18/18 통과**(v6.6.15 라이브 반영·새 문구 노출·프로 카드/모달·실제 Abacus `/hit/juchagak-v66/pro-preorder` **200 OK** `{"value":2}`·그 밖 콘솔 오류·4xx/5xx 0) |
+| 스크린샷 | `downloads/juchagak_pro_preorder_card.png`(390×844 낮 카드) · `downloads/juchagak_pro_preorder_modal.png`(390×844 낮 모달) · 전체 `downloads/juchagak_v6615_verify/` |
 
 ## v6.6.14에서 바뀐 것 — 사업자등록·매출 리스크 0의 '유료 기능(프로) 사전예약' 버튼 (가짜 문)
 
