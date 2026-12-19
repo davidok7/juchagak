@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.17';
+const VERSION = 'v6.6.18';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -121,6 +121,7 @@ const CONTACT_LABEL = 'Contact Us';
    '사전예약'을 카드 제목·혜택 맨 앞에 크게, 가격은 연간 패스 기준(연 12,900원→9,000원 예상).
    v6.6.16 — 테스터 초대 페이지(test/)의 옛 '20명 한정' 문구를 뺄 때 함께 올린 버전.
    v6.6.17 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) 접근성 · 익명 클릭 카운트 추가.
+   v6.6.18 — '네, 닫아 주세요'가 앱 안 이전 화면(#/map 등)을 다시 열던 버그 수정(히스토리 칸 번호 i로 문서 전체를 건너뛰어 나가기).
    이 모달(카카오·네이버·구글 간편가입으로 회원+사전예약 동시 처리)은 백엔드·OAuth 콘솔 설정 전까지 그대로 둡니다 —
    설정 없는 가짜 간편가입 버튼은 배포하지 않습니다.
    실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
@@ -2737,7 +2738,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.17//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.18//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -2827,16 +2828,40 @@ function notifyJamSwitch(v, cand) {
 const overlayStack = [];   /* [{ key: 'modal'|'sheet'|'drawer', id }] — 열린 순서 */
 let overlaySilentPops = 0; /* UI 닫기로 생긴 history.back() — popstate에서 1회 무시 */
 let leavingApp = false;    /* '네, 닫아 주세요'로 앱을 나가는 중 — 가드 재장전 금지 */
+/* v6.6.18 — 이 문서 안에서 쌓은 히스토리 칸 번호(0-기준). 모든 항목 state 에 i 로 심습니다.
+   '네, 닫아 주세요' 때 같은 문서의 이전 화면(#/map 등)·가드·오버레이를 모두 건너뛰어
+   '앱 진입 전 페이지'로만 나가도록, 닫을 때 이 문서의 칸 수(i+1)를 한 번에 되돌립니다.
+   (같은 문서 안 해시 이동은 popstate 로 조용히 되돌아가므로 앱 화면이 다시 열리지 않습니다.) */
+let docIdx = 0;
+function histIdxOf(st) {
+  return st && typeof st.i === 'number' ? st.i : null;
+}
+function histPush(obj) {
+  const cur = histIdxOf(history.state);
+  const i = (cur == null ? docIdx : cur) + 1;
+  obj.i = i;
+  try { history.pushState(obj, ''); } catch (e) { /* 히스토리 막힌 환경 */ }
+  docIdx = i;
+  return i;
+}
+function histReplace(obj, url) {
+  const cur = histIdxOf(history.state);
+  const i = cur == null ? docIdx : cur;
+  obj.i = i;
+  try { history.replaceState(obj, url == null ? '' : url); } catch (e) { /* noop */ }
+  docIdx = i;
+  return i;
+}
 
 function historyPushOverlay(key, id) {
   overlayStack.push({ key: key, id: id });
-  try { history.pushState({ hg: 'overlay', key: key, id: id }, ''); } catch (e) { /* 히스토리 막힌 환경 */ }
+  histPush({ hg: 'overlay', key: key, id: id });
 }
 function historyReplaceOverlay(key, id) {
   const top = overlayStack[overlayStack.length - 1];
   if (!top || top.key !== key) return false;
   top.id = id;
-  try { history.replaceState({ hg: 'overlay', key: key, id: id }, ''); } catch (e) { /* noop */ }
+  histReplace({ hg: 'overlay', key: key, id: id });
   return true;
 }
 function historyPopOverlay(key) {
@@ -2861,12 +2886,16 @@ function closeOverlayDom(key) {
 
 /* 홈 기본 화면 가드 — 뒤로가기 1회는 앱 밖으로 나가지 않고 '앱을 닫을까요?' 확인을 띄웁니다 */
 function pushHomeGuard() {
-  try { history.pushState({ hg: 'guard' }, ''); } catch (e) { /* noop */ }
+  histPush({ hg: 'guard' });
 }
 function markRouteEntry() {
   try {
     const st = history.state;
-    if (!st || (st.hg !== 'guard' && st.hg !== 'overlay')) history.replaceState({ hg: 'route' }, '', location.href);
+    if (st && histIdxOf(st) != null && st.hg) { docIdx = st.i; return; }
+    /* 해시 이동으로 방금 새로 생긴 항목(state=null) — 이 문서의 다음 칸 번호를 붙입니다 */
+    const i = docIdx + 1;
+    history.replaceState({ hg: 'route', i: i }, '', location.href);
+    docIdx = i;
   } catch (e) { /* noop */ }
 }
 function maybeArmHomeGuard() {
@@ -2875,6 +2904,8 @@ function maybeArmHomeGuard() {
   pushHomeGuard();
 }
 function onOverlayPopState() {
+  const hi = histIdxOf(history.state);
+  if (hi != null) docIdx = hi;   /* v6.6.18 — 되돌아온 칸 번호에 맞춥니다 */
   if (overlaySilentPops > 0) { overlaySilentPops--; return; }
   if (leavingApp) return;
   /* location.hash 변경(라우트 이동)도 popstate 를 함께 발생시킵니다 — 이때 새 항목 state 는 null.
@@ -2933,24 +2964,38 @@ function openExitConfirm() {
     </div>
   `, '앱 닫기 확인');
 }
+/* v6.6.18 — window.close()도 히스토리 이탈도 안 되는 환경(일반 탭 첫 진입 등)의 종료 안내.
+   같은 앱의 이전 화면으로 되돌아가지 않고, 홈 화면 위에 닫는 방법만 알려 줍니다. */
+function openExitGuide() {
+  if ($('#modalWrap')) return;
+  modalOpen('exitModal', `
+    <div class="mdHead"><span class="mdTag">나가기</span><h2>이 화면(탭)을 닫아 주세요</h2></div>
+    <p class="mdLead">브라우저 탭의 <b>×</b> 버튼을 누르면 주차각을 닫을 수 있어요.<br>홈 화면 아이콘(앱)으로 보고 있다면 홈 버튼을 눌러 나가면 돼요.</p>
+    <div class="ngAct">
+      <button class="cta wide" type="button" data-mact="exit-guide-ok">알겠어요</button>
+    </div>
+  `, '종료 안내');
+}
 function closeExitAndLeave() {
-  modalClose();   /* 확인 시트의 오버레이 칸을 되돌려 가드 위로 복귀 */
+  modalClose();   /* 확인 모달의 오버레이 칸을 되돌려 가드 위로 복귀 */
   setTimeout(() => {
     try { window.close(); } catch (e) { /* noop */ }
     setTimeout(() => {
       try { if (window.closed) return; } catch (e) { /* noop */ }
-      /* 일반 탭은 window.close()가 막히므로 가드·홈 히스토리를 지나 이전 페이지로 나갑니다 */
+      /* 일반 탭은 window.close()가 막힙니다(v6.6.18).
+         같은 문서 안에서 쌓은 칸(#/map 같은 이전 화면·가드·오버레이)으로는 절대 되돌아가지 않고,
+         이 문서의 칸을 전부 건너뛰어 '앱 진입 전 페이지'로만 나갑니다(i+1 칸).
+         그 페이지가 없으면 아무 일도 일어나지 않고 이 문서(홈 가드)에 그대로 남습니다. */
+      const cur = histIdxOf(history.state);
+      const steps = (cur == null ? docIdx : cur) + 1;
       leavingApp = true;
-      history.back();                        /* 가드 → 홈 라우트 항목 */
+      try { history.go(-steps); } catch (e) { leavingApp = false; }
       setTimeout(() => {
-        history.back();                      /* 홈 라우트 항목 → 이전 페이지(있으면) */
-        setTimeout(() => {
-          leavingApp = false;
-          /* 이전 페이지가 없어 아직 이 문서에 남아 있으면 가드를 다시 걸고 안내 */
-          pushHomeGuard();
-          toast('이 탭의 닫기(×) 버튼을 누르면 나갈 수 있어요');
-        }, 400);
-      }, 220);
+        leavingApp = false;
+        /* 앱 진입 전 페이지가 없어 아직 이 문서에 남아 있으면 가드를 그대로 두고 닫는 방법을 안내 */
+        if (!history.state || history.state.hg !== 'guard') maybeArmHomeGuard();
+        openExitGuide();
+      }, 450);
     }, 160);
   }, 80);
 }
@@ -4873,6 +4918,7 @@ function boot() {
     if (k === 'reset-yes') { resetSavedData(); return; }
     if (k === 'exit-no') { modalClose(); return; }            /* 가드 히스토리는 그대로 유지 */
     if (k === 'exit-yes') { closeExitAndLeave(); return; }
+    if (k === 'exit-guide-ok') { modalClose(); return; }
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
     if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
     if (k === 'date-ics') { makeAlarm(a.dataset.d, a.dataset.i, false); return; }
@@ -4960,7 +5006,13 @@ function boot() {
     go(t === 'home' ? 'home' : t);
   }));
 
-  if (!location.hash) history.replaceState({ hg: 'route' }, '', '#/home');
+  /* v6.6.18 — 문서의 첫 칸은 i=0. 새로 열면(state=null) 여기서 번호를 심고,
+     다시 불러오기(리로드)면 기존 state.i 를 이어받아 앱 진입 전 페이지까지의 칸 수를 맞춥니다. */
+  try {
+    const st0 = history.state;
+    if (st0 && typeof st0.i === 'number') docIdx = st0.i;
+    else { docIdx = 0; history.replaceState({ hg: 'route', i: 0 }, '', location.hash ? location.href : '#/home'); }
+  } catch (e) { /* noop */ }
   window.addEventListener('hashchange', onRoute);
   window.addEventListener('popstate', onOverlayPopState);
   /* v6.6.10 — 화면 모드(자동/낮/밤). '자동'일 때는 기기 설정이 바뀌면 바로 따라갑니다. */
