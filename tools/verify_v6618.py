@@ -379,6 +379,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
     page2.wait_for_timeout(600)
     lv1 = page2.evaluate("""() => ({ h2: (document.querySelector('#modalWrap h2') || {}).textContent || '',
         yes: (document.querySelector('[data-mact=\"exit-yes\"]') || {}).innerText || '' })""")
+    page2.evaluate("() => { window.__routeLog.length = 0; }")
     page2.click('[data-mact="exit-yes"]')
     page2.wait_for_timeout(1300)
     lv2 = page2.evaluate("""() => ({ hash: location.hash, route: state.route, mapStage: !!document.querySelector('#mapStage'),

@@ -18,7 +18,7 @@
 | 종료 안내 | 앱 진입 전 페이지가 없어 `history.go` 가 아무 일도 하지 않으면 **홈 가드를 그대로 둔 채** `이 화면(탭)을 닫아 주세요` 안내 모달(브라우저 탭 `×` 버튼 / 홈 화면 아이콘(앱)은 홈 버튼으로 나가기)을 띄웁니다 — `알겠어요` 로 닫으면 홈·가드 유지, 다시 뒤로가기 → `앱을 닫을까요?` |
 | 유지 | `window.close()` 시도 · `아니요, 계속 보기` · 일반 뒤로가기(상세→홈, 지도→홈, 정보 시트 등 오버레이 1개만 닫기) · 390×844 첫 화면 |
 | 버전·캐시 | v6.6.18 (`?v=6.6.18`, OG `?v=6618`, `sw.js` `juchagak-6.6.18`, manifest `6.6.18`, `terms.html`·`privacy.html` `legal.js?v=6.6.18`, `test/index.html` 포스터 토큰 `?v=6.6.18`, `.ics` `PRODID:-//juchagak//v6.6.18//KO`) · TWA `.aab` 재빌드 불필요 |
-| 시험 | `tools/verify_v6618.py` — 로컬 **157/157 통과**(v6.6.17 검사 140개 + v6.6.18 검사 17개: 정적 3 · E1 새 탭 종료 안내 8 · E2 이전 페이지 이탈 1 · E3 무회귀 5) · 실배포 `--url https://davidok7.github.io/juchagak/` 결과는 아래 배포 기록 참고 |
+| 시험 | `tools/verify_v6618.py` — 로컬 **157/157 통과**(v6.6.17 검사 140개 + v6.6.18 검사 17개: 정적 3 · E1 새 탭 종료 안내 8 · E2 이전 페이지 이탈 1 · E3 무회귀 5) · 실배포 `--url https://davidok7.github.io/juchagak/` **34/34 통과** (v6.6.18 반영 · 홈 → 지도 → 홈 → 뒤로가기 → `네, 닫아 주세요` → `#/map` 재오픈 0 · `이 화면(탭)을 닫아 주세요` 종료 안내 모달 · `만날 시간 공유`·`.ics` 유지 · 실제 Abacus `/hit/pro-preorder` **200 OK** `{"value":7}` · `/hit/share-companion` **200 OK** `{"value":5}` · `/hit/save-ics` **200 OK** `{"value":3}` · 콘솔 오류·4xx/5xx 0) |
 | 스크린샷 | `downloads/juchagak_v6618_exit_guide.png`(종료 안내 모달 390×844) · `downloads/juchagak_v6618_live_exit_guide.png`(실배포) · 전체 `downloads/juchagak_v6618_verify/` |
 
 ## v6.6.17에서 바뀐 것 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) · 익명 클릭 카운트
