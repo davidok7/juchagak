@@ -486,6 +486,7 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .pcTag.lot{background:var(--soft); color:var(--ink2)}
 .pcTag.gate{background:rgba(29,43,58,.08); color:#1D2B3A}
 .pcTag.alt{background:rgba(47,107,255,.12); color:#23408F}
+.pcTag.shared{background:rgba(15,181,166,.24); color:#075E57}
 .pcCap{margin-left:auto; flex:0 0 auto; font-size:11px; font-weight:700; color:var(--ink3)}
 .pcClose{
   flex:0 0 auto; width:24px; height:24px; border:0; border-radius:50%;
@@ -2097,6 +2098,7 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] .filter.on,
 [data-theme="dark"] .mchip.on,
 [data-theme="dark"] .pcTag.rec,
+[data-theme="dark"] .pcTag.shared,
 [data-theme="dark"] .pcTag.alt,
 [data-theme="dark"] .ptTag,
 [data-theme="dark"] .ptTag.beta,

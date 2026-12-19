@@ -1,4 +1,4 @@
-# 주차각 v6.6.19 — 제미나이 재검수 TOP 4 반영(상태 문구·홈 CTA 위계·사전예약 모달 2줄·종료 안내 순화) · 공유 문구 링크 정리
+# 주차각 v6.6.20 — 공유 딥링크(`?v=<venue>&lot=<lot>`) + Play 공개 전환 스위치(`PLAY_PUBLIC_RELEASE`)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,20 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.20에서 바뀐 것 — 공유 딥링크(`?v=<venue>&lot=<lot>`) + Play 공개 전환 스위치(`PLAY_PUBLIC_RELEASE`)
+
+일행에게 보내는 공유 링크를 **주차각 짧은 딥링크 하나**(예: `https://davidok7.github.io/juchagak/?v=olpark&lot=P2`)로 바꾸고, 정식 출시 때 한 줄만 켜면 되는 **Play 공개 전환 스위치**를 심었습니다(2026-12-20 사용자 확정).
+
+| 항목 | 내용 |
+|---|---|
+| 공유 딥링크 | `https://davidok7.github.io/juchagak/?v=<venue>&lot=<lot>` — 거점 ID + 추천/선택된 주차장 코드/ID. 받는 사람은 해당 거점의 주차장 지도(`#/map`)로 바로 들어와 그 주차장 핀이 선택(`.mp.on`)되고 카드가 열립니다(`공유` 태그 + 해당 주차장 좌표 기준 **내비 3종**: 티맵·네이버지도·카카오내비). `lot`은 핀 id(`p2`)·라벨(`P2`·`제2주차장`·`제1전시장`)·이름·우회 토큰(`alt0`) 모두 인식(대소문자 무시) |
+| 공유 문구 | v6.6.19 확정 문구 유지 — `📍 행사장 입구 제일 가까운 주차장 & 쓰던 내비(티맵·네이버·카카오) 바로 연결` 바로 아래 `👉 https://davidok7.github.io/juchagak/?v=<venue>&lot=<lot>` 하나만(카카오맵 URL 0건). `만날 시간 공유`·`일행에게 공유`·우회 전환 공유 모두 같은 딥링크를 씁니다 — 예: 올림픽공원 P2 → `?v=olpark&lot=P2`, 잠실 제2주차장 → `?v=jamsil&lot=제2주차장`(URL 인코딩) |
+| Play 공개 전환 스위치 | `app.js` 상단 `const PLAY_PUBLIC_RELEASE = false;` 한 줄. **false(지금)**: `?v=&lot=`로 들어온 모든 사용자(앱·웹)에게 해당 거점·주차장을 바로 열어 주며 테스터 초대 페이지(`/test/`)로는 절대 보내지 않습니다(테스터 12명 조건 이미 통과). **true(Play 프로덕션 승인 후, 이르면 2027-01-02 전후)**: Android 일반 브라우저(TWA·PWA standalone 아님)는 `https://play.google.com/store/apps/details?id=com.juchagak.app`으로 직행해 다운로드를 우선 유도 · iOS(아이폰·아이패드)는 아직 앱이 없어 예외로 웹 화면 그대로(그 주차장 + 내비 3종, 추후 `IOS_APP_STORE_URL = ''` 자리 주석) · 이미 설치된 Android TWA/PWA(`display-mode: standalone` 또는 referrer `android-app://com.juchagak.app`)는 스토어로 보내지 않고 앱 안에서 그대로 엽니다 |
+| 안전 폴백 | `lot`이 없거나 잘못된 값 → 오류 없이 그 거점의 기본 추천 주차장(올림픽공원 P2·벡스코 제1전시장 등) · `v`가 없거나 잘못된 값 → 기본 거점 `olpark` · `?lot=P2`만 있어도 `olpark`에서 동작 · 딥링크로 들어온 사람은 첫 안내·팝업 없이 바로 해당 주차장 화면 |
+| 버전·캐시 | v6.6.20 (`?v=6.6.20`, OG `?v=6620`, `sw.js` `juchagak-6.6.20`, manifest `6.6.20`, `terms.html`·`privacy.html` `legal.js?v=6.6.20`, `test/index.html` 포스터 토큰 `?v=6.6.20`, `.ics` `PRODID:-//juchagak//v6.6.20//KO`) · TWA `.aab` 재빌드 불필요 |
+| 시험 | `tools/verify_v6620.py` — 로컬 **216/216 통과**(v6.6.19 검사 198개 승계·갱신 + v6.6.20 검사 18개: 정적 3 · G1 `?v=bexco` 1 · G2 `?v=olpark&lot=P2` 1 · G3 안전 폴백·선택 4 · G4 `PLAY_PUBLIC_RELEASE = true` 목 시뮬레이션(Android 일반 브라우저→Play 스토어 · iOS 웹 예외 · TWA standalone/referrer · `playPublicGate` 분기표) 7 · G5 공유 문구 딥링크·왕복 2) |
+| 스크린샷 | `downloads/juchagak_v6620_home.png` · `juchagak_v6620_deeplink_p2.png` · `juchagak_v6620_deeplink_bexco.png` · `juchagak_v6620_ios_public_deeplink.png` · 전체 `downloads/juchagak_v6620_verify/` |
 
 ## v6.6.19에서 바뀐 것 — 제미나이 재검수 TOP 4 반영 · 공유 문구 링크 정리
 

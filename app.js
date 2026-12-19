@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.19';
+const VERSION = 'v6.6.20';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,6 +31,16 @@ const SHARE_APP_URL = 'https://davidok7.github.io/juchagak/';
 const SHARE_DOWNLOAD_URL = SHARE_APP_URL;   /* 스토어 링크가 생기면 이 상수만 교체 */
 /* v6.6.19 — 공유 문구: 긴 카카오맵 URL 대신 소개 한 줄 + 주차각 링크 하나만 */
 const SHARE_INTRO_LINE = '📍 행사장 입구 제일 가까운 주차장 & 쓰던 내비(티맵·네이버·카카오) 바로 연결';
+/* v6.6.20 — Play 공개 전환 스위치.
+   false(지금): 공유 딥링크(?v=<venue>&lot=<lot>)로 들어온 모든 사용자가 해당 거점·주차장 화면을 바로 봅니다(테스터 초대 페이지로 보내지 않음).
+   true(Play 프로덕션 승인 후 한 줄 전환):
+     · Android 일반 브라우저(TWA·PWA standalone 아님) → Play 스토어로 이동해 다운로드 우선 유도
+     · iOS(아이폰·아이패드) → 아직 앱이 없어 웹 화면 그대로 열기(추후 IOS_APP_STORE_URL 채우면 App Store로)
+     · 이미 설치된 Android TWA/PWA(display-mode: standalone 또는 referrer android-app://com.juchagak.app) → 앱 안에서 그대로 열기 */
+const PLAY_PUBLIC_RELEASE = false;
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.juchagak.app';
+const IOS_APP_STORE_URL = '';   /* 추후 iOS 앱 공개 시 App Store 주소를 여기에 채웁니다 */
+const TWA_REFERRER = 'android-app://com.juchagak.app';
 const NAV_GUIDE_SKIP_KEY = 'juchagak.navguide.skip.v1';
 const NAV_AWAY_KEY = 'juchagak.navaway.v1';
 const RC_DISMISS_KEY = 'juchagak.returncue.dismissed.v1';
@@ -88,7 +98,8 @@ const state = {
   /* v6.6 — 오늘의 우회 전환·막힘 제보·익명 카운트·내비 복귀 안내 */
   detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
   control: { date: null, venues: {} },   /* v6.6.5 — 배분 상태 레코드(특허 표 5): 당일 alloc·최종 전환·유지 종료 */
-  anonLoadedAt: {}, justReturned: false, pendingNav: null, shareInfo: null, lastNav: null
+  anonLoadedAt: {}, justReturned: false, pendingNav: null, shareInfo: null, lastNav: null,
+  deepLink: null   /* v6.6.20 — 공유 딥링크(?v=&lot=)로 들어온 대상 거점·주차장 */
 };
 
 /* ------------------------------------------------ 2단계 자동 갱신 행사 일정
@@ -125,6 +136,7 @@ const CONTACT_LABEL = 'Contact Us';
    v6.6.17 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) 접근성 · 익명 클릭 카운트 추가.
    v6.6.18 — '네, 닫아 주세요'가 앱 안 이전 화면(#/map 등)을 다시 열던 버그 수정(히스토리 칸 번호 i로 문서 전체를 건너뛰어 나가기).
    v6.6.19 — 제미나이 재검수 TOP 4(심야·개장 전 상태 문구 정합성 · 홈 CTA 위계 · 사전예약 모달 2줄 압축 · 종료 안내 순화) + 공유 문구 카카오맵 긴 URL 제거.
+   v6.6.20 — 공유 딥링크(?v=<venue>&lot=<lot> → 해당 거점·주차장 선택/강조 + 내비 3종) + Play 공개 전환 스위치(PLAY_PUBLIC_RELEASE).
    이 모달(카카오·네이버·구글 간편가입으로 회원+사전예약 동시 처리)은 백엔드·OAuth 콘솔 설정 전까지 그대로 둡니다 —
    설정 없는 가짜 간편가입 버튼은 배포하지 않습니다.
    실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
@@ -1744,10 +1756,110 @@ function openDetourModal(v, prev, cand, total) {
   `, '우회 전환 안내');
 }
 
+/* --- v6.6.20 공유 딥링크(?v=<venue>&lot=<lot>) + Play 공개 전환 분기 ---
+   짧은 링크 하나(예 https://davidok7.github.io/juchagak/?v=olpark&lot=P2)로
+   받는 사람 화면에 보낸 사람이 고른 거점·주차장을 선택/강조 상태로 바로 열고
+   그 주차장 기준 내비 3종(티맵·네이버·카카오)을 연결합니다. */
+function venueByParam(id) {
+  const k = String(id == null ? '' : id).trim().toLowerCase();
+  if (!k) return null;
+  return VENUES.find((x) => String(x.id).toLowerCase() === k) || null;
+}
+function lotPinsOf(v) {
+  return (mven(v).pins || []).filter((p) => p.kind === 'lot');
+}
+/* lot 파라미터(주차장 코드/ID/이름 또는 alt0 같은 우회 주차장 토큰) → 거점의 주차장. 없거나 잘못되면 null */
+function resolveDeepLinkLot(v, lot) {
+  const s = String(lot == null ? '' : lot).trim();
+  if (!s) return null;
+  const low = s.toLowerCase();
+  const pins = lotPinsOf(v);
+  let hit = pins.find((p) => String(p.id).toLowerCase() === low);
+  if (hit) return hit;
+  hit = pins.find((p) => String(p.label || '').trim().toLowerCase() === low);
+  if (hit) return hit;
+  hit = pins.find((p) => String(p.name || '').trim().toLowerCase() === low);
+  if (hit) return hit;
+  const am = /^alt-?(\d+)$/i.exec(s);
+  if (am) {
+    const i = Number(am[1]);
+    if ((v.alts || [])[i]) return { id: 'alt' + i, kind: 'alt', altIndex: i, label: v.alts[i].name || ('우회 ' + (i + 1)) };
+  }
+  return null;
+}
+/* ?v= 또는 ?lot= 가 있으면 딥링크 진입 — 잘못된 값이어도 오류 없이 기본 거점(olpark)·기본 추천 주차장으로 폴백 */
+function deepLinkTarget(search) {
+  let q;
+  try { q = new URLSearchParams(search || ''); } catch (e) { return null; }
+  if (!q.has('v') && !q.has('lot')) return null;
+  const v = venueByParam(q.get('v')) || venueByParam('olpark') || VENUES[0];
+  const mv = mven(v);
+  const pins = (mv.pins || []).filter((p) => p.kind === 'lot');
+  const rec = pins.find((p) => p.id === (mv.route || {}).to) || pins[0] || null;
+  const hit = resolveDeepLinkLot(v, q.get('lot'));
+  const chosen = hit || rec;
+  const pin = chosen ? chosen.id : null;
+  return {
+    venueId: v.id, pin: pin, lotId: chosen ? chosen.id : '', lotLabel: chosen ? (chosen.label || chosen.name || '') : '',
+    requestedLot: q.get('lot') || '', fallback: !hit
+  };
+}
+function deepLinkUrlOf(v, plan) {
+  if (!v) return SHARE_APP_URL;
+  let lot = '';
+  const pins = lotPinsOf(v);
+  if (plan) {
+    const p = pins.find((x) => x.id === plan.lotId)
+      || pins.find((x) => String(x.label || '').trim() === String(plan.lotLabel || '').trim());
+    if (p) lot = String(p.label || p.id);
+    else if (plan.kind === 'alt' && plan.altIndex != null) lot = 'alt' + plan.altIndex;
+  }
+  if (!lot) {
+    const mv = mven(v);
+    const rec = pins.find((p) => p.id === (mv.route || {}).to) || pins[0];
+    lot = rec ? String(rec.label || rec.id) : '';
+  }
+  return `${SHARE_APP_URL}?v=${encodeURIComponent(v.id)}${lot ? '&lot=' + encodeURIComponent(lot) : ''}`;
+}
+function isIOSDevice(ua, platform, maxTouch) {
+  const s = String(ua || '');
+  if (/iPhone|iPad|iPod/i.test(s)) return true;
+  /* iPadOS 13+ 는 데스크톱 UA(Macintosh)로 오지만 터치가 여러 개입니다 */
+  return String(platform || '') === 'MacIntel' && Number(maxTouch || 0) > 1;
+}
+function isAndroidDevice(ua) { return /Android/i.test(String(ua || '')); }
+function isStandaloneNow() {
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if (window.navigator && window.navigator.standalone === true) return true;
+  } catch (e) { /* noop */ }
+  return false;
+}
+/* Play 공개 전환 분기 — 'store'면 Play 스토어로, 'web'이면 웹 화면을 그대로 엽니다.
+   설치된 TWA/PWA는 standalone 표시 모드이거나 referrer가 android-app://com.juchagak.app 입니다. */
+function playPublicGate(env) {
+  if (!PLAY_PUBLIC_RELEASE) return 'web';
+  const e = env || {};
+  const ua = e.ua != null ? e.ua : (navigator.userAgent || '');
+  const platform = e.platform != null ? e.platform : (navigator.platform || '');
+  const maxTouch = e.maxTouch != null ? e.maxTouch : (navigator.maxTouchPoints || 0);
+  const ref = e.referrer != null ? e.referrer : (document.referrer || '');
+  const standalone = e.standalone != null ? e.standalone : isStandaloneNow();
+  if (isIOSDevice(ua, platform, maxTouch)) return 'web';     /* iOS 는 앱 전까지 웹 예외 — IOS_APP_STORE_URL 준비되면 App Store 분기 추가 */
+  if (!isAndroidDevice(ua)) return 'web';
+  if (standalone || String(ref || '').indexOf(TWA_REFERRER) === 0) return 'web';
+  return 'store';
+}
+function applyPublicReleaseGate() {
+  if (playPublicGate() !== 'store') return false;
+  try { location.replace(PLAY_STORE_URL); } catch (e) { location.href = PLAY_STORE_URL; }
+  return true;
+}
+
 /* --- 일행에게 공유하기 --- */
 function shareUrlOf(v) {
-  /* 설치 없이 바로 보는 거점 링크 — 해시 라우트가 거점을 그대로 열어 줍니다. */
-  return `${SHARE_APP_URL}#/venue/${encodeURIComponent(v.id)}`;
+  /* v6.6.20 — 해시 대신 짧은 딥링크(?v=&lot=)로 거점·추천 주차장을 그대로 엽니다. */
+  return deepLinkUrlOf(v, baseEntryPlan(v));
 }
 function sharePeakText(v) {
   const st = statusNow(v, state.date);
@@ -1769,7 +1881,7 @@ function buildShareData(v, mode, candKey) {
     chosen = base;
     alt = previewDetour(v, [base.key]);
   }
-  const url = SHARE_APP_URL;   /* v6.6.19 — 긴 카카오맵 URL 대신 주차각 링크 하나만 */
+  const url = deepLinkUrlOf(v, chosen);   /* v6.6.20 — 거점·선택/추천 주차장이 담긴 짧은 딥링크 하나만 */
   const first = mode === 'detour'
     ? `🔄 입구가 막혀서 ${chosen.pair}으로 방향을 바꿨어요!`
     : `👋 오늘 ${v.name} 주차는 ${chosen.pair}으로 정했어요!`;
@@ -1882,6 +1994,7 @@ function buildCompanionShare(v) {
   const date = state.date || isoDate();
   const ev = mainEventOf(v, date);
   const entry = activeEntryPlan(v);
+  const shareUrl = deepLinkUrlOf(v, entry);
   const plan = ev ? departPlan(v, date, ev) : null;
   const ver = ev ? null : computeVerdict(v, date);
   const target = plan ? plan.arriveBy : (ver ? ver.arrive : null);
@@ -1899,8 +2012,8 @@ function buildCompanionShare(v) {
   else lines.push(`📅 날짜: ${when} · 잡힌 행사 없음`);
   lines.push('');
   lines.push(SHARE_INTRO_LINE);
-  lines.push(`👉 ${SHARE_APP_URL}`);
-  return { title: `주차각 — 우리 몇 시에 만나? (${v.name})`, text: lines.join('\n'), url: SHARE_APP_URL, venue: v };
+  lines.push(`👉 ${shareUrl}`);
+  return { title: `주차각 — 우리 몇 시에 만나? (${v.name})`, text: lines.join('\n'), url: shareUrl, venue: v };
 }
 function copyCompanionShare(info) {
   copyText(info.text).then((ok) => toast(ok
@@ -2807,7 +2920,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.19//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.20//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3510,8 +3623,9 @@ function pinCardHTML(v, pin) {
     const a = pin.data;
     const w = walkMin(v, a);
     const seat = altSeatHTML(a);
+    const shared = !!(state.deepLink && state.deepLink.lotId === 'alt' + pin.i);
     return `<div class="pcHead">
-        <span class="pcTag alt">우회</span><b>${a.name}</b>
+        <span class="pcTag alt">우회</span>${shared ? '<span class="pcTag shared">공유</span>' : ''}<b>${a.name}</b>
         <button class="pcClose" type="button" data-act="pin" data-pin="" aria-label="닫기">×</button>
       </div>
       <div class="pc4">
@@ -3550,8 +3664,9 @@ function pinBodyHTML(v, p, isDefault) {
   }
 
   const seatCell = st.live && isRec ? s.main : '실시간 미제공';
+  const shared = !!(state.deepLink && state.deepLink.lotId === p.id);
   return `<div class="pcHead">
-      ${isRec ? '<span class="pcTag rec">추천</span>' : '<span class="pcTag lot">주차장</span>'}<b>${p.name}</b>
+      ${isRec ? '<span class="pcTag rec">추천</span>' : '<span class="pcTag lot">주차장</span>'}${shared ? '<span class="pcTag shared">공유</span>' : ''}<b>${p.name}</b>
       <span class="pcCap">${p.cap ? '총 ' + p.cap.toLocaleString() + '대' : '규모 미공개'}</span>
       ${isDefault ? '' : '<button class="pcClose" type="button" data-act="pin" data-pin="" aria-label="닫기">×</button>'}
     </div>
@@ -4904,11 +5019,22 @@ function selectPin(pin) {
 function boot() {
   const view = $('#view');
   if (!view) return;
+  /* v6.6.20 — Play 공개 스위치가 켜지면 Android 일반 브라우저는 Play 스토어로 이동(다운로드 우선) */
+  if (applyPublicReleaseGate()) return;
   state.date = isoDate();
   loadDetours(); loadBlocked(); loadAnon(); loadControl();
   const q = new URLSearchParams(location.search);
-  const qv = q.get('v');
-  if (qv && VENUES.some((x) => x.id === qv)) state.venId = qv;
+  /* v6.6.20 — 공유 딥링크(?v=<venue>&lot=<lot>): 해당 거점·주차장을 선택/강조 상태로 지도 화면에 바로 열기 */
+  const deep = deepLinkTarget(location.search);
+  if (deep) {
+    state.deepLink = deep;
+    state.venId = deep.venueId;
+    state.mapPin = deep.pin || null;
+    state.mapCardOpen = !!deep.pin;
+  } else {
+    const qv = q.get('v');
+    if (qv && VENUES.some((x) => x.id === qv)) state.venId = qv;
+  }
   const qd = q.get('d');
   if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) state.date = qd;
   state.navAway = currentNavAway();
@@ -5085,7 +5211,12 @@ function boot() {
   try {
     const st0 = history.state;
     if (st0 && typeof st0.i === 'number') docIdx = st0.i;
-    else { docIdx = 0; history.replaceState({ hg: 'route', i: 0 }, '', location.hash ? location.href : '#/home'); }
+    else {
+      docIdx = 0;
+      /* v6.6.20 — 딥링크로 들어왔고 해시가 없으면 해당 주차장이 선택된 지도 화면(#/map)으로 시작 */
+      const startHash = (deep && !location.hash) ? '#/map' : '#/home';
+      history.replaceState({ hg: 'route', i: 0 }, '', location.hash ? location.href : startHash);
+    }
   } catch (e) { /* noop */ }
   window.addEventListener('hashchange', onRoute);
   window.addEventListener('popstate', onOverlayPopState);
@@ -5120,8 +5251,11 @@ function boot() {
   loadEventsLive().then((ok) => { if (ok) render(null); });
   /* ③ 출발지(기기에 저장) · ① 첫 실행 안내 · ④ 팝업 슬롯 */
   state.home = homeInfo();
-  setTimeout(maybeIntro, 700);
-  loadPromo().then(() => { setTimeout(maybeShowPromo, 2600); });
+  /* v6.6.20 — 공유 딥링크로 들어온 사람은 첫 안내·팝업 없이 해당 주차장·내비 3종을 바로 봅니다 */
+  if (!state.deepLink) {
+    setTimeout(maybeIntro, 700);
+    loadPromo().then(() => { setTimeout(maybeShowPromo, 2600); });
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
