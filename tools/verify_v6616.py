@@ -74,6 +74,7 @@ SUBMIT_LABEL = "사전예약 — 첫 1개월 무료 + 얼리버드"
 MODAL_LEAD = "지금은 결제되지 않아요. 프로 기능 출시 전에 필요한 기능을 골라 주세요"
 COUNTER_KEY = "pro-preorder"
 FORBIDDEN = ["선착순", "100명", "/100", "남은 자리", "1/100", "카드번호", "수요 조사", "정식 출시", "월 2,900", "첫 달"]
+OLD_TEST = ("20명", "20 명", "선착순", "1일 패스", "1,900", "월 구독", "창립 테스터", "프리미엄 서비스")
 
 MEASURE = """() => {
   const sy = document.querySelector('#view') ? document.querySelector('#view').scrollTop : 0;
@@ -400,7 +401,6 @@ def main():
 
     # --------------------------------------------------- v6.6.16 테스터 초대 페이지 문구 통일
     testidx = read("test/index.html")
-    OLD_TEST = ("20명", "20 명", "선착순", "1일 패스", "1,900", "월 구독", "창립 테스터", "프리미엄 서비스")
     ok("테스터 초대 페이지(test/index.html): 옛 '20명 한정'·'선착순'·'1일 패스 1,900원'·'월 구독'·'창립 테스터'·'프리미엄 서비스' 0",
        not any(s in testidx for s in OLD_TEST),
        {"found": [s for s in OLD_TEST if s in testidx]})

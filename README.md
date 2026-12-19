@@ -20,8 +20,8 @@
 | 간편가입(카카오·네이버·구글) 사전예약 | **미배포.** 지금 바로 쓸 수 있는 안전한 저장 백엔드·OAuth 콘솔 설정이 없어 가짜 버튼을 넣지 않았습니다. 제안 시안 `downloads/juchagak_v6616_pro_social_modal_mockup.png` · 스키마 초안 `deploy/supabase/schema.sql`(미실행) · 설정 단계는 작업 보고서 참조 |
 | 법적 고지 | `legal.js` 시행일 2026-12-20 그대로(현재 동작 = 서버 이메일 미전송·익명 클릭만이므로 문구와 실제가 일치) — 간편가입 도입 시 수집 항목·보관·탈퇴 조항 갱신 필요 |
 | 버전·캐시 | v6.6.16 (`?v=6.6.16`, OG `?v=6616`, `sw.js` `juchagak-6.6.16`, manifest `6.6.16`, `terms.html`·`privacy.html` `legal.js?v=6.6.16`) · TWA `.aab` 재빌드 불필요 |
-| 시험 | `tools/verify_v6616.py` — 로컬 **116/116 통과**(v6.6.15 검사 112개 + 테스터 초대 페이지 통일 문구·옛 문구 0 검사 4개: 정적 2·390×844 렌더 2) · 실배포 `--url https://davidok7.github.io/juchagak/` 결과는 아래 커밋 참조 |
-| 스크린샷 | `downloads/juchagak_v6616_test_landing_top.png`(390×844) · `juchagak_v6616_home.png` · `juchagak_v6616_pro_card.png` · `juchagak_v6616_pro_modal.png` · `juchagak_v6616_pro_social_modal_mockup.png`(제안 시안) · 전체 `downloads/juchagak_v6616_verify/` |
+| 시험 | `tools/verify_v6616.py` — 로컬 **116/116 통과**(v6.6.15 검사 112개 + 테스터 초대 페이지 통일 문구·옛 문구 0 검사 4개: 정적 2·390×844 렌더 2) · 실배포 `--url https://davidok7.github.io/juchagak/` **21/21 통과**(v6.6.16 라이브 반영·프로 카드/모달·실제 Abacus `/hit/juchagak-v66/pro-preorder` **200 OK** `{"value":4}`·테스터 초대 페이지 `20명 한정` 0·통일 문구·3단계 링크·그 밖 콘솔 오류·4xx/5xx 0) |
+| 스크린샷 | `downloads/juchagak_v6616_test_landing_top.png`(390×844) · `juchagak_v6616_test_landing_live.png`(실배포) · `juchagak_v6616_home.png` · `juchagak_v6616_pro_card.png` · `juchagak_v6616_pro_modal.png` · `juchagak_v6616_pro_modal_live.png` · `juchagak_v6616_pro_social_modal_mockup.png`(제안 시안) · 전체 `downloads/juchagak_v6616_verify/` |
 
 ## v6.6.15에서 바뀐 것 — 사전예약 문구 정정('프로 기능 출시 전') · '수요 조사' 제거 · 사전예약 앞세움 · 연간 패스 가격
 
