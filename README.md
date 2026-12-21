@@ -1,4 +1,4 @@
-# 주차각 v6.6.22 — 글래스모피즘 · 마이크로 인터랙션
+# 주차각 v6.6.23 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,25 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.23에서 바뀐 것 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
+
+안드로이드 대화면(폴드/태블릿)에서 사용자가 직접 제보한 **닫기 무한 루프**를 고쳤습니다(2026-12-22: "닫아주세요 버튼 누르면 이거 뜨면서 안닿고 다시 닫아주세요가 떠" · "버그"). `앱을 닫을까요?` 확인 모달(`네, 닫아 주세요` / `아니요, 계속 보기`)은 **그대로 유지**하고, `네, 닫아 주세요` 뒤에 뜨던 차단형 `주차각을 닫으려면` 안내 모달(`openExitGuide`)과 홈 가드 재장전(`maybeArmHomeGuard()`)만 없앴습니다(2026-12-22 사용자 추가 확인: "닫아주세요랑 되돌아가기 그거는 남겨야지").
+
+| 항목 | 내용 |
+|---|---|
+| 증상 | 홈 → 지도 → 홈 → 뒤로가기 → `앱을 닫을까요?` → `네, 닫아 주세요` → `주차각을 닫으려면` 모달(계속 보기) → 다시 뒤로가기 → 또 `앱을 닫을까요?` … 무한 반복(새 탭·홈 화면 추가·TWA처럼 진입 전 페이지가 없는 환경) |
+| 원인 | ① `closeExitAndLeave()`가 이 문서에 남는 경우 `maybeArmHomeGuard()`로 홈 가드를 다시 걸고 `openExitGuide()` 모달을 다시 띄움 ② Chromium은 범위를 넘는 `history.go(-steps)`(이전 페이지 없음)를 no-op으로 처리해 같은 자리에 남음 ③ v6.6.22 `removeModalDom()`의 `.closing` 170ms 지연과 `modalClose()` 뒤 80ms 타이밍이 겹침 |
+| 확인 모달(유지) | 홈에서 뒤로가기 → `앱을 닫을까요?` (`네, 닫아 주세요` / `아니요, 계속 보기`) · `아니요, 계속 보기`는 모달만 닫고 홈·가드 유지 · 일반 뒤로가기(상세→홈, 지도→홈, 시트/메뉴/모달 닫기) 그대로 |
+| `네, 닫아 주세요` | ① `leavingApp = true` 먼저 ② `removeModalDom(true)`로 확인 모달 **즉시 제거**(`.closing` 잔재 0) ③ `window.close()` 시도 → 안 닫히면 `history.go(-steps)`로 이 문서에서 쌓은 칸을 전부 건너뛰어 **진입 전 페이지로 이탈**(`#/map` 등 앱 화면 재방문 0) |
+| 진입 전 페이지가 없을 때 | 이 문서 첫 칸(`i:0`)까지 되돌아가 **스택을 늘리지 않는** `history.replaceState({ hg: 'route', i: 0, exitReleased: true }, '', '#/home')` 표식만 남기고 `leavingApp = false` — **홈 가드를 절대 다시 걸지 않음** → 한 번 더 뒤로가기를 누르면 OS가 앱을 닫음 · 차단형 안내 모달 대신 **짧은 토스트 1회** `한 번 더 뒤로가기를 누르면 닫혀요` |
+| 가드 방어 | `onOverlayPopState()` — `leavingApp`·`exitReleased`면 `openExitConfirm()`·`pushHomeGuard()` 금지 · `onRoute()` — 종료 처리 중 재렌더 금지 + 다른 라우트로 이동하면 해제 표식을 리셋해 홈 가드가 자연스럽게 다시 걸림(지도→홈 복귀 뒤 뒤로가기 → 다시 `앱을 닫을까요?`) · `pagehide`/`pageshow`로 실제 이탈·bfcache 복원 구분 |
+| 제거 | `openExitGuide()` 함수·`exit-guide-ok` 처리·`주차각을 닫으려면` 문구·`브라우저 탭을 닫거나 휴대폰 홈 버튼으로 나가 주세요.` 문구 |
+| 범위 밖 | `test/` 초대 페이지·`.gitignore`·미추적 감사 스크립트는 손대지 않음 |
+| 버전·캐시 | v6.6.23 (`?v=6.6.23`, OG `?v=6623`, `sw.js` `juchagak-6.6.23`, manifest `6.6.23`, `terms.html`·`privacy.html` `legal.js?v=6.6.23`, `.ics` `PRODID:-//juchagak//v6.6.23//KO`) · TWA `.aab` 재빌드 불필요 |
+| 시험 | `tools/verify_v6623.py` — 로컬 **262/262 통과**(v6.6.22 검사 258개 승계·갱신 + v6.6.23 검사 4개 순증: 정적 5 — closeExitAndLeave·해제 표식·onOverlayPopState/onRoute 방어·확인 모달 유지·히스토리 호출 횟수 / E1 새 탭 9 — 확인 모달 유지·`아니요, 계속 보기` 가드 유지·즉시 제거·차단 모달 0·가드 재장전 0·토스트·한 번 더 뒤로가기 무한 루프 0·가드 정상 복귀·오류 0 / E2 이전 페이지 1. 첫 로컬 실행은 `/tmp`(128MB tmpfs) 부족으로 D구간 1건 `ERR_INSUFFICIENT_RESOURCES` → 작업 폴더 `TMPDIR`로 재실행해 전부 통과) |
+| 실배포 | `--url https://davidok7.github.io/juchagak/` **56/56 통과**(v6.6.23 반영 · 실배포 확인 모달 유지 · `네, 닫아 주세요` 즉시 제거·`#/map` 재오픈 0·차단 모달 0·가드 재장전 0(hg='route'·i=0·exitReleased)·토스트 · 한 번 더 뒤로가기 무한 루프 0 · 딥링크 `?v=olpark&lot=P2` · 실제 Abacus `/hit/pro-preorder`·`/hit/share-companion`·`/hit/save-ics` **200 OK** · 페이지 예외 0 · 콘솔 오류 0) |
+| 스크린샷 | `downloads/juchagak_v6623_exit_toast.png`(토스트) · `downloads/juchagak_v6623_exit_released_home.png`(가드 해제된 홈 상태) · 실배포 `downloads/juchagak_v6623_live_exit_toast.png` · `juchagak_v6623_live_exit_released_home.png` · 전체 `downloads/juchagak_v6623_verify/` |
 
 ## v6.6.22에서 바뀐 것 — 글래스모피즘 · 마이크로 인터랙션
 

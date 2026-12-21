@@ -435,8 +435,11 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
        and ms17["jamB"] <= ms17["tabTop"] + 0.5, ms17)
     ok("[LIVE] v6.6.23 배포 홈 CTA 위계: 내비 바로 연결 → 막힘 제보 순서 · hero 공유 버튼 1개(만날 시간 공유)만 · 제보 카드 공유 0",
        ms17.get("qBeforeJam") and ms17.get("heroShare") == 0 and ms17.get("compHero") == 1, ms17)
+    # v6.6.23 — 오늘 행사가 없는 날(실데이터)은 '오늘 행사 없음 · 오늘 최고 HH:MM NN%' 문구가 나오므로 날짜 의존 보정
+    _pre_line = ms17.get("vLine", "")
     _pre_ok = (("지금(새벽)" in ms17.get("lvl", "") or ms17.get("lvl", "").startswith("개장 전")) and "현재" not in ms17.get("lvl", "")
-               and "개장 전 · 예측 기준" in ms17.get("vBasis", "") and "개장" in ms17.get("vLine", "") and "피크 예상" in ms17.get("vLine", "")) if ms17.get("pre") else (ms17.get("lvl", "").startswith("현재 ") and "지금" in ms17.get("vBasis", ""))
+               and "개장 전 · 예측 기준" in ms17.get("vBasis", "") and "09:00 개장" in _pre_line
+               and ("피크 예상" in _pre_line or ("행사 없음" in _pre_line and "오늘 최고" in _pre_line))) if ms17.get("pre") else (ms17.get("lvl", "").startswith("현재 ") and "지금" in ms17.get("vBasis", ""))
     ok("[LIVE] v6.6.23 배포 상태 문구(현재 시각 기준): 심야·개장 전이면 '지금(새벽)/개장 전' + '09:00 개장 전 · 예측 기준', 개장 후면 '현재 …'",
        _pre_ok, {"pre": ms17.get("pre"), "lvl": ms17.get("lvl"), "basis": ms17.get("vBasis"), "line": ms17.get("vLine")})
     ok("[LIVE] v6.6.23 배포 온도 배지: title에 거점 기준·Open-Meteo 실시간 응답·갱신 시각",
