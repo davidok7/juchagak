@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.21';
+const VERSION = 'v6.6.22';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2338,6 +2338,25 @@ function renderLiveChips() {
 
 /* ------------------------------------------------------------------ 라우터 */
 const navStack = [];
+/* v6.6.22 — 글래스모피즘·마이크로 인터랙션 도우미
+   · syncBarScroll: #view 스크롤 > 6px 이면 .bar 에 .is-scrolled (헤더 유리 깊이 변화)
+   · prefersReduced: 모션 최소화 설정이면 닫힘 애니메이션 없이 즉시 닫기
+   · releaseBodyScroll: 닫힘 애니메이션이 끝난 뒤에만 뒤 배경 스크롤 잠금 해제 */
+let staggerT = null;
+function prefersReduced() {
+  try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+}
+function syncBarScroll() {
+  const v = $('#view');
+  const b = document.querySelector('.bar');
+  if (v && b) b.classList.toggle('is-scrolled', v.scrollTop > 6);
+}
+function releaseBodyScroll() {
+  const mw = $('#menuWrap');
+  const m = $('#modalWrap');
+  const modalBusy = !!(m && !m.classList.contains('closing'));
+  if ($('#sheetWrap').hidden && $('#drawer').hidden && (!mw || mw.hidden) && !modalBusy) document.body.style.overflow = '';
+}
 function go(route) { location.hash = '#/' + route; }
 function parseHash() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || 'home';
@@ -2364,6 +2383,7 @@ function onRoute() {
   render(dir);
   const view = $('#view');
   if (view) view.scrollTop = 0;
+  syncBarScroll();
   markRouteEntry();
   maybeArmHomeGuard();
 }
@@ -2385,6 +2405,20 @@ function render(dir) {
   else if (state.route === 'alt') html = altDetailHTML(v, Number(state.arg || 0));
 
   view.innerHTML = html;
+  /* v6.6.22 — 화면(라우트)을 새로 그릴 때만 카드 스태거 등장(#view.v-enter).
+     같은 화면 재렌더(render(null))에는 붙이지 않아 깜빡이지 않습니다. */
+  clearTimeout(staggerT);
+  if (dir) {
+    view.classList.remove('v-enter');
+    $$('.heroCard, .proCard, .mapPreview, .listCard, .altCard, .cafeCard, .calcCard, .card, .subHero', view)
+      .forEach((el, i) => { if (!el.closest('.mapPage')) el.style.setProperty('--i', String(Math.min(i, 4))); });
+    void view.offsetWidth;
+    view.classList.add('v-enter');
+    staggerT = setTimeout(() => view.classList.remove('v-enter'), 420);
+  } else {
+    view.classList.remove('v-enter');
+  }
+  syncBarScroll();
   view.classList.toggle('noscroll', state.route === 'map');
   document.getElementById('app').classList.toggle('sub', state.depth > 0);
   /* v6.6.8 — 첫 화면 한 화면 압축 규칙은 홈에만 겁니다(상세·지도·요금비교는 그대로). */
@@ -2397,14 +2431,19 @@ function render(dir) {
   $('#barTitle').textContent = state.depth === 0 ? '주차각'
     : (state.route === 'venue' ? v.name : (state.route === 'alt' ? '우회 주차장' : t));
 
-  $$('#tabbar .tab').forEach((b) => {
+  let tabActive = 0;
+  $$('#tabbar .tab').forEach((b, i) => {
     const on = (state.route === 'map' && b.dataset.tab === 'map')
       || (state.route === 'alts' && b.dataset.tab === 'alts')
       || (state.route === 'calc' && b.dataset.tab === 'calc')
       || (['home', 'venue', 'alt'].includes(state.route) && b.dataset.tab === 'home');
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', String(on));
+    if (on) tabActive = i;
   });
+  /* v6.6.22 — 하단 4탭 활성 인디케이터(.tabInd)가 부드럽게 이동 */
+  const tabbarEl = $('#tabbar');
+  if (tabbarEl) tabbarEl.style.setProperty('--tabi', String(tabActive));
 
   if (dir && dir !== 'fade') {
     view.classList.remove('anim-push', 'anim-pop');
@@ -2935,7 +2974,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.21//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.22//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3123,15 +3162,26 @@ function onOverlayPopState() {
 }
 
 /* 초대형 모달 한 벌 — 첫 실행 안내와 팝업 슬롯이 같은 틀을 쏩니다 */
-function removeModalDom() {
+let modalHideT = null;
+/* v6.6.22 — immediate=true(다른 모달로 교체)면 즉시 제거, 기본은 닫힘 슬라이드(.closing 160ms) 뒤 제거 */
+function removeModalDom(immediate) {
   const w = $('#modalWrap');
-  if (w) w.remove();
   const mw = $('#menuWrap');
   if ($('#sheetWrap').hidden && $('#drawer').hidden && (!mw || mw.hidden)) document.body.style.overflow = '';
+  if (modalHideT) { clearTimeout(modalHideT); modalHideT = null; }
+  if (!w) return;
+  if (immediate || prefersReduced() || w.classList.contains('closing')) { w.remove(); releaseBodyScroll(); return; }
+  w.classList.add('closing');
+  modalHideT = setTimeout(() => {
+    const cur = document.querySelector('#modalWrap.closing');
+    if (cur) cur.remove();
+    modalHideT = null;
+    releaseBodyScroll();
+  }, 170);
 }
 function modalOpen(cls, inner, label) {
   const had = !!$('#modalWrap');
-  if (had) removeModalDom();   /* 다른 모달로 교체 — 히스토리 칸은 그대로 재사용 */
+  if (had) removeModalDom(true);   /* 다른 모달로 교체 — 히스토리 칸은 그대로 재사용 */
   const w = document.createElement('div');
   w.className = 'modalWrap';
   w.id = 'modalWrap';
@@ -4656,12 +4706,15 @@ function renderMenu() {
   body.innerHTML = menuHTML();
   body.scrollTop = top;
 }
+let menuHideT = null;
 function openMenu() {
   const w = $('#menuWrap');
   if (!w) return;
-  const was = !w.hidden;
+  if (menuHideT) { clearTimeout(menuHideT); menuHideT = null; }
+  const was = !w.hidden && !w.classList.contains('closing');   /* 닫힘 중 다시 열면 새 오버레이로 */
   const body = $('#menuBody');
   if (body) { body.innerHTML = menuHTML(); body.scrollTop = 0; }
+  w.classList.remove('closing');
   w.hidden = false;
   document.body.style.overflow = 'hidden';
   const b = $('#menuBtn');
@@ -4671,11 +4724,18 @@ function openMenu() {
 }
 function hideMenuDom() {
   const w = $('#menuWrap');
-  if (!w) return;
-  w.hidden = true;
+  if (!w || w.hidden) return;
   const b = $('#menuBtn');
   if (b) b.setAttribute('aria-expanded', 'false');
   if ($('#sheetWrap').hidden && $('#drawer').hidden && !$('#modalWrap')) document.body.style.overflow = '';
+  if (prefersReduced() || w.classList.contains('closing')) { w.hidden = true; w.classList.remove('closing'); return; }
+  w.classList.add('closing');
+  clearTimeout(menuHideT);
+  menuHideT = setTimeout(() => {
+    if (w.classList.contains('closing')) { w.hidden = true; w.classList.remove('closing'); }
+    menuHideT = null;
+    releaseBodyScroll();
+  }, 190);
 }
 function closeMenu() {
   const w = $('#menuWrap');
@@ -4716,19 +4776,29 @@ function resetSavedData() {
 /* ------------------------------------------------------------- 정보 시트 */
 const WMO_SHORT = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 71: '약한 눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '천둥번개', 96: '천둥번개' };
 
+let sheetHideT = null;
 function showSheetOverlay(id) {
   const wrap = $('#sheetWrap');
-  const was = !!(wrap && !wrap.hidden);
-  if (wrap) wrap.hidden = false;
+  if (sheetHideT) { clearTimeout(sheetHideT); sheetHideT = null; }
+  const was = !!(wrap && !wrap.hidden && !wrap.classList.contains('closing'));   /* 닫힘 중 다시 열면 새 오버레이로 */
+  if (wrap) { wrap.classList.remove('closing'); wrap.hidden = false; }
   document.body.style.overflow = 'hidden';
   if (was) historyReplaceOverlay('sheet', id || 'sheet');
   else historyPushOverlay('sheet', id || 'sheet');
 }
 function hideSheetDom() {
   const wrap = $('#sheetWrap');
-  if (wrap) wrap.hidden = true;
+  if (!wrap || wrap.hidden) return;
   const mw = $('#menuWrap');
   if (!$('#modalWrap') && (!mw || mw.hidden)) document.body.style.overflow = '';
+  if (prefersReduced() || wrap.classList.contains('closing')) { wrap.hidden = true; wrap.classList.remove('closing'); return; }
+  wrap.classList.add('closing');
+  clearTimeout(sheetHideT);
+  sheetHideT = setTimeout(() => {
+    if (wrap.classList.contains('closing')) { wrap.hidden = true; wrap.classList.remove('closing'); }
+    sheetHideT = null;
+    releaseBodyScroll();
+  }, 190);
 }
 
 /* 정보 시트 — 공공 API 연동 현황을 사용자 문장으로 요약 (0건/대기 같은 디버그 표기 대신) */
@@ -5235,6 +5305,9 @@ function boot() {
   } catch (e) { /* noop */ }
   window.addEventListener('hashchange', onRoute);
   window.addEventListener('popstate', onOverlayPopState);
+  /* v6.6.22 — 스크롤 상태에 따른 헤더 유리 깊이(.is-scrolled) */
+  const viewScrollEl = $('#view');
+  if (viewScrollEl) viewScrollEl.addEventListener('scroll', syncBarScroll, { passive: true });
   /* v6.6.10 — 화면 모드(자동/낮/밤). '자동'일 때는 기기 설정이 바뀌면 바로 따라갑니다. */
   applyTheme();
   try {

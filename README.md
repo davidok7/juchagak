@@ -1,4 +1,4 @@
-# 주차각 v6.6.21 — '지금 기능은 계속 무료 · 추가 기능만 PRO' 명시 + 홈 막힘 제보 카드 v6.6.18 색 복원
+# 주차각 v6.6.22 — 글래스모피즘 · 마이크로 인터랙션
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,26 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.22에서 바뀐 것 — 글래스모피즘 · 마이크로 인터랙션
+
+흰 배경 위에서도 유리 질감이 보이도록 아주 옅은 메시 배경을 깔고(2026-12-21 사용자 지시: "글래스모피즘이 잘 안 보이면 배경으로 색을 조금 깔아도 된다"), 헤더·플로팅 탭바·지도 컨트롤·시트/모달·핵심 카드에 frosted glass를 적용했습니다. 진한 네이비 + 민트 테마와 본문 대비, v6.6.21의 무료 경계 문구(`지금 기능은 계속 무료 · 추가 기능만 PRO`)·출원 표기(`특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799`)·`PLAY_PUBLIC_RELEASE` 스위치·공유 딥링크(`?v=<venue>&lot=<lot>`)·닫기 히스토리(`docIdx`·`history.go`) 동작은 그대로입니다.
+
+| 항목 | 내용 |
+|---|---|
+| 배경 메시 | `.app` 에 민트 18%·아이스블루 12%·소프트네이비 9% radial-gradient(라이트) / 민트 18%·블루 13%·소프트네이비 32%(밤). 카드 뒤·여백에서만 은은하게 보이고 본문 글자 대비는 그대로 |
+| 헤더 유리 | `.bar` rgba(245,247,249,.66)+`blur(14px) saturate(140%)`(밤 rgba(14,22,33,.64)) · 위쪽 inset 하이라이트 · 하단 1px 민트 그라데이션 라인. 스크롤이 6px을 넘으면 `.is-scrolled` → 알파 .86·아래쪽 그림자·라인 진해짐(맨 위로 오면 해제) |
+| 플로팅 4탭 바 | 좌우 10px·아래 8px 띄운 radius 22px 알약. rgba(255,255,255,.68)+`blur(18px) saturate(150%)` · inset 하이라이트 · 그림자(밤 rgba(18,26,37,.70)) |
+| 탭 인디케이터 | `#tabInd` — 활성 탭 자리로 `translateX(calc(var(--tabi) * 100%))` `.34s cubic-bezier(.22,1,.36,1)` 이동, 아이콘 `tabPop`(.36s). 활성 탭 글자는 `#06746B`(대비 4.73:1)·아이콘은 브랜드 민트 |
+| 지도 유리 | 거점 선택 `.mfTitle`·`.mfBtn`·`.mfReopen` rgba(255,255,255,.78)+blur(16px) · 필터 .76+blur(12px) · 확대·범례 .76+blur(14px) · 핀 카드 rgba(255,255,255,.86)+blur(20px)+inset ring. 밤 테마는 어두운 유리 rgba(22,31,43,.72~.86) |
+| 시트/모달 | 백드롭 `blur(10px)` + 패널(정보·메뉴 .93 / 모달 .95)+`blur(20~22px)`, 핸들 그라데이션, 헤더 1px 라인. 열림 `sheetIn`/`modalIn`, 닫힘 `.closing`(160~190ms) 뒤 hidden(170/190ms) — 히스토리 칸은 기존 그대로 |
+| 카드 sheen | 막힘 제보 카드·PRO 사전예약 카드·내비 바로 연결·heroCard의 `::before` 레이어(민트 radial+상단 하이라이트+inset) — 기존 배경 그라데이션·버튼 색은 손대지 않아 검증 값 보존 |
+| 마이크로 인터랙션 | 버튼·알약·리스트 항목 `:active scale(.97)` 스프링 · 카드 스태거 등장(라우트 진입 때만 `#view.v-enter`, riseIn .24s, 같은 화면 재렌더에는 안 붙어 깜빡임 0) · 상태 점 절제된 pulse(2.8~3초) · 토스트 팝-인/아웃+다크 유리 |
+| 호환성 | 반투명 유리는 `@supports ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px)))` 안에서만 → 구형 Android WebView/TWA는 기존 불투명 배경 폴백. `prefers-reduced-motion: reduce`면 애니메이션·전환 모두 끄고 시트는 닫힘 애니메이션 없이 즉시 닫힘 |
+| 범위 밖 | `test/` 초대 페이지는 손대지 않음(그대로) |
+| 버전·캐시 | v6.6.22 (`?v=6.6.22`, OG `?v=6622`, `sw.js` `juchagak-6.6.22`, manifest `6.6.22`, `terms.html`·`privacy.html` `legal.js?v=6.6.22`, `.ics` `PRODID:-//juchagak//v6.6.22//KO`) · TWA `.aab` 재빌드 불필요 |
+| 시험 | `tools/verify_v6622.py` — 로컬 **258/258 통과**(v6.6.21 검사 승계·갱신 + v6.6.22 검사 25개: 정적 3 · H1~H13 배경·헤더·탭바·인디케이터·카드 sheen·스태거·스크롤·시트·메뉴·모달 유리/닫힘·지도 유리·reduced-motion·360 폭·밤 테마 22). 12/20 행사가 데이터에서 빠지며 날짜 의존 4개 검사는 '가장 가까운 행사 날짜' 기준으로 보정 |
+| 스크린샷 | `downloads/qa_glass_20261221/juchagak_before_home.png`·`_before_map.png`·`_before_sheet.png` → `juchagak_after_home.png`·`_after_map.png`·`_after_sheet.png` (+ `_after_home_scrolled`·`_after_menu`·밤 테마) · 전체 `downloads/juchagak_v6622_verify/` |
 
 ## v6.6.21에서 바뀐 것 — '지금 기능은 계속 무료' 명시 + 막힘 제보 카드 색 복원
 
