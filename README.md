@@ -25,7 +25,8 @@
 | 범위 밖 | `test/` 초대 페이지는 손대지 않음(그대로) |
 | 버전·캐시 | v6.6.22 (`?v=6.6.22`, OG `?v=6622`, `sw.js` `juchagak-6.6.22`, manifest `6.6.22`, `terms.html`·`privacy.html` `legal.js?v=6.6.22`, `.ics` `PRODID:-//juchagak//v6.6.22//KO`) · TWA `.aab` 재빌드 불필요 |
 | 시험 | `tools/verify_v6622.py` — 로컬 **258/258 통과**(v6.6.21 검사 승계·갱신 + v6.6.22 검사 25개: 정적 3 · H1~H13 배경·헤더·탭바·인디케이터·카드 sheen·스태거·스크롤·시트·메뉴·모달 유리/닫힘·지도 유리·reduced-motion·360 폭·밤 테마 22). 12/20 행사가 데이터에서 빠지며 날짜 의존 4개 검사는 '가장 가까운 행사 날짜' 기준으로 보정 |
-| 스크린샷 | `downloads/qa_glass_20261221/juchagak_before_home.png`·`_before_map.png`·`_before_sheet.png` → `juchagak_after_home.png`·`_after_map.png`·`_after_sheet.png` (+ `_after_home_scrolled`·`_after_menu`·밤 테마) · 전체 `downloads/juchagak_v6622_verify/` |
+| 실배포 | `--url https://davidok7.github.io/juchagak/` **46/52 통과** — 실패 6건은 모두 외부 Open-Meteo **429 Too Many Requests**(이 실행 호스트 IP 레이트리밋)로 온도 배지 '날씨 확인 중'·콘솔 429만 발생한 결과이고, 기능·글래스 검사는 전부 통과(v6.6.22 반영 · 배경 메시·헤더 rgba(245,247,249,.66)+blur(14px) · 플로팅 탭바 rgba(255,255,255,.68)+blur(18px)·#tabInd · 시트 rgba(255,255,255,.93)+blur(22px) · 실배포 딥링크 `?v=olpark&lot=P2` → P2 선택·`공유`·내비 3종 · 종료 안내 흐름 · 실제 Abacus `/hit/pro-preorder`·`/hit/share-companion`·`/hit/save-ics` **200 OK** · 페이지 예외 0) |
+| 스크린샷 | `downloads/qa_glass_20261221/juchagak_before_home.png`·`_before_map.png`·`_before_sheet.png` → `juchagak_after_home.png`·`_after_map.png`·`_after_sheet.png` (+ `_after_home_scrolled`·`_after_menu`·밤 테마) · 실배포 `downloads/juchagak_v6622_live_home.png`·`juchagak_v6622_live_sheet.png` · 전체 `downloads/juchagak_v6622_verify/` |
 
 ## v6.6.21에서 바뀐 것 — '지금 기능은 계속 무료' 명시 + 막힘 제보 카드 색 복원
 
