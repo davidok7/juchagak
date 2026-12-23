@@ -664,8 +664,8 @@ def main():
     # ------------------------------------------------------------------ 정적 검사
     ok("버전·캐시 v6.6.23 일괄 반영",
        "const VERSION = 'v6.6.23'" in appjs and "juchagak-6.6.23" in sw and man.get("version") == "6.6.23"
-       # v6.6.24 — 실크 후기 배너 배포 시 폰 서비스워커 캐시 갱신용 쿼리스트링만 6.6.24 로 올림(앱·SW·매니페스트 버전 문자열은 v6.6.23 유지)
-       and "app.js?v=6.6.24" in idx and "style.css?v=6.6.24" in idx and "legal.js?v=6.6.24" in idx and "sw.js?v=6.6.23" in idx
+       # v6.6.25 — 실크 후기 배너(v4 이미지) 배포 시 폰 캐시 갱신용 쿼리스트링만 6.6.25 로 올림(앱·SW·매니페스트 버전 문자열은 v6.6.23 유지 · legal.js 는 6.6.24 유지)
+       and "app.js?v=6.6.25" in idx and "style.css?v=6.6.25" in idx and "legal.js?v=6.6.24" in idx and "sw.js?v=6.6.23" in idx
        and "?v=6623" in idx and "legal.js?v=6.6.23" in terms and "legal.js?v=6.6.23" in privacy,
        {"app": "v6.6.23" in appjs, "sw": "juchagak-6.6.23" in sw, "manifest": man.get("version")})
     stale = [f for f in ("terms.html", "privacy.html", "sw.js", "manifest.webmanifest", "index.html")
