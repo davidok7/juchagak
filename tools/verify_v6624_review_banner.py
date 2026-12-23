@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.24 검증 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크 · ?reviewPreview=1)
+"""주차각 v6.6.26 검증 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크 · 미디엄 로즈 · ?reviewPreview=1)
 
 확인 항목
   [정적]
    · 기본 OFF(REVIEW_EVENT_ENABLED = false) · 기간 상수(출시일 ~ +30일, KST) · 로컬 전용 ?reviewEvent=1 미리보기
    · 대표님 전용 ?reviewPreview=1 — 배포 주소에서도 강제 표시(호스트 검사 없음) · SWITCH OFF·날짜 우회 · ?reviewReset=1 숨김 저장 초기화
    · index.html 배너 마크업(hidden · 본문 2줄 · ✕ · 오늘 하루 열지 않기) · 차분한 문구(과장 표현 0)
-   · CSS v3 실크: 미세 사선 실크 결(repeating-linear-gradient 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg)
-     + 타원형 radial-gradient 광택·깊이 2겹 + 딥 로즈~크림슨 3스톱(#7C1030→#A61D45→#C93B60),
-     다크 버건디 실크(#4E0A1F→#74112F→#9B2143), 밝은 끝단 대비 4.5+, 높이 64~72px, 터치 타깃 32px, 지도(mapmode) 숨김
+   · CSS v3 실크(미디엄 로즈): 미세 사선 실크 결(repeating-linear-gradient 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg)
+     + 타원형 radial-gradient 광택·깊이 2겹 + 미디엄 로즈~더스티 로즈 3스톱(#983860→#AA4265→#BD4664),
+     다크 더스티 로즈 실크(#7D2A45→#9B3958→#B24E6B), 밝은 끝단 대비 4.5+, 높이 64~72px, 터치 타깃 32px, 지도(mapmode) 숨김
    · 제목 '실사용 후기 무료 이벤트' — 360·390·412 한 줄 팃(FIT) · 모달 h2 동일 · 가운데 점 없음
    · legal.js 방침 2③ + verify_legal_sync.py 키 목록 · resetKeys/RESET_LABELS에 배너 숨김 포함
    · 접수 폼 URL 상수 비면 mailto:oring9@naver.com 폴백 + ① 거점 ② 도움 된 점 ③ 이메일(선택) 양식
@@ -258,13 +258,13 @@ def main():
        and 'class="rvBadge">정식 출시 기념<' in idx
        and "실사용 후기 · 무료" not in idx and "실사용 후기 · 무료" not in appjs
        and 'class="rvMeta">추첨 10명 PRO 1년 무료 · <span class="nw">정가 12,900원 → 0원</span></span>' in idx)
-    ok("정적: CSS v3 실크 — 미세 사선 실크 결(repeating-linear-gradient 112deg 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg) + 타원형 radial 광택·깊이 2겹 + 딥 로즈~크림슨 베이스(#7C1030→#A61D45→#C93B60)",
+    ok("정적: CSS v3 실크(미디엄 로즈) — 미세 사선 실크 결(repeating-linear-gradient 112deg 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg, alpha 0.45배) + 타원형 radial 광택·깊이 2겹 + 미디엄 로즈 베이스(#983860→#AA4265→#BD4664)",
        ".reviewBar{" in css
        and "repeating-linear-gradient(112deg,rgba(255,255,255,.03) 0 1px,rgba(255,255,255,0) 1px 4px)" in css
-       and "linear-gradient(106deg," in css and "rgba(255,214,226,.22) 15%" in css and "rgba(255,214,226,.18) 57%" in css and "rgba(255,214,226,.12) 91%" in css
-       and "radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.38) 0%,rgba(255,232,238,.12) 30%,rgba(255,255,255,0) 58%)" in css
+       and "linear-gradient(106deg," in css and "rgba(255,214,226,.099) 15%" in css and "rgba(255,214,226,.081) 57%" in css and "rgba(255,214,226,.054) 91%" in css
+       and "radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.152) 0%,rgba(255,232,238,.048) 30%,rgba(255,255,255,0) 58%)" in css
        and "radial-gradient(90% 140% at 92% 140%,rgba(52,2,20,.36) 0%,rgba(52,2,20,0) 60%)" in css
-       and "linear-gradient(135deg,#7C1030 0%,#A61D45 46%,#C93B60 100%)" in css
+       and "linear-gradient(135deg,#983860 0%,#AA4265 46%,#BD4664 100%)" in css
        and "border:1px solid rgba(255,255,255,.28)" in css
        and "inset 0 1px 0 rgba(255,232,238,.38)" in css
        and "color:#FFFFFF" in css
@@ -272,9 +272,9 @@ def main():
        and "color:rgba(255,255,255,.95)" in css
        and "@media (max-width:374px){" in css
        and ".rvTitle{font-size:13px; letter-spacing:-.04em}" in css)
-    ok("정적: CSS 다크 — 깊은 버건디 실크(#4E0A1F→#74112F→#9B2143) · 실크 결·하이라이트·radial 2겹 유지 · 지도(mapmode) 숨김 · 높이 64px~ · 터치 타깃 32px · 토스트/복귀 배너 겹침 보정",
+    ok("정적: CSS 다크 — 더스티 로즈 실크(#7D2A45→#9B3958→#B24E6B) · 실크 결·하이라이트·radial 2겹 유지 · 지도(mapmode) 숨김 · 높이 64px~ · 터치 타깃 32px · 토스트/복귀 배너 겹침 보정",
        '[data-theme="dark"] .reviewBar{' in css
-       and "linear-gradient(135deg,#4E0A1F 0%,#74112F 48%,#9B2143 100%)" in css
+       and "linear-gradient(135deg,#7D2A45 0%,#9B3958 48%,#B24E6B 100%)" in css
        and "repeating-linear-gradient(112deg,rgba(255,255,255,.025) 0 1px,rgba(255,255,255,0) 1px 4px)" in css
        and "radial-gradient(130% 160% at 18% -40%,rgba(255,206,220,.20) 0%,rgba(255,206,220,.06) 30%,rgba(255,255,255,0) 58%)" in css
        and "linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,196,212,.14) 15%" in css
@@ -366,8 +366,8 @@ def main():
                        and m["hide"]["w"] >= 80 and m["open"]["w"] >= 120,
                        {"x": m["x"], "hide": m["hide"], "open": m["open"]})
                     if theme == "light":
-                        ok(f"[{pfx}] 라이트 실크 v3 — 베이스 #7C1030→#A61D45→#C93B60 · 사선 결(repeating-linear) + 하이라이트(106deg) + 타원형 radial 2겹 · 테두리 rgba(255,255,255,.28) · 화이트 글씨 · 밝은 끝단 대비 4.5+",
-                           all(s in m["bg"] for s in ("rgb(124, 16, 48)", "rgb(166, 29, 69)", "rgb(201, 59, 96)"))
+                        ok(f"[{pfx}] 라이트 미디엄 로즈 실크 — 베이스 #983860→#AA4265→#BD4664 · 사선 결(repeating-linear) + 하이라이트(106deg) + 타원형 radial 2겹 · 테두리 rgba(255,255,255,.28) · 화이트 글씨 · 밝은 끝단 대비 4.5+",
+                           all(s in m["bg"] for s in ("rgb(152, 56, 96)", "rgb(170, 66, 101)", "rgb(189, 70, 100)"))
                            and "repeating-linear-gradient(112deg" in m["bg"]
                            and "linear-gradient(106deg" in m["bg"]
                            and m["bg"].count("radial-gradient") >= 2
@@ -378,29 +378,29 @@ def main():
                            and m["badgeColor"] == "rgb(255, 255, 255)"
                            and m["badgeBg"] == "rgba(255, 255, 255, 0.18)"
                            and m["xColor"] == "rgb(255, 255, 255)"
-                           and contrast_rgb((255, 255, 255), (201, 59, 96)) >= 4.5
-                           and cr_rgba(m["metaColor"], (201, 59, 96)) >= 4.5
-                           and cr_rgba(m["hideColor"], (201, 59, 96)) >= 4.5
-                           and contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (124, 16, 48))) >= 4.5,
+                           and contrast_rgb((255, 255, 255), (189, 70, 100)) >= 4.5
+                           and cr_rgba(m["metaColor"], (189, 70, 100)) >= 4.5
+                           and cr_rgba(m["hideColor"], (189, 70, 100)) >= 4.5
+                           and contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (152, 56, 96))) >= 4.5,
                            {"bg": m["bg"][:150], "border": m["border"], "title": m["titleColor"], "meta": m["metaColor"],
                             "hide": m["hideColor"], "badgeBg": m["badgeBg"],
-                            "cTitle": round(contrast_rgb((255, 255, 255), (201, 59, 96)), 2),
-                            "cMeta": round(cr_rgba(m["metaColor"], (201, 59, 96)), 2),
-                            "cBadge": round(contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (124, 16, 48))), 2)})
+                            "cTitle": round(contrast_rgb((255, 255, 255), (189, 70, 100)), 2),
+                            "cMeta": round(cr_rgba(m["metaColor"], (189, 70, 100)), 2),
+                            "cBadge": round(contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (152, 56, 96))), 2)})
                     else:
-                        ok(f"[{pfx}] 다크 버건디 실크 — #4E0A1F→#74112F→#9B2143 · 사선 결 + 하이라이트 + radial 2겹 · 테두리 rgba(255,255,255,.24) · 화이트 글씨 · 대비 4.5+",
-                           all(s in m["bg"] for s in ("rgb(78, 10, 31)", "rgb(116, 17, 47)", "rgb(155, 33, 67)"))
+                        ok(f"[{pfx}] 다크 더스티 로즈 실크 — #7D2A45→#9B3958→#B24E6B · 사선 결 + 하이라이트 + radial 2겹 · 테두리 rgba(255,255,255,.24) · 화이트 글씨 · 대비 4.5+",
+                           all(s in m["bg"] for s in ("rgb(125, 42, 69)", "rgb(155, 57, 88)", "rgb(178, 78, 107)"))
                            and "repeating-linear-gradient(112deg" in m["bg"] and m["bg"].count("radial-gradient") >= 2
                            and m["border"] == "rgba(255, 255, 255, 0.24)"
                            and m["titleColor"] == "rgb(255, 255, 255)"
                            and m["metaColor"] == "rgba(255, 255, 255, 0.95)"
                            and m["hideColor"] == "rgba(255, 255, 255, 0.95)"
-                           and contrast_rgb((255, 255, 255), (155, 33, 67)) >= 4.5
-                           and cr_rgba(m["metaColor"], (155, 33, 67)) >= 4.5
-                           and cr_rgba(m["hideColor"], (155, 33, 67)) >= 4.5,
+                           and contrast_rgb((255, 255, 255), (178, 78, 107)) >= 4.5
+                           and cr_rgba(m["metaColor"], (178, 78, 107)) >= 4.5
+                           and cr_rgba(m["hideColor"], (178, 78, 107)) >= 4.5,
                            {"bg": m["bg"][:150], "border": m["border"], "title": m["titleColor"], "meta": m["metaColor"],
-                            "cTitle": round(contrast_rgb((255, 255, 255), (155, 33, 67)), 2),
-                            "cMeta": round(cr_rgba(m["metaColor"], (155, 33, 67)), 2)})
+                            "cTitle": round(contrast_rgb((255, 255, 255), (178, 78, 107)), 2),
+                            "cMeta": round(cr_rgba(m["metaColor"], (178, 78, 107)), 2)})
                     if (w, h) in ((360, 800), (390, 844)) or theme == "dark":
                         page.screenshot(path=os.path.join(OUT, f"banner_{w}_{theme}.png"))
                     if (w, h) == (390, 844):
@@ -572,8 +572,8 @@ def main():
                    60 <= m["bar"]["h"] <= 72.5 and m["view"]["b"] <= m["bar"]["t"] + 0.5
                    and m["bar"]["b"] <= m["tab"]["t"] + 0.5 and m["overflowX"] <= 0
                    and "repeating-linear-gradient(112deg" in m["bg"]
-                   and (("rgb(124, 16, 48)" in m["bg"] and "rgb(201, 59, 96)" in m["bg"]) if theme == "light"
-                        else ("rgb(78, 10, 31)" in m["bg"] and "rgb(155, 33, 67)" in m["bg"])),
+                   and (("rgb(152, 56, 96)" in m["bg"] and "rgb(189, 70, 100)" in m["bg"]) if theme == "light"
+                        else ("rgb(125, 42, 69)" in m["bg"] and "rgb(178, 78, 107)" in m["bg"])),
                    {"h": m["bar"]["h"], "ovX": m["overflowX"]})
                 page.screenshot(path=os.path.join(DOWN, f"juchagak_review_banner_v3_silk_390{'_dark' if theme == 'dark' else ''}.png"))
                 all_console += logs["console"]; all_pageerr += logs["pageerror"]; all_bad += logs["bad"]

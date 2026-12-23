@@ -2711,14 +2711,17 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
    스태거·인디케이터 위치는 즉시 최종 상태로 그려집니다. */
 
 /* =========================================================================
-   v6.6.24 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크)
+   v6.6.26 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크 · 미디엄 로즈)
    · 본문(.scroll)과 4탭(.tabbar) 사이의 플로우 배치 — 본문·버튼을 가리지 않습니다.
-   · 고급 딥 로즈~크림슨 실크 원단 질감(다층 레이어, 위에서부터):
+   · 고급 미디엄 로즈~더스티 로즈 실크 원단 질감(다층 레이어, 위에서부터):
        ① 미세 사선 실크 결(직조) repeating-linear-gradient 112deg · 1px 흰선 0.03
        ② 흐르는 대각선 실크 하이라이트 3겹(106deg · 로즈빛 광택 띠 + 부드러운 접힘 음영)
        ③ 부드러운 타원형 실크 광택(드레이프) radial-gradient — 왼쪽 위 빛결 / 오른쪽 아래 깊이
-       ④ 베이스 3스톱(라이트 #7C1030→#A61D45→#C93B60 · 다크 #4E0A1F→#74112F→#9B2143)
-   · 밝은 끝단(#C93B60)에서도 흰 글씨 4.5:1 이상(제목 4.91:1 · 보조 4.57:1, WCAG AA) · 화이트 타이포 유지.
+       ④ 베이스 3스톱(라이트 #983860→#AA4265→#BD4664 · 다크 #7D2A45→#9B3958→#B24E6B)
+          — v3(#7C1030→#A61D45→#C93B60)보다 한 톤 밝고 부드러운 미디엄 로즈/더스티 로즈(사용자 지시: v3와 연한 핑크의 중간)
+   · 가독성: 흰 글씨 WCAG AA 4.5:1 이상 — 밝은 끝단 #BD4664 기준 제목 4.97:1 · 보조(rgba .95) 4.66:1.
+     실렌더 픽셀 실측(390px · 글자 자리 배경 최악값): 라이트 제목 4.59 · 보조 4.60 · 다크 5.12 · 5.13 →
+     라이트 광택 레이어 alpha 를 v3의 0.45배(하이라이트)·0.40배(radial)로 낮춰 밝아진 바탕에서도 AA 유지.
    · 높이 64~72px: 본문 2줄(배지+제목 / 혜택) + 오른쪽 ✕·'오늘 하루 열지 않기'(각 32px 터치 타깃).
    · 지도 전체 화면(.app.mapmode)에서는 숨김.
    ========================================================================= */
@@ -2732,12 +2735,12 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
   border:1px solid rgba(255,255,255,.28); border-radius:18px;
   background:
     repeating-linear-gradient(112deg,rgba(255,255,255,.03) 0 1px,rgba(255,255,255,0) 1px 4px),
-    linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,214,226,.22) 15%,rgba(255,255,255,0) 29%,rgba(58,4,24,.14) 38%,rgba(255,255,255,0) 46%,rgba(255,214,226,.18) 57%,rgba(255,255,255,0) 70%,rgba(58,4,24,.12) 79%,rgba(255,214,226,.12) 91%,rgba(255,255,255,0) 100%),
-    radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.38) 0%,rgba(255,232,238,.12) 30%,rgba(255,255,255,0) 58%),
+    linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,214,226,.099) 15%,rgba(255,255,255,0) 29%,rgba(58,4,24,.14) 38%,rgba(255,255,255,0) 46%,rgba(255,214,226,.081) 57%,rgba(255,255,255,0) 70%,rgba(58,4,24,.12) 79%,rgba(255,214,226,.054) 91%,rgba(255,255,255,0) 100%),
+    radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.152) 0%,rgba(255,232,238,.048) 30%,rgba(255,255,255,0) 58%),
     radial-gradient(90% 140% at 92% 140%,rgba(52,2,20,.36) 0%,rgba(52,2,20,0) 60%),
-    linear-gradient(135deg,#7C1030 0%,#A61D45 46%,#C93B60 100%);
+    linear-gradient(135deg,#983860 0%,#AA4265 46%,#BD4664 100%);
   color:#FFFFFF;
-  box-shadow:0 8px 20px rgba(124,16,48,.26), 0 2px 5px rgba(124,16,48,.18), inset 0 1px 0 rgba(255,232,238,.38), inset 0 -10px 16px rgba(52,2,20,.16);
+  box-shadow:0 8px 20px rgba(152,56,96,.26), 0 2px 5px rgba(152,56,96,.18), inset 0 1px 0 rgba(255,232,238,.38), inset 0 -10px 16px rgba(52,2,20,.16);
   animation:rvUp .28s cubic-bezier(.22,1,.36,1);
 }
 .reviewBar[hidden]{display:none}
@@ -2792,16 +2795,16 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 }
 .reviewBarOpen:focus-visible, .rvX:focus-visible, .rvHide:focus-visible{outline:2px solid #FFFFFF; outline-offset:2px}
 
-/* 다크 모드 — 한 톤 깊은 버건디 실크 광택 (형광 빨강 금지) */
+/* 다크 모드 — 한 톤 깊은 더스티 로즈 실크 광택 (형광 빨강 금지) */
 [data-theme="dark"] .reviewBar{
   background:
     repeating-linear-gradient(112deg,rgba(255,255,255,.025) 0 1px,rgba(255,255,255,0) 1px 4px),
     linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,196,212,.14) 15%,rgba(255,255,255,0) 29%,rgba(20,0,8,.20) 38%,rgba(255,255,255,0) 46%,rgba(255,196,212,.11) 57%,rgba(255,255,255,0) 70%,rgba(20,0,8,.16) 79%,rgba(255,196,212,.08) 91%,rgba(255,255,255,0) 100%),
     radial-gradient(130% 160% at 18% -40%,rgba(255,206,220,.20) 0%,rgba(255,206,220,.06) 30%,rgba(255,255,255,0) 58%),
     radial-gradient(90% 140% at 92% 140%,rgba(16,0,6,.50) 0%,rgba(16,0,6,0) 60%),
-    linear-gradient(135deg,#4E0A1F 0%,#74112F 48%,#9B2143 100%);
+    linear-gradient(135deg,#7D2A45 0%,#9B3958 48%,#B24E6B 100%);
   border-color:rgba(255,255,255,.24);
-  box-shadow:0 8px 20px rgba(0,0,0,.46), 0 2px 6px rgba(78,10,31,.48), inset 0 1px 0 rgba(255,214,224,.26), inset 0 -10px 16px rgba(12,0,5,.32);
+  box-shadow:0 8px 20px rgba(0,0,0,.46), 0 2px 6px rgba(125,42,69,.48), inset 0 1px 0 rgba(255,214,224,.26), inset 0 -10px 16px rgba(12,0,5,.32);
 }
 [data-theme="dark"] .rvBadge{background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.26)}
 [data-theme="dark"] .rvX{background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.28)}
