@@ -3509,7 +3509,7 @@ function maybeIntro() {
     ${sloganHTML()}
     <div class="mdHead"><span class="mdTag">처음 오셨네요</span><h2>권한 2가지만 여쭤볼게요</h2></div>
     <ul class="mdList">
-      <li><b>위치</b> — <span>'현 위치로 설정'을 누를 때만</span>, 앱을 쓰는 동안에만 확인합니다. 이동 시간·출발 시각 계산에만 쓰고 저장하지 않습니다.</li>
+      <li><b>위치</b> — <span>'현 위치로 설정'을 누를 때만</span>, 앱을 쓰는 동안에만 확인합니다. 이동 시간·출발 시각 계산에만 쓰고, 출발지로 이 기기에만 저장합니다(서버 전송 없음).</li>
       <li><b>알림</b> — <span>행사 전 출발 팁</span>을 보내는 데만 씁니다. 캘린더(.ics) 저장은 권한 없이도 됩니다.</li>
     </ul>
     <p class="mdLead">회원가입은 없고, 즐겨찾기·출발지·알림 설정은 이 기기에만 남습니다.</p>
@@ -4951,7 +4951,7 @@ function openSheet() {
 
     <h3>출처</h3>
     <p>${v.sources}</p>
-    <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
+    <p>공연 일정: 공연예술통합전산망(KOPIS) 제공 API 활용 · 전시 일정: AKEI(한국전시산업진흥회) 국내전시일정 게시판 · 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터 · 올림픽공원 실시간 주차대수: 한국체육산업개발 공개 API · 기상: 기상청 단기예보 조회서비스 / Open-Meteo · 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2) · 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo).</p>
     <p>지도 © Kakao · 폴백 지도 형상 © OpenStreetMap contributors (ODbL) · 혼잡도 곡선과 행사 유입 차량은 예측 모델 입력값(실측 아님).</p>
     <p>거점 사진(모두 Wikimedia Commons, 재사용 허용 라이선스): 올림픽공원 © Silas Low (CC BY-SA 4.0) · 잠실종합운동장 © Seoul Institute (CC BY 4.0) · 고척스카이돔 © redlegsfan21 (CC BY-SA 2.0) · 코엑스 퍼블릭 도메인 · 더현대 서울 © kallerna (CC BY-SA 4.0) · 예술의전당 © Piotrus (CC BY-SA 3.0) · 벡스코 © Michiel1972 (CC BY-SA 3.0) · 서울대공원 © 최광모 (CC0).</p>
 
@@ -4961,7 +4961,7 @@ function openSheet() {
     <h3>약관 · 정책</h3>
     <p><button class="legalBtn" type="button" data-act="legal" data-doc="privacy">개인정보처리방침</button>
        <button class="legalBtn" type="button" data-act="legal" data-doc="terms">이용약관</button></p>
-    <p>주차각은 회원가입이 없고, 위치는 브라우저에서만 쓰며 서버에 저장하지 않습니다. 즐겨찾기는 이 기기의 저장소(localStorage)에만 남습니다. 주차 요금·혼잡도는 <b>참고용</b>이며 현장 안내가 우선합니다.</p>
+    <p>주차각은 회원가입이 없고, 위치는 ‘현 위치로 설정’을 누를 때만 확인해 출발지로 이 기기에만 저장하며 서버로 보내지 않습니다. 즐겨찾기·설정도 이 기기의 저장소(localStorage)에만 남습니다. 주차 요금·혼잡도는 <b>참고용</b>이며 현장 안내가 우선합니다.</p>
 
     <p style="margin-top:14px;color:var(--ink3);font-size:11px">주차각 ${VERSION} · 데이터 기준 ${isoDate()}${at ? ' ' + hhmm(at.getHours() * 60 + at.getMinutes()) : ''}</p>
     <p class="ipNote" style="margin-top:6px;color:var(--ink3);font-size:11px">${IP_LINE}</p>

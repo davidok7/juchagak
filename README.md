@@ -755,14 +755,16 @@ python3 -m http.server 8765   # http://localhost:8765 (정적 페이지만 — a
 3. 카카오맵 타일은 실시간 지도이지만, **추천 동선은 두 좌표를 잇는 직선**이고 핀 좌표는 공개 지도 기준 근사값입니다(현장 표지 우선). 미니앱에서는 SDK가 막혀 SVG 폴백 지도가 뜹니다.
 4. 행사 유입 차량(코엑스 전시·여의도 팝업·예술의전당 공연)은 주최 측 공개 자료가 없어 규모 기반 추정입니다. KOPIS 공연의 차량 수는 좌석 수 × 차량 점유 계수(0.22/2.8)로 추정합니다.
 5. 서울시 주차요금 인상안(2026-11-26 입법예고)은 미반영입니다.
-6. 확장 3곳의 거점 사진은 실제 촬영본이 아니라 임시 그래픽입니다(사진 확보 시 교체).
+6. 거점 사진 8장은 모두 Wikimedia Commons의 자유 이용 라이선스 사진을 변형해 씁니다(저작자·라이선스는 앱 ⓘ 정보 시트에 표기). v6.4.4에서 Google Maps 장소 사진 5장을 Wikimedia Commons 사진으로 교체했습니다.
 7. 카카오내비 딥링크는 앱 버전에 따라 열리지 않을 수 있어 카카오맵 웹 버튼을 함께 두었습니다.
 8. KOPIS에는 공연 일정만 있고 전시·행사 일정은 없습니다. 관광공사 축제는 반경 3km·기간 겹침 기준입니다.
 
 ## 출처 표기 (의무)
 
 - 공연 일정: **공연예술통합전산망(KOPIS) 제공 API 활용**
+- 전시 일정: AKEI(한국전시산업진흥회) 국내전시일정 게시판 공개 일정
 - 주변 공영주차장: 공공데이터포털 전국주차장정보 표준데이터
+- 올림픽공원 실시간 주차대수: 한국체육산업개발 공개 API
 - 기상: 기상청 단기예보 조회서비스 / Open-Meteo
 - 주변 축제: 한국관광공사 국문 관광정보 서비스(KorService2)
 - 서울 실시간 주차: 서울 열린데이터광장(GetParkingInfo)
@@ -770,16 +772,19 @@ python3 -m http.server 8765   # http://localhost:8765 (정적 페이지만 — a
 
 ## 사진 출처
 
-`assets/*.jpg` 중 5개 거점(올림픽공원·잠실·고척·코엑스·여의도)은 Google Maps 장소 사진을
-1200×760 / 260×260으로 잘라 쓴 것입니다.
+`assets/*.jpg` 8개 거점 사진은 모두 Wikimedia Commons의 자유 이용 라이선스 사진을
+크롭(1200×760)·썸네일(260×260)로 변형해 씁니다(v6.4.4에서 Google Maps 사진 5장 교체).
+저작자·라이선스는 앱 ⓘ 정보 시트에 표시합니다.
 
-확장 3곳은 Wikimedia Commons의 실제 사진을 크롭(1200×760)·썸네일(260×260)로 썼습니다.
+| 거점 | 파일 | 작가 | 라이선스 |
+|---|---|---|---|
+| 올림픽공원 | `olpark.jpg`, `olpark-t.jpg` | Silas Low | CC BY-SA 4.0 |
+| 잠실종합운동장 | `jamsil.jpg`, `jamsil-t.jpg` | Seoul Institute | CC BY 4.0 |
+| 고척스카이돔 | `gocheok.jpg`, `gocheok-t.jpg` | redlegsfan21 | CC BY-SA 2.0 |
+| 코엑스 | `coex.jpg`, `coex-t.jpg` | — | 퍼블릭 도메인 |
+| 더현대 서울 | `yeouido.jpg`, `yeouido-t.jpg` | kallerna | CC BY-SA 4.0 |
+| 예술의전당 | `sac.jpg`, `sac-t.jpg` | Piotrus | CC BY-SA 3.0 |
+| 벡스코 | `bexco.jpg`, `bexco-t.jpg` | Michiel1972 | CC BY-SA 3.0 |
+| 서울대공원 | `seoulgrand.jpg`, `seoulgrand-t.jpg` | 최광모 | CC0 1.0 |
 
-| 거점 | 파일 | 원본 (Wikimedia Commons) | 작가 | 라이선스 |
-|---|---|---|---|---|
-| 예술의전당 | `sac.jpg`, `sac-t.jpg` | [File:Seoul Arts Center 20.JPG](https://commons.wikimedia.org/wiki/File:Seoul_Arts_Center_20.JPG) | Piotrus | CC BY-SA 3.0 |
-| 벡스코 | `bexco.jpg`, `bexco-t.jpg` | [File:Busan BEXCO.jpg](https://commons.wikimedia.org/wiki/File:Busan_BEXCO.jpg) | Michiel1972 | CC BY-SA 3.0 |
-| 서울대공원 | `seoulgrand.jpg`, `seoulgrand-t.jpg` | [File:20151003최광모RX10DSC02883.JPG](https://commons.wikimedia.org/wiki/File:20151003%EC%B5%9C%EA%B4%91%EB%AA%A8RX10DSC02883.JPG) | 최광모 | CC0 1.0 |
-
-세 사진은 크롭·리사이즈·썸네일 크롭(변형)해서 사용했습니다. 사진이 없거나 막히면
-거점별 그라데이션으로 대체됩니다.
+사진이 없거나 막히면 거점별 그라데이션으로 대체됩니다.

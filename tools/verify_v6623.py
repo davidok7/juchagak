@@ -741,13 +741,15 @@ def main():
 
     i_pr = legal.index("⑤ 익명 클릭 통계")
     seg = legal[i_pr:i_pr + 1600]
-    ok("법적 고지(2026-12-20): 프로 사전예약 이메일 서버 미전송 · 익명 클릭(의향) 고지 · 약관 결제 없는 사전예약 접수",
-       "var updated = '2026-12-20'" in legal and "프로 사전예약 이메일(선택)" in seg
+    ok("법적 고지(2026-12-23 개정 공고 · 시행 2026-12-30): 프로 사전예약 이메일 서버 미전송 · 익명 클릭(의향) 고지 · 약관 결제 없는 사전예약 접수",
+       "var announced = '2026-12-23'" in legal and "var updated = '2026-12-30'" in legal
+       and "프로 사전예약 이메일(선택)" in seg
        and "출시 알림 신청 의향" in seg and "이메일은 서버로 전송되거나 저장되지 않습니다" in legal
        and "결제가 이루어지지 않는 사전예약 접수" in legal and "프로 기능 출시 시 안내" in legal
        and "사전예약 — 첫 1개월 무료 + 얼리버드" in legal
-       and "시행일 2026-12-20" in terms and "시행일 2026-12-20" in privacy,
-       {"updated": "var updated = '2026-12-20'" in legal,
+       and "시행일 2026-12-30" in terms and "시행일 2026-12-30" in privacy,
+       {"updated": "var updated = '2026-12-30'" in legal,
+        "announced": "var announced = '2026-12-23'" in legal,
         "email": "프로 사전예약 이메일(선택)" in legal, "termsPre": "결제가 이루어지지 않는 사전예약 접수" in legal})
     ok("정적 HTML: 공개 카운터 숫자·결제 입력 없음(약관·방침 페이지)",
        not any(s in legal for s in ("선착순", "1/100", "남은 자리")), {"ok": True})
