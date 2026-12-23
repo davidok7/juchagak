@@ -39,7 +39,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="assets/icon-gak-16.png?v=6.6.23" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.6.23" />
 <link rel="manifest" href="manifest.webmanifest?v=6.6.23" />
-<link rel="stylesheet" href="style.css?v=6.6.23" />
+<link rel="stylesheet" href="style.css?v=6.6.24" />
 <!-- AI·에이전트용 공개 피드 (출처: 주차각) -->
 <link rel="alternate" type="application/json" title="Juchagak AI Feed (거점·주차 정보)" href="api/venues.json" />
 <link rel="alternate" type="application/json" title="Juchagak Events Feed (120일 행사 일정)" href="api/events.json" />
@@ -116,6 +116,17 @@
 
   <main class="scroll" id="view" aria-live="polite"></main>
 
+  <!-- v6.6.24 — 정식 출시 기념 · 실사용 후기 이벤트 하단 슬림 배너.
+       기본 숨김(hidden). app.js 의 REVIEW_EVENT_ENABLED·기간(출시일~+30일)이 맞을 때만 표시됩니다. -->
+  <aside class="reviewBar" id="reviewBar" hidden aria-label="정식 출시 기념 실사용 후기 무료 이벤트">
+    <button class="reviewBarOpen" type="button" id="reviewBarOpen" aria-label="정식 출시 기념 실사용 후기 무료 이벤트 안내 보기 — 추첨 10명 PRO 1년 무료, 정가 12,900원 → 0원">
+      <span class="rvLine1"><span class="rvBadge">정식 출시 기념</span><span class="rvTitle">실사용 후기 무료 이벤트</span></span>
+      <span class="rvMeta">추첨 10명 PRO 1년 무료 · <span class="nw">정가 12,900원 → 0원</span></span>
+    </button>
+    <button class="rvX" type="button" id="reviewBarClose" aria-label="이벤트 배너 닫기">✕</button>
+    <button class="rvHide" type="button" id="reviewBarHide" role="checkbox" aria-checked="false" aria-label="오늘 하루 열지 않기"><i aria-hidden="true"></i><span>오늘 하루 열지 않기</span></button>
+  </aside>
+
   <nav class="tabbar" id="tabbar" role="tablist" aria-label="화면 전환">
     <i class="tabInd" id="tabInd" aria-hidden="true"></i>
     <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="home">
@@ -189,8 +200,8 @@
 <script src="map.js?v=6.6.23"></script>
 <script src="kakaomap.js?v=6.6.23"></script>
 <script src="fee.js?v=6.6.23"></script>
-<script src="legal.js?v=6.6.23"></script>
-<script src="app.js?v=6.6.23"></script>
+<script src="legal.js?v=6.6.24"></script>
+<script src="app.js?v=6.6.24"></script>
 <script>window.__v4 = 'ok';</script>
 <script>
   /* PWA 서비스워커 — https 에서만 등록(미니앱·file:// 에서는 조용히 건너뜀) */

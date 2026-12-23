@@ -2709,3 +2709,114 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 
 /* prefers-reduced-motion: 기존 전역 규칙(line 602)이 animation/transition 을 모두 끕니다.
    스태거·인디케이터 위치는 즉시 최종 상태로 그려집니다. */
+
+/* =========================================================================
+   v6.6.24 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크)
+   · 본문(.scroll)과 4탭(.tabbar) 사이의 플로우 배치 — 본문·버튼을 가리지 않습니다.
+   · 고급 딥 로즈~크림슨 실크 원단 질감(다층 레이어, 위에서부터):
+       ① 미세 사선 실크 결(직조) repeating-linear-gradient 112deg · 1px 흰선 0.03
+       ② 흐르는 대각선 실크 하이라이트 3겹(106deg · 로즈빛 광택 띠 + 부드러운 접힘 음영)
+       ③ 부드러운 타원형 실크 광택(드레이프) radial-gradient — 왼쪽 위 빛결 / 오른쪽 아래 깊이
+       ④ 베이스 3스톱(라이트 #7C1030→#A61D45→#C93B60 · 다크 #4E0A1F→#74112F→#9B2143)
+   · 밝은 끝단(#C93B60)에서도 흰 글씨 4.5:1 이상(제목 4.91:1 · 보조 4.57:1, WCAG AA) · 화이트 타이포 유지.
+   · 높이 64~72px: 본문 2줄(배지+제목 / 혜택) + 오른쪽 ✕·'오늘 하루 열지 않기'(각 32px 터치 타깃).
+   · 지도 전체 화면(.app.mapmode)에서는 숨김.
+   ========================================================================= */
+.reviewBar{
+  flex:0 0 auto; position:relative; z-index:25;
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"body x" "body hide";
+  align-items:center; column-gap:6px; row-gap:0;
+  margin:0 10px 8px; padding:3px 6px 3px 10px;
+  min-height:64px;
+  border:1px solid rgba(255,255,255,.28); border-radius:18px;
+  background:
+    repeating-linear-gradient(112deg,rgba(255,255,255,.03) 0 1px,rgba(255,255,255,0) 1px 4px),
+    linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,214,226,.22) 15%,rgba(255,255,255,0) 29%,rgba(58,4,24,.14) 38%,rgba(255,255,255,0) 46%,rgba(255,214,226,.18) 57%,rgba(255,255,255,0) 70%,rgba(58,4,24,.12) 79%,rgba(255,214,226,.12) 91%,rgba(255,255,255,0) 100%),
+    radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.38) 0%,rgba(255,232,238,.12) 30%,rgba(255,255,255,0) 58%),
+    radial-gradient(90% 140% at 92% 140%,rgba(52,2,20,.36) 0%,rgba(52,2,20,0) 60%),
+    linear-gradient(135deg,#7C1030 0%,#A61D45 46%,#C93B60 100%);
+  color:#FFFFFF;
+  box-shadow:0 8px 20px rgba(124,16,48,.26), 0 2px 5px rgba(124,16,48,.18), inset 0 1px 0 rgba(255,232,238,.38), inset 0 -10px 16px rgba(52,2,20,.16);
+  animation:rvUp .28s cubic-bezier(.22,1,.36,1);
+}
+.reviewBar[hidden]{display:none}
+@keyframes rvUp{from{transform:translateY(10px); opacity:.4} to{transform:none; opacity:1}}
+.app.mapmode .reviewBar{display:none}
+
+.reviewBarOpen{
+  grid-area:body;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px;
+  min-width:0; width:100%; padding:2px 0; border:0; background:none; text-align:left;
+  font-family:var(--font); color:inherit; cursor:pointer;
+}
+.reviewBarOpen:active{opacity:.78}
+.rvLine1{display:flex; align-items:center; gap:5px; min-width:0; max-width:100%}
+.rvBadge{
+  flex:0 0 auto; display:inline-flex; align-items:center; height:19px; padding:0 7px;
+  border-radius:999px; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.30); color:#FFFFFF;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  font-size:10px; font-weight:800; letter-spacing:-.01em; white-space:nowrap;
+}
+.rvTitle{font-size:13.5px; font-weight:900; letter-spacing:-.03em; line-height:1.25; color:#FFFFFF;
+  text-shadow:0 1px 2px rgba(70,10,28,.32);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.rvMeta{font-size:clamp(9.6px, 2.7vw, 10.5px); font-weight:700; color:rgba(255,255,255,.95); letter-spacing:-.03em; line-height:1.35;
+  text-shadow:0 1px 1px rgba(70,10,28,.24);
+  word-break:keep-all; overflow-wrap:anywhere}
+.rvMeta b{font-weight:900; color:#FFFFFF}
+.rvMeta .nw{white-space:nowrap}
+
+.rvX{
+  grid-area:x; justify-self:end; align-self:center;
+  width:32px; height:32px; display:grid; place-items:center; padding:0;
+  border:1px solid rgba(255,255,255,.32); border-radius:50%; background:rgba(255,255,255,.18); color:#FFFFFF;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.24);
+  font-size:14px; font-weight:800; line-height:1; cursor:pointer;
+}
+.rvX:active{background:rgba(255,255,255,.34)}
+.rvHide{
+  grid-area:hide; justify-self:end; align-self:center;
+  display:inline-flex; align-items:center; gap:4px; height:32px; padding:0 3px;
+  border:0; background:none; color:rgba(255,255,255,.95); font-family:var(--font);
+  font-size:10px; font-weight:700; letter-spacing:-.02em; white-space:nowrap; cursor:pointer;
+}
+.rvHide i{
+  flex:0 0 auto; width:15px; height:15px; border-radius:4px; border:1.5px solid rgba(255,255,255,.90);
+  background:rgba(255,255,255,.14); display:inline-grid; place-items:center; position:relative;
+}
+.rvHide[aria-checked="true"] i{background:#FFFFFF; border-color:#FFFFFF}
+.rvHide[aria-checked="true"] i::after{
+  content:''; width:7px; height:4px; border-left:2px solid #941238; border-bottom:2px solid #941238;
+  transform:rotate(-45deg) translateY(-1px);
+}
+.reviewBarOpen:focus-visible, .rvX:focus-visible, .rvHide:focus-visible{outline:2px solid #FFFFFF; outline-offset:2px}
+
+/* 다크 모드 — 한 톤 깊은 버건디 실크 광택 (형광 빨강 금지) */
+[data-theme="dark"] .reviewBar{
+  background:
+    repeating-linear-gradient(112deg,rgba(255,255,255,.025) 0 1px,rgba(255,255,255,0) 1px 4px),
+    linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,196,212,.14) 15%,rgba(255,255,255,0) 29%,rgba(20,0,8,.20) 38%,rgba(255,255,255,0) 46%,rgba(255,196,212,.11) 57%,rgba(255,255,255,0) 70%,rgba(20,0,8,.16) 79%,rgba(255,196,212,.08) 91%,rgba(255,255,255,0) 100%),
+    radial-gradient(130% 160% at 18% -40%,rgba(255,206,220,.20) 0%,rgba(255,206,220,.06) 30%,rgba(255,255,255,0) 58%),
+    radial-gradient(90% 140% at 92% 140%,rgba(16,0,6,.50) 0%,rgba(16,0,6,0) 60%),
+    linear-gradient(135deg,#4E0A1F 0%,#74112F 48%,#9B2143 100%);
+  border-color:rgba(255,255,255,.24);
+  box-shadow:0 8px 20px rgba(0,0,0,.46), 0 2px 6px rgba(78,10,31,.48), inset 0 1px 0 rgba(255,214,224,.26), inset 0 -10px 16px rgba(12,0,5,.32);
+}
+[data-theme="dark"] .rvBadge{background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.26)}
+[data-theme="dark"] .rvX{background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.28)}
+[data-theme="dark"] .rvHide i{background:rgba(255,255,255,.10)}
+[data-theme="dark"] .rvHide[aria-checked="true"] i{background:#FFFFFF; border-color:#FFFFFF}
+
+/* 좁은 폭(≤374px, 360px급) — 제목 '실사용 후기 무료 이벤트'가 잘림(…) 없이 한 줄에 들어가도록 미세 조정 */
+@media (max-width:374px){
+  .reviewBar{margin:0 8px 8px; padding:3px 4px 3px 8px; column-gap:4px}
+  .rvBadge{padding:0 5px}
+  .rvTitle{font-size:13px; letter-spacing:-.04em}
+  .rvHide{gap:3px; padding:0 2px; font-size:9.5px}
+}
+
+/* 하단 고정 안내(토스트·내비 복귀 배너)가 후기 배너와 겹치지 않게 그만큼 올림 */
+body.hasReviewBar .toast{bottom:calc(88px + 74px + env(safe-area-inset-bottom))}
+body.hasReviewBar .returnCue{bottom:calc(74px + 74px + env(safe-area-inset-bottom))}
+body.hasReviewBar.hasReturnCue .scroll{padding-bottom:calc(150px + 74px + env(safe-area-inset-bottom))}

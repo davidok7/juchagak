@@ -38,6 +38,23 @@ const SHARE_INTRO_LINE = '📍 행사장 입구 제일 가까운 주차장 & 쓰
      · iOS(아이폰·아이패드) → 아직 앱이 없어 웹 화면 그대로 열기(추후 IOS_APP_STORE_URL 채우면 App Store로)
      · 이미 설치된 Android TWA/PWA(display-mode: standalone 또는 referrer android-app://com.juchagak.app) → 앱 안에서 그대로 열기 */
 const PLAY_PUBLIC_RELEASE = false;
+/* ============================================== 정식 출시 기념 · 실사용 후기 이벤트 배너 (v6.6.24)
+   · 스위치(기본 OFF): REVIEW_EVENT_ENABLED — 출시 전 테스터 기기에 노출되지 않게 false.
+     Play 프로덕션 공개(정식 출시) 때 true 로 한 줄 전환합니다.
+   · 기간: REVIEW_EVENT_START ~ REVIEW_EVENT_END (정식 출시일 ~ +30일, KST). 밖이면 자동 숨김.
+     출시일이 바뀌면 이 두 상수만 고치면 됩니다.
+   · 로컬 미리보기·검증: localhost / 127.0.0.1 에서만 ?reviewEvent=1 로 강제 표시(배포 주소에서는 무시).
+   · 대표님 전용 비밀 미리보기: 배포 주소에서도 ?reviewPreview=1 이면 강제 표시(REVIEW_EVENT_ENABLED=false 유지 — 일반·테스터에게는 절대 노출 안 됨).
+     '오늘 하루 열지 않기' 저장은 그대로 존중, ?reviewPreview=1&reviewReset=1 이면 그 저장을 지우고 다시 표시.
+   · 닫기: ✕만 → 이번 화면(탭)에서만 숨김, 다시 열면 표시. '오늘 하루 열지 않기' 체크 + ✕ →
+     localStorage(juchagak.reviewBanner.hideUntil.v1)에 Date.now()+24시간 저장, 그 뒤 다시 표시. */
+const REVIEW_EVENT_ENABLED = false;
+const REVIEW_EVENT_START = '2027-01-02T00:00:00+09:00';   /* 출시 오픈일(예정) */
+const REVIEW_EVENT_END = '2027-02-01T23:59:59+09:00';     /* 출시일 +30일(한 달) */
+const REVIEW_BANNER_KEY = 'juchagak.reviewBanner.hideUntil.v1';
+const REVIEW_BANNER_HIDE_MS = 24 * 60 * 60 * 1000;        /* '오늘 하루 열지 않기' = 24시간 */
+const REVIEW_FORM_URL = '';                                /* 접수 폼(구글폼 등) 주소 — 비면 mailto 폴백 */
+const REVIEW_MAIL_TO = 'oring9@naver.com';                 /* 후기 접수 메일(폼 주소 생기면 위 상수만 교체) */
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.juchagak.app';
 const IOS_APP_STORE_URL = '';   /* 추후 iOS 앱 공개 시 App Store 주소를 여기에 채웁니다 */
 const TWA_REFERRER = 'android-app://com.juchagak.app';
@@ -3578,6 +3595,120 @@ function maybeShowPromo() {
   markPromo(true, false);
   return true;
 }
+/* ============================================== 정식 출시 기념 · 실사용 후기 이벤트 배너 (v6.6.24)
+   상수는 파일 위 PLAY_PUBLIC_RELEASE 아래(REVIEW_EVENT_ENABLED·REVIEW_EVENT_START/END).
+   · reviewBannerClosed: 이번 화면(탭)에서만 닫힘 — 새로 열면 초기화되어 다시 표시.
+   · 24시간 숨김은 localStorage 의 만료 시각(epoch ms)으로만 판정합니다(서버 전송 없음). */
+let reviewBannerClosed = false;
+
+function reviewEventWindow(now) {
+  const t = (now instanceof Date ? now : new Date(now == null ? Date.now() : now)).getTime();
+  return t >= Date.parse(REVIEW_EVENT_START) && t <= Date.parse(REVIEW_EVENT_END);
+}
+/* 로컬(localhost·127.0.0.1)에서만 ?reviewEvent=1 로 출시 전 미리보기. 배포 주소에서는 항상 false. */
+function reviewBannerDevForce() {
+  try {
+    return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+      && /(?:\?|&)reviewEvent=1(?:&|$)/.test(location.search);
+  } catch (e) { return false; }
+}
+/* 대표님 전용 비밀 미리보기 — 배포 주소에서도 ?reviewPreview=1 이면 강제 표시(호스트 검사 없음).
+   REVIEW_EVENT_ENABLED 는 false 그대로라 일반·테스터는 이 파라미터를 모르면 절대 못 봅니다.
+   ?reviewPreview=1&reviewReset=1 이면 '오늘 하루 열지 않기' 저장만 지우고 다시 표시합니다. */
+function reviewBannerPreviewForce() {
+  try { return /(?:\?|&)reviewPreview=1(?:&|$)/.test(location.search); } catch (e) { return false; }
+}
+function reviewBannerResetParam() {
+  try { return /(?:\?|&)reviewReset=1(?:&|$)/.test(location.search); } catch (e) { return false; }
+}
+let reviewBannerResetApplied = false;
+function reviewBannerApplyReset() {
+  if (reviewBannerResetApplied) return;
+  reviewBannerResetApplied = true;
+  if (!reviewBannerResetParam()) return;
+  try { localStorage.removeItem(REVIEW_BANNER_KEY); } catch (e) { /* noop */ }
+}
+function reviewBannerHideUntil() {
+  try {
+    const n = Number(localStorage.getItem(REVIEW_BANNER_KEY) || 0);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch (e) { return 0; }
+}
+function reviewBannerVisible(now) {
+  if (reviewBannerClosed) return false;
+  reviewBannerApplyReset();
+  const forced = reviewBannerDevForce() || reviewBannerPreviewForce();
+  if (!REVIEW_EVENT_ENABLED && !forced) return false;
+  if (!forced && !reviewEventWindow(now)) return false;
+  const until = reviewBannerHideUntil();
+  if (until && Date.now() < until) return false;      /* '오늘 하루 열지 않기' 24시간 안 */
+  if (until) { try { localStorage.removeItem(REVIEW_BANNER_KEY); } catch (e) { /* noop */ } }
+  return true;
+}
+function syncReviewBanner(now) {
+  const el = $('#reviewBar');
+  if (!el) return;
+  const on = reviewBannerVisible(now);
+  const wasHidden = el.hidden;
+  el.hidden = !on;
+  /* 숨김 → 다시 표시될 때는 '오늘 하루 열지 않기' 선택을 초기화(이전 선택이 남지 않게) */
+  if (on && wasHidden) {
+    const hb = $('#reviewBarHide');
+    if (hb) hb.setAttribute('aria-checked', 'false');
+  }
+  document.body.classList.toggle('hasReviewBar', on);
+}
+function toggleReviewHideChoice() {
+  const b = $('#reviewBarHide');
+  if (!b) return;
+  b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+}
+/* ✕ — '오늘 하루 열지 않기'를 체크해 두었으면 24시간 숨김 저장, 아니면 이번 화면에서만 닫기 */
+function closeReviewBanner() {
+  const b = $('#reviewBarHide');
+  if (b && b.getAttribute('aria-checked') === 'true') {
+    try { localStorage.setItem(REVIEW_BANNER_KEY, String(Date.now() + REVIEW_BANNER_HIDE_MS)); } catch (e) { /* noop */ }
+    toast('오늘 하루 이 배너를 다시 띄우지 않을게요');
+  }
+  reviewBannerClosed = true;
+  syncReviewBanner();
+}
+function reviewMailto() {
+  const subject = '[주차각] 정식 출시 기념 실사용 후기 이벤트 참여';
+  const body = [
+    '주차각 실사용 후기 이벤트에 참여합니다.',
+    '',
+    '1) 다녀온 공연·행사장: ',
+    '2) 기존 내비 대신 도움 된 점 한 줄: ',
+    '3) (선택) 추첨 안내 받을 이메일: ',
+    '',
+    '추첨 10명 · 주차각 프로 1년 무료(정가 12,900원 → 0원)',
+    '(주차각 앱 하단 후기 이벤트 배너에서 보냄)'
+  ].join('\r\n');
+  return `mailto:${REVIEW_MAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+function openReviewModal() {
+  const isForm = !!REVIEW_FORM_URL;
+  const href = isForm ? REVIEW_FORM_URL : reviewMailto();
+  const inner = `
+    <div class="mdHead"><span class="mdTag">정식 출시 기념</span><h2>실사용 후기 무료 이벤트</h2></div>
+    <p class="mdLead">주차각을 실제로 써 보시고 <b>다녀온 공연·행사장</b>과 <b>기존 내비 대신 도움 된 점 한 줄</b>을 남겨 주세요. 추첨으로 <b>10분께 주차각 프로 1년 무료</b>(정가 12,900원 → 0원)를 드립니다.</p>
+    <ul class="mdList">
+      <li><b>①</b> 다녀온 공연·행사장 — 예: 올림픽공원, 잠실종합운동장</li>
+      <li><b>②</b> 기존 내비 대신 도움 된 점 한 줄 — 예: 입구가 덜 막히는 쪽으로 바로 안내돼서 편했어요</li>
+      <li><b>③</b> (선택) 추첨 안내 받을 이메일 — 추첨 결과 안내에만 씁니다</li>
+    </ul>
+    <p class="mdFine">기간: 정식 출시일부터 30일간 · 추첨 10명 · 당첨 발표는 남겨 주신 이메일로 안내합니다.</p>
+    <div class="ngAct">
+      <a class="cta wide" id="reviewGo" href="${escH(href)}" ${isForm ? 'target="_blank" rel="noopener"' : ''}>${isForm ? '후기 남기러 가기' : '메일로 후기 보내기'}</a>
+      <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
+    </div>
+    <p class="mdFine">${isForm
+      ? '접수 폼에서 위 3가지를 적어 주세요. 이메일은 추첨 안내 목적으로만 사용합니다.'
+      : `이 버튼을 누르면 메일 앱에 제목과 양식이 채워져 열립니다. <b>보내기</b>를 눌러야 ${escH(REVIEW_MAIL_TO)}로 접수되며, 이메일은 추첨 안내 목적으로만 사용합니다.`}</p>`;
+  modalOpen('', inner, '실사용 후기 무료 이벤트');
+}
+
 /* 1초 인지 — 추천 동선을 한 줄 배너로: 1 입구 ➔ 2 추천 주차 ➔ 3 도보 */
 function routeBannerHTML(v) {
   const mv = mven(v);
@@ -4774,10 +4905,10 @@ function closeMenu() {
 }
 
 /* 저장 데이터 초기화 — 지우는 범위를 먼저 보여 주고, 확인 뒤에 한 번에 지웁니다. */
-const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면 · 프로 사전예약 의향';
+const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면 · 프로 사전예약 의향 · 후기 이벤트 배너 숨김';
 function resetKeys() {
   return [FAV_KEY, HOME_KEY, ALARM_KEY, PROMO_KEY, NAV_GUIDE_SKIP_KEY, NAV_AWAY_KEY, LAST_NAV_KEY,
-    DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY, PRO_KEY];
+    DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY, PRO_KEY, REVIEW_BANNER_KEY];
 }
 function openResetConfirm() {
   modalOpen('exitModal', `
@@ -4797,6 +4928,8 @@ function resetSavedData() {
   try { sessionStorage.removeItem(RC_DISMISS_KEY); } catch (e) { /* noop */ }
   modalClose();
   applyTheme();
+  reviewBannerClosed = false;   /* ✕로 이번 화면에서 닫았어도 초기화 뒤에는 조건을 다시 봅니다 */
+  syncReviewBanner();
   renderMenu();
   render(null);
   toast('저장 데이터를 초기화했어요');
@@ -5178,6 +5311,13 @@ function boot() {
     }
   });
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
+  /* v6.6.24 — 하단 후기 이벤트 배너: ✕(오늘 하루 열지 않기 체크 시 24시간 숨김) · 본문 → 안내 모달 */
+  const rvBar = $('#reviewBar');
+  if (rvBar) rvBar.addEventListener('click', (e) => {
+    if (e.target.closest('#reviewBarClose')) { closeReviewBanner(); return; }
+    if (e.target.closest('#reviewBarHide')) { toggleReviewHideChoice(); return; }
+    if (e.target.closest('#reviewBarOpen')) { openReviewModal(); return; }
+  });
   $('#liveChip').addEventListener('click', () => loadLive(false, { forceWx: true }));
   $('#infoBtn').addEventListener('click', openSheet);
   const wxChipEl = $('#wxChip');
@@ -5366,6 +5506,7 @@ function boot() {
     }, 120);
   });
   onRoute();
+  syncReviewBanner();   /* v6.6.24 — 정식 출시 기념 후기 이벤트 배너 (기본 OFF · 출시일~+30일 · 24시간 숨김) */
   renderLiveChips();
   loadLive();
 
@@ -5381,6 +5522,7 @@ function boot() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      syncReviewBanner();   /* 24시간 숨김 만료·기간 종료를 다시 확인 */
       const na = currentNavAway();
       if (na && na.venueId === venue().id && (state.route === 'home' || state.route === 'venue')) {
         state.justReturned = true;

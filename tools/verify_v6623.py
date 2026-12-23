@@ -664,7 +664,8 @@ def main():
     # ------------------------------------------------------------------ 정적 검사
     ok("버전·캐시 v6.6.23 일괄 반영",
        "const VERSION = 'v6.6.23'" in appjs and "juchagak-6.6.23" in sw and man.get("version") == "6.6.23"
-       and "app.js?v=6.6.23" in idx and "style.css?v=6.6.23" in idx and "sw.js?v=6.6.23" in idx
+       # v6.6.24 — 실크 후기 배너 배포 시 폰 서비스워커 캐시 갱신용 쿼리스트링만 6.6.24 로 올림(앱·SW·매니페스트 버전 문자열은 v6.6.23 유지)
+       and "app.js?v=6.6.24" in idx and "style.css?v=6.6.24" in idx and "legal.js?v=6.6.24" in idx and "sw.js?v=6.6.23" in idx
        and "?v=6623" in idx and "legal.js?v=6.6.23" in terms and "legal.js?v=6.6.23" in privacy,
        {"app": "v6.6.23" in appjs, "sw": "juchagak-6.6.23" in sw, "manifest": man.get("version")})
     stale = [f for f in ("terms.html", "privacy.html", "sw.js", "manifest.webmanifest", "index.html")
@@ -709,11 +710,18 @@ def main():
         "quickNav": "#app.home .quickNav{\n  background:#fff; border:1.5px solid #9FDFD5;" in css,
         "jamShareInApp": "jamShare" in appjs})
 
-    ok("금지 표현 없음: '정식 출시' · '수요 조사' · '월 2,900' · '첫 달' (앱·약관·방침)",
-       not any(s in appjs for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달"))
+    # v6.6.24 — 사용자 지시로 하단 '정식 출시 기념 실사용 후기 이벤트' 배너 문구가 추가됨(정식 출시 후 ~30일만 노출, 기본 OFF).
+    #   '정식 출시' 금지는 프로 사전예약(PRO) 안내 문구에 대한 것 — 후기 이벤트 배너 블록·주석을 뺀 나머지에서 금지 표현 0을 확인합니다.
+    _rev_fn = appjs.find("/* ============================================== 정식 출시 기념 · 실사용 후기 이벤트 배너 (v6.6.24)\n   상수는")
+    _rev_fn_end = appjs.find("/* 1초 인지 — 추천 동선을 한 줄 배너로", _rev_fn)
+    _app_pro = (appjs[:_rev_fn] + appjs[_rev_fn_end:]) if _rev_fn >= 0 and _rev_fn_end > _rev_fn else appjs
+    _app_pro = re.sub(r"/\* =+ 정식 출시 기념.*?\*/", "", _app_pro, count=1, flags=re.S)
+    _app_pro = _app_pro.replace("/* v6.6.24 — 정식 출시 기념 후기 이벤트 배너 (기본 OFF · 출시일~+30일 · 24시간 숨김) */", "/* v6.6.24 */")
+    ok("금지 표현 없음: '정식 출시' · '수요 조사' · '월 2,900' · '첫 달' (앱·약관·방침 · v6.6.24 후기 배너 블록 제외)",
+       not any(s in _app_pro for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달"))
        and not any(s in legal for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달"))
        and not any(s in terms + privacy for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달")),
-       {"app": [s for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달") if s in appjs],
+       {"app": [s for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달") if s in _app_pro],
         "legal": [s for s in ("정식 출시", "수요 조사", "월 2,900", "첫 달") if s in legal]})
 
     ok("홈 카드 heroCard 바로 아래 + ≡ 메뉴 진입점 · 진입점 2곳",

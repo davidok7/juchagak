@@ -95,7 +95,7 @@ def main():
            "출발지(현재 위치 좌표 포함)를 기준으로" in privacy and "출발지 좌표 포함" in privacy)
 
         # -------------------------------------------------- 2) localStorage 키 전수
-        keys = sorted(set(re.findall(r"juchagak\.[a-z0-9.]+\.v1", appjs)))
+        keys = sorted(set(re.findall(r"juchagak\.[A-Za-z0-9.]+\.v1", appjs)))
         seg3 = privacy.split("③ 기기 저장소(localStorage)")[1].split("④ 자동으로 남는")[0]
         KEY_WORD = {
             "favs": "즐겨찾기", "home": "출발지", "alarms": "출발 알림(.ics)을 만든 기록",
@@ -106,6 +106,7 @@ def main():
             "navguide.skip": "내비 안내를 오늘 그만 보기", "navaway": "길안내를 연 거점·입구",
             "lastnav": "내비 앱 기록", "pro": "사전예약 의향", "promo": "팝업형 광고·프로모션 슬롯",
             "returncue.dismissed": "복귀 안내 닫기",
+            "reviewBanner.hideUntil": "실사용 후기 이벤트 배너",
         }
         missing = []
         for k in keys:
