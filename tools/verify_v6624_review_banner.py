@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.25 검증 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v4 실크 이미지 · ?reviewPreview=1)
+"""주차각 v6.6.24 검증 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크 · ?reviewPreview=1)
 
 확인 항목
   [정적]
    · 기본 OFF(REVIEW_EVENT_ENABLED = false) · 기간 상수(출시일 ~ +30일, KST) · 로컬 전용 ?reviewEvent=1 미리보기
    · 대표님 전용 ?reviewPreview=1 — 배포 주소에서도 강제 표시(호스트 검사 없음) · SWITCH OFF·날짜 우회 · ?reviewReset=1 숨김 저장 초기화
    · index.html 배너 마크업(hidden · 본문 2줄 · ✕ · 오늘 하루 열지 않기) · 차분한 문구(과장 표현 0)
-   · CSS v4 실크 이미지: assets/review_banner_silk_bg.jpg (Gemini 생성 · 1480×284 · 5.2:1 · ≤200KB)
-     + 좌→우·하단 얇은 스크림(rgba(62,10,32)) + text-shadow, 다크는 어두운 틴트 오버레이(로즈 와인 실크),
-     합성 후 흰 글씨 평균 대비 4.5+, 높이 64~72px, 터치 타깃 32px, 지도(mapmode) 숨김
+   · CSS v3 실크: 미세 사선 실크 결(repeating-linear-gradient 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg)
+     + 타원형 radial-gradient 광택·깊이 2겹 + 딥 로즈~크림슨 3스톱(#7C1030→#A61D45→#C93B60),
+     다크 버건디 실크(#4E0A1F→#74112F→#9B2143), 밝은 끝단 대비 4.5+, 높이 64~72px, 터치 타깃 32px, 지도(mapmode) 숨김
    · 제목 '실사용 후기 무료 이벤트' — 360·390·412 한 줄 팃(FIT) · 모달 h2 동일 · 가운데 점 없음
    · legal.js 방침 2③ + verify_legal_sync.py 키 목록 · resetKeys/RESET_LABELS에 배너 숨김 포함
    · 접수 폼 URL 상수 비면 mailto:oring9@naver.com 폴백 + ① 거점 ② 도움 된 점 ③ 이메일(선택) 양식
@@ -22,7 +22,7 @@
   [브라우저 — 로컬 서버를 외부 도메인처럼 매핑(preview.test)한 배포 주소 시뮬레이션]
    · 기본 로드: 숨김 · ?reviewEvent=1: 숨김(localhost 전용 유지) · ?reviewPreview=1: 표시(날짜·스위치 우회)
    · ?reviewPreview=1&reviewReset=1: '오늘 하루 열지 않기' 저장 삭제 후 표시 · ✕ 닫기 정상 작동
-스크린샷: downloads/juchagak_v6624_review_banner/ · downloads/juchagak_review_banner_v4_silk_390.png / _dark.png
+스크린샷: downloads/juchagak_v6624_review_banner/ · downloads/juchagak_review_banner_v3_silk_390.png / _dark.png
 실행: python3 tools/verify_v6624_review_banner.py
 """
 import http.server
@@ -146,7 +146,6 @@ MEASURE = """() => {
     titleTxt: (q('.rvTitle') || {}).innerText || '',
     metaTxt: (q('.rvMeta') || {}).innerText || '',
     bg: cs ? cs.backgroundImage : '', bgColor: cs ? cs.backgroundColor : '',
-    bgSize: cs ? cs.backgroundSize : '', bgPos: cs ? cs.backgroundPosition : '', bgRepeat: cs ? cs.backgroundRepeat : '',
     border: cs ? cs.borderTopColor : '',
     titleColor: title ? getComputedStyle(title).color : '',
     metaColor: meta ? getComputedStyle(meta).color : '',
@@ -204,66 +203,6 @@ def cr_rgba(fg_str, bg):
     return contrast_rgb(composite(c, a, bg), bg)
 
 
-SILK_FILE = "assets/review_banner_silk_bg.jpg"
-SILK_W, SILK_H = 1480, 284
-
-
-def silk_asset_stats():
-    """실크 배너 원본 이미지 — 크기·용량·평균 RGB(밝은 미디엄 더스티 로즈인지)."""
-    from PIL import Image
-    p = os.path.join(ROOT, SILK_FILE)
-    if not os.path.isfile(p):
-        return {"exists": False}
-    im = Image.open(p).convert("RGB")
-    w, h = im.size
-    small = im.resize((740, 142), Image.LANCZOS)
-    px = list(small.getdata())
-    n = len(px)
-    mean = [round(sum(c[i] for c in px) / n) for i in range(3)]
-    return {"exists": True, "bytes": os.path.getsize(p), "w": w, "h": h,
-            "ratio": round(w / h, 2), "meanRGB": mean}
-
-
-def silk_scrim_stats(theme="light"):
-    """CSS 와 같은 스크림을 실크 이미지에 합성 → 글자 영역(왼쪽 74%) 흰 글씨 평균 대비·평균 RGB."""
-    import numpy as np
-    from PIL import Image
-    im = Image.open(os.path.join(ROOT, SILK_FILE)).convert("RGB").resize((740, 142), Image.LANCZOS)
-    a = np.asarray(im).astype(float) / 255.0
-    H, W, _ = a.shape
-    def lin(v):
-        return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
-    def lum(rgb):
-        L = lin(rgb)
-        return 0.2126 * L[..., 0] + 0.7152 * L[..., 1] + 0.0722 * L[..., 2]
-    def comp(out, alpha, color):
-        c = np.array(color) / 255.0
-        return out * (1 - alpha[..., None]) + c * alpha[..., None]
-    xs = np.linspace(0, 1, W); ys = np.linspace(0, 1, H)
-    ramp = lambda v, stops: np.interp(v, [s[0] for s in stops], [s[1] for s in stops])
-    out = a.copy()
-    if theme == "light":
-        # CSS: linear-gradient(90deg, rgba(62,10,32,.38→.28→.12→.22)) + linear-gradient(180deg, 0→40%→.20)
-        ay = ramp(ys, [(0, 0), (.40, 0), (1, .20)])
-        ax = ramp(xs, [(0, .38), (.36, .28), (.64, .12), (1, .22)])
-        out = comp(out, np.tile(ay[:, None], (1, W)), (62, 10, 32))
-        out = comp(out, np.tile(ax, (H, 1)), (62, 10, 32))
-    else:
-        # CSS: 다크 = 오버레이 rgba(34,8,20,.34) + (22,5,13) 스크림 2겹
-        out = comp(out, np.full((H, W), .34), (34, 8, 20))
-        ay = ramp(ys, [(0, 0), (.34, 0), (1, .32)])
-        ax = ramp(xs, [(0, .56), (.36, .44), (.64, .30), (1, .40)])
-        out = comp(out, np.tile(ay[:, None], (1, W)), (22, 5, 13))
-        out = comp(out, np.tile(ax, (H, 1)), (22, 5, 13))
-    tz = out[:, :int(W * 0.74)]
-    L = lum(tz)
-    mean_cr = 1.05 / (float(L.mean()) + 0.05)
-    p90_cr = 1.05 / (float(np.percentile(L, 90)) + 0.05)
-    mean_rgb = out.reshape(-1, 3).mean(0) * 255
-    return {"meanCR": round(mean_cr, 2), "p90CR": round(p90_cr, 2),
-            "meanRGB": [round(float(x)) for x in mean_rgb]}
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     idx, appjs, css, legal = read("index.html"), read("app.js"), read("style.css"), read("legal.js")
@@ -319,55 +258,31 @@ def main():
        and 'class="rvBadge">정식 출시 기념<' in idx
        and "실사용 후기 · 무료" not in idx and "실사용 후기 · 무료" not in appjs
        and 'class="rvMeta">추첨 10명 PRO 1년 무료 · <span class="nw">정가 12,900원 → 0원</span></span>' in idx)
-    _silk = silk_asset_stats()
-    _sc_l = silk_scrim_stats("light")
-    _sc_d = silk_scrim_stats("dark")
-    ok("정적: 실크 이미지 assets/review_banner_silk_bg.jpg — 1480×284(가로 5.2:1) · 20~200KB · 파일명에 피클/pickle 없음 · 원본이 밝은 미디엄 더스티 로즈(평균 R≥160 — v3 #7C1030 R=124보다 밝음)",
-       _silk.get("exists") and _silk.get("w") == SILK_W and _silk.get("h") == SILK_H
-       and 4.8 <= _silk.get("ratio", 0) <= 5.6
-       and 20 * 1024 <= _silk.get("bytes", 0) <= 200 * 1024
-       and "pickle" not in SILK_FILE.lower() and "피클" not in SILK_FILE
-       and _silk["meanRGB"][0] >= 160 and _silk["meanRGB"][0] > _silk["meanRGB"][1] + 30
-       and _silk["meanRGB"][1] > 100, _silk)
-    ok("정적: CSS v4 실크 이미지 — background-image = 좌→우 스크림 rgba(62,10,32 .38→.28→.12→.22) + 하단 스크림(0→40%→.20) + url(review_banner_silk_bg.jpg) · cover/center/no-repeat · background-color #C9647F · text-shadow 3종(제목 .58/.32 · 보조 .52/.26 · 숨김 .52) · v3 그라데이션 잔재 0",
+    ok("정적: CSS v3 실크 — 미세 사선 실크 결(repeating-linear-gradient 112deg 1px 0.03) + 대각선 실크 하이라이트 3겹(106deg) + 타원형 radial 광택·깊이 2겹 + 딥 로즈~크림슨 베이스(#7C1030→#A61D45→#C93B60)",
        ".reviewBar{" in css
-       and 'url("assets/review_banner_silk_bg.jpg")' in css
-       and "linear-gradient(90deg,rgba(62,10,32,.38) 0%,rgba(62,10,32,.28) 36%,rgba(62,10,32,.12) 64%,rgba(62,10,32,.22) 100%)" in css
-       and "linear-gradient(180deg,rgba(62,10,32,0) 40%,rgba(62,10,32,.20) 100%)" in css
-       and "background-size:cover" in css and "background-position:center" in css and "background-repeat:no-repeat" in css
-       and "background-color:#C9647F" in css
+       and "repeating-linear-gradient(112deg,rgba(255,255,255,.03) 0 1px,rgba(255,255,255,0) 1px 4px)" in css
+       and "linear-gradient(106deg," in css and "rgba(255,214,226,.22) 15%" in css and "rgba(255,214,226,.18) 57%" in css and "rgba(255,214,226,.12) 91%" in css
+       and "radial-gradient(130% 160% at 18% -40%,rgba(255,232,238,.38) 0%,rgba(255,232,238,.12) 30%,rgba(255,255,255,0) 58%)" in css
+       and "radial-gradient(90% 140% at 92% 140%,rgba(52,2,20,.36) 0%,rgba(52,2,20,0) 60%)" in css
+       and "linear-gradient(135deg,#7C1030 0%,#A61D45 46%,#C93B60 100%)" in css
        and "border:1px solid rgba(255,255,255,.28)" in css
-       and "inset 0 1px 0 rgba(255,232,238,.60)" in css
+       and "inset 0 1px 0 rgba(255,232,238,.38)" in css
        and "color:#FFFFFF" in css
-       and "text-shadow:0 1px 2px rgba(64,10,32,.58), 0 0 7px rgba(64,10,32,.32)" in css
-       and "text-shadow:0 1px 2px rgba(64,10,32,.52), 0 0 6px rgba(64,10,32,.26)" in css
-       and "text-shadow:0 1px 2px rgba(64,10,32,.52)" in css
        and "background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.30); color:#FFFFFF;" in css
        and "color:rgba(255,255,255,.95)" in css
-       and "repeating-linear-gradient(112deg" not in css
-       and "#7C1030" not in css and "#A61D45" not in css and "#C93B60" not in css
        and "@media (max-width:374px){" in css
        and ".rvTitle{font-size:13px; letter-spacing:-.04em}" in css)
-    ok("정적: 실크+스크림 합성 후 흰 글씨 대비 — 라이트 평균 %.2f:1 (≥4.5 · p90 %.2f은 text-shadow 보강) · 다크 평균 %.2f:1 · 합성 평균색 라이트 RGB %s(밝은 더스티 로즈 · 어두운 버건디 아님) / 다크 RGB %s"
-       % (_sc_l["meanCR"], _sc_l["p90CR"], _sc_d["meanCR"], _sc_l["meanRGB"], _sc_d["meanRGB"]),
-       _sc_l["meanCR"] >= 4.5 and _sc_l["p90CR"] >= 2.5 and _sc_d["meanCR"] >= 4.5
-       and 130 <= _sc_l["meanRGB"][0] <= 185 and _sc_l["meanRGB"][0] > _sc_l["meanRGB"][1] + 25
-       and _sc_d["meanRGB"][0] <= 115 and _sc_d["meanRGB"][0] > _sc_d["meanRGB"][1] + 15,
-       {"light": _sc_l, "dark": _sc_d})
-    _dark_block = css.split('[data-theme="dark"] .reviewBar{')[1].split("}")[0] if '[data-theme="dark"] .reviewBar{' in css else ""
-    ok("정적: CSS 다크 — 실크 이미지 + 어두운 틴트 오버레이(rgba(34,8,20,.34)) + (22,5,13) 스크림 2겹(#431226 바탕) · 지도(mapmode) 숨김 · 높이 64px~ · 터치 타깃 32px · 토스트/복귀 배너 겹침 보정",
-       '[data-theme="dark"] .reviewBar{' in css and _dark_block != ""
-       and 'background-color:#431226' in _dark_block
-       and 'url("assets/review_banner_silk_bg.jpg")' in _dark_block
-       and "linear-gradient(90deg,rgba(22,5,13,.56) 0%,rgba(22,5,13,.44) 36%,rgba(22,5,13,.30) 64%,rgba(22,5,13,.40) 100%)" in _dark_block
-       and "linear-gradient(180deg,rgba(22,5,13,0) 34%,rgba(22,5,13,.32) 100%)" in _dark_block
-       and "linear-gradient(rgba(34,8,20,.34),rgba(34,8,20,.34))" in _dark_block
-       and "background-size:cover" in _dark_block
+    ok("정적: CSS 다크 — 깊은 버건디 실크(#4E0A1F→#74112F→#9B2143) · 실크 결·하이라이트·radial 2겹 유지 · 지도(mapmode) 숨김 · 높이 64px~ · 터치 타깃 32px · 토스트/복귀 배너 겹침 보정",
+       '[data-theme="dark"] .reviewBar{' in css
+       and "linear-gradient(135deg,#4E0A1F 0%,#74112F 48%,#9B2143 100%)" in css
+       and "repeating-linear-gradient(112deg,rgba(255,255,255,.025) 0 1px,rgba(255,255,255,0) 1px 4px)" in css
+       and "radial-gradient(130% 160% at 18% -40%,rgba(255,206,220,.20) 0%,rgba(255,206,220,.06) 30%,rgba(255,255,255,0) 58%)" in css
+       and "linear-gradient(106deg,rgba(255,255,255,0) 0%,rgba(255,196,212,.14) 15%" in css
        and ".app.mapmode .reviewBar{display:none}" in css
        and "min-height:64px" in css
        and ".rvX{" in css and "width:32px; height:32px" in css
        and ".rvHide{" in css and "height:32px" in css
-       and "body.hasReviewBar .toast{" in css and "body.hasReviewBar .returnCue{" in css, {"dark": _dark_block[:160]})
+       and "body.hasReviewBar .toast{" in css and "body.hasReviewBar .returnCue{" in css)
     ok("정적: legal.js 방침 2③에 후기 이벤트 배너 숨김 만료 시각 기재 · resetKeys/RESET_LABELS 포함",
        "실사용 후기 이벤트 배너의 ‘오늘 하루 열지 않기’ 숨김 만료 시각(24시간)" in legal
        and "DISCOUNT_KEY, PRO_KEY, REVIEW_BANNER_KEY]" in appjs
@@ -450,25 +365,12 @@ def main():
                        m["x"]["w"] >= 32 and m["x"]["h"] >= 32 and m["hide"]["h"] >= 32
                        and m["hide"]["w"] >= 80 and m["open"]["w"] >= 120,
                        {"x": m["x"], "hide": m["hide"], "open": m["open"]})
-                    imgload = page.evaluate("""() => new Promise((res) => {
-                        const bg = getComputedStyle(document.getElementById('reviewBar')).backgroundImage;
-                        const mm = bg.match(/url\\(["']?(.*?)["']?\\)/);
-                        if (!mm) { res({ok:false}); return; }
-                        const im = new Image();
-                        im.onload = () => res({ok:true, w: im.naturalWidth, h: im.naturalHeight, name: mm[1].split('?')[0].split('/').pop()});
-                        im.onerror = () => res({ok:false, name: mm[1].split('?')[0].split('/').pop()});
-                        im.src = mm[1];
-                    })""")
                     if theme == "light":
-                        ok(f"[{pfx}] 라이트 실크 v4 — 실크 이미지 로드(1480×284) + 좌→우/하단 스크림 + url(review_banner_silk_bg.jpg) + cover/center · 테두리 rgba(255,255,255,.28) · 화이트 글씨",
-                           imgload["ok"] and imgload["w"] == SILK_W and imgload["h"] == SILK_H and imgload["name"] == "review_banner_silk_bg.jpg"
-                           and "review_banner_silk_bg.jpg" in m["bg"]
-                           and "linear-gradient(90deg, rgba(62, 10, 32, 0.38) 0%" in m["bg"]
-                           and "linear-gradient(rgba(62, 10, 32, 0) 40%, rgba(62, 10, 32, 0.2) 100%)" in m["bg"]
-                           and m["bg"].startswith("linear-gradient(90deg")
-                           and m["bgSize"].split(",")[-1].strip() == "cover"
-                           and m["bgPos"].split(",")[-1].strip() == "50% 50%"
-                           and m["bgRepeat"].split(",")[-1].strip() == "no-repeat"
+                        ok(f"[{pfx}] 라이트 실크 v3 — 베이스 #7C1030→#A61D45→#C93B60 · 사선 결(repeating-linear) + 하이라이트(106deg) + 타원형 radial 2겹 · 테두리 rgba(255,255,255,.28) · 화이트 글씨 · 밝은 끝단 대비 4.5+",
+                           all(s in m["bg"] for s in ("rgb(124, 16, 48)", "rgb(166, 29, 69)", "rgb(201, 59, 96)"))
+                           and "repeating-linear-gradient(112deg" in m["bg"]
+                           and "linear-gradient(106deg" in m["bg"]
+                           and m["bg"].count("radial-gradient") >= 2
                            and m["border"] == "rgba(255, 255, 255, 0.28)"
                            and m["titleColor"] == "rgb(255, 255, 255)"
                            and m["metaColor"] == "rgba(255, 255, 255, 0.95)"
@@ -476,27 +378,33 @@ def main():
                            and m["badgeColor"] == "rgb(255, 255, 255)"
                            and m["badgeBg"] == "rgba(255, 255, 255, 0.18)"
                            and m["xColor"] == "rgb(255, 255, 255)"
-                           and _sc_l["meanCR"] >= 4.5,
-                           {"img": imgload, "bg": m["bg"][:150], "bgSize": m["bgSize"], "bgPos": m["bgPos"],
-                            "border": m["border"], "cMean": _sc_l["meanCR"], "cP90": _sc_l["p90CR"]})
+                           and contrast_rgb((255, 255, 255), (201, 59, 96)) >= 4.5
+                           and cr_rgba(m["metaColor"], (201, 59, 96)) >= 4.5
+                           and cr_rgba(m["hideColor"], (201, 59, 96)) >= 4.5
+                           and contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (124, 16, 48))) >= 4.5,
+                           {"bg": m["bg"][:150], "border": m["border"], "title": m["titleColor"], "meta": m["metaColor"],
+                            "hide": m["hideColor"], "badgeBg": m["badgeBg"],
+                            "cTitle": round(contrast_rgb((255, 255, 255), (201, 59, 96)), 2),
+                            "cMeta": round(cr_rgba(m["metaColor"], (201, 59, 96)), 2),
+                            "cBadge": round(contrast_rgb((255, 255, 255), composite((255, 255, 255), 0.18, (124, 16, 48))), 2)})
                     else:
-                        ok(f"[{pfx}] 다크 로즈 와인 실크 — 실크 이미지 + 어두운 틴트 오버레이(rgba(34,8,20,.34)) + (22,5,13) 스크림 + url · cover/center · 테두리 rgba(255,255,255,.24) · 화이트 글씨",
-                           imgload["ok"] and imgload["name"] == "review_banner_silk_bg.jpg"
-                           and "review_banner_silk_bg.jpg" in m["bg"]
-                           and "linear-gradient(90deg, rgba(22, 5, 13, 0.56) 0%" in m["bg"]
-                           and "linear-gradient(rgba(34, 8, 20, 0.34), rgba(34, 8, 20, 0.34))" in m["bg"]
-                           and m["bgSize"].split(",")[-1].strip() == "cover"
-                           and m["bgPos"].split(",")[-1].strip() == "50% 50%"
+                        ok(f"[{pfx}] 다크 버건디 실크 — #4E0A1F→#74112F→#9B2143 · 사선 결 + 하이라이트 + radial 2겹 · 테두리 rgba(255,255,255,.24) · 화이트 글씨 · 대비 4.5+",
+                           all(s in m["bg"] for s in ("rgb(78, 10, 31)", "rgb(116, 17, 47)", "rgb(155, 33, 67)"))
+                           and "repeating-linear-gradient(112deg" in m["bg"] and m["bg"].count("radial-gradient") >= 2
                            and m["border"] == "rgba(255, 255, 255, 0.24)"
                            and m["titleColor"] == "rgb(255, 255, 255)"
                            and m["metaColor"] == "rgba(255, 255, 255, 0.95)"
                            and m["hideColor"] == "rgba(255, 255, 255, 0.95)"
-                           and _sc_d["meanCR"] >= 4.5,
-                           {"img": imgload, "bg": m["bg"][:150], "border": m["border"], "cMean": _sc_d["meanCR"]})
+                           and contrast_rgb((255, 255, 255), (155, 33, 67)) >= 4.5
+                           and cr_rgba(m["metaColor"], (155, 33, 67)) >= 4.5
+                           and cr_rgba(m["hideColor"], (155, 33, 67)) >= 4.5,
+                           {"bg": m["bg"][:150], "border": m["border"], "title": m["titleColor"], "meta": m["metaColor"],
+                            "cTitle": round(contrast_rgb((255, 255, 255), (155, 33, 67)), 2),
+                            "cMeta": round(cr_rgba(m["metaColor"], (155, 33, 67)), 2)})
                     if (w, h) in ((360, 800), (390, 844)) or theme == "dark":
                         page.screenshot(path=os.path.join(OUT, f"banner_{w}_{theme}.png"))
                     if (w, h) == (390, 844):
-                        page.screenshot(path=os.path.join(DOWN, f"juchagak_review_banner_v4_silk_{w}{'_dark' if theme == 'dark' else ''}.png"))
+                        page.screenshot(path=os.path.join(DOWN, f"juchagak_review_banner_v3_silk_{w}{'_dark' if theme == 'dark' else ''}.png"))
                     all_console += logs["console"]; all_pageerr += logs["pageerror"]; all_bad += logs["bad"]
                     ctx.close()
 
@@ -663,13 +571,11 @@ def main():
                 ok(f"[배포시뮬 {theme}] 높이 60~72px · 겹침 0 · 가로 넘침 0 · 실크 배경 반영",
                    60 <= m["bar"]["h"] <= 72.5 and m["view"]["b"] <= m["bar"]["t"] + 0.5
                    and m["bar"]["b"] <= m["tab"]["t"] + 0.5 and m["overflowX"] <= 0
-                   and "review_banner_silk_bg.jpg" in m["bg"] and m["bgSize"].split(",")[-1].strip() == "cover"
-                   and (("linear-gradient(90deg, rgba(62, 10, 32, 0.38) 0%" in m["bg"]
-                         and "linear-gradient(rgba(62, 10, 32, 0) 40%" in m["bg"]) if theme == "light"
-                        else ("linear-gradient(90deg, rgba(22, 5, 13, 0.56) 0%" in m["bg"]
-                              and "linear-gradient(rgba(34, 8, 20, 0.34), rgba(34, 8, 20, 0.34))" in m["bg"])),
-                   {"h": m["bar"]["h"], "ovX": m["overflowX"], "bg": m["bg"][:120], "bgSize": m["bgSize"]})
-                page.screenshot(path=os.path.join(DOWN, f"juchagak_review_banner_v4_silk_390{'_dark' if theme == 'dark' else ''}.png"))
+                   and "repeating-linear-gradient(112deg" in m["bg"]
+                   and (("rgb(124, 16, 48)" in m["bg"] and "rgb(201, 59, 96)" in m["bg"]) if theme == "light"
+                        else ("rgb(78, 10, 31)" in m["bg"] and "rgb(155, 33, 67)" in m["bg"])),
+                   {"h": m["bar"]["h"], "ovX": m["overflowX"]})
+                page.screenshot(path=os.path.join(DOWN, f"juchagak_review_banner_v3_silk_390{'_dark' if theme == 'dark' else ''}.png"))
                 all_console += logs["console"]; all_pageerr += logs["pageerror"]; all_bad += logs["bad"]
                 ctx.close()
 
@@ -720,7 +626,7 @@ def main():
         srv.shutdown()
 
     fail = [r for r in results if not r["ok"]]
-    summary = {"version": "v6.6.25-review-banner-v4", "total": len(results), "pass": len(results) - len(fail),
+    summary = {"version": "v6.6.24-review-banner", "total": len(results), "pass": len(results) - len(fail),
                "fail": len(fail), "results": results}
     with open(os.path.join(OUT, "report.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
