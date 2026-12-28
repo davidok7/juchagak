@@ -7,6 +7,7 @@ const CORE = [
   './',
   'index.html',
   'style.css',
+  'assets/fonts/pretendard/pretendard-variable.css',
   'app.js',
   'data.js',
   'mapdata.js',

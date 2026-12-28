@@ -19,7 +19,8 @@
   --red:#FF4D4F;
   --shadow:0 1px 2px rgba(13,27,42,.04), 0 10px 26px rgba(13,27,42,.07);
   --shadow2:0 2px 6px rgba(13,27,42,.05), 0 18px 40px rgba(13,27,42,.10);
-  --font:'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+  /* v6.6.27 — Pretendard Variable 웹폰트(assets/fonts/pretendard/) 정식 연결 · 세리프(바탕체) 폴백 0 */
+  --font:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
          'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
 }
 
