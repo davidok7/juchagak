@@ -2824,3 +2824,37 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 body.hasReviewBar .toast{bottom:calc(88px + 74px + env(safe-area-inset-bottom))}
 body.hasReviewBar .returnCue{bottom:calc(74px + 74px + env(safe-area-inset-bottom))}
 body.hasReviewBar.hasReturnCue .scroll{padding-bottom:calc(150px + 74px + env(safe-area-inset-bottom))}
+
+/* ============================================================ v6.6.28
+   브랜드 스플래시(인트로) — 앱 첫 오픈 때 정중앙 [각] 심볼 + 주차각 + 슬로건.
+   · 정적 HTML(#splash)로 먼저 그려 두고, 뒤에서 앱 부팅·데이터 요청은 그대로 병렬 진행(로딩 미차단)
+   · 팔레트: 미니멀 다크 #0B0F14 + 민트 #2FD9C8 (쇼츠 11안 H8 엔드카드와 같은 톤)
+   · 소멸: app.js initSplash()가 약 0.95초 뒤 .is-out(0.25s 페이드) → DOM 제거
+   · 탭/클릭 즉시 스킵(.is-skip 0.12s) · 같은 세션 1회(html.splashSeen 이면 첫 페인트부터 숨김)
+   · prefers-reduced-motion: reduce → 위 전역 규칙이 animation·transition 을 끄므로 정지 화면 후 즉시 닫힘 */
+.splash{
+  position:fixed; inset:0; z-index:9999;
+  display:flex; align-items:center; justify-content:center;
+  padding:env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  background:
+    radial-gradient(64% 40% at 50% 42%, rgba(47,217,200,.09) 0%, rgba(47,217,200,0) 72%),
+    #0B0F14;
+  color:#F4F8FB;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  opacity:1; visibility:visible;
+  transition:opacity .25s ease, visibility .25s ease;
+}
+.splash.is-out{opacity:0; visibility:hidden; pointer-events:none}
+.splash.is-skip{transition-duration:.12s}
+html.splashSeen .splash{display:none!important}
+.splashIn{display:flex; flex-direction:column; align-items:center; text-align:center; transform:translateY(-2vh)}
+.splashMark{width:clamp(76px, 21vw, 88px); height:clamp(76px, 21vw, 88px); display:block; border-radius:22%;
+  box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 18px 46px rgba(0,0,0,.55);
+  animation:splashMarkIn .48s cubic-bezier(.2,.7,.2,1) both}
+.splashName{margin-top:18px; font-size:clamp(30px, 8.4vw, 36px); font-weight:800; letter-spacing:-.04em; line-height:1.1;
+  animation:splashUp .42s cubic-bezier(.2,.7,.2,1) .07s both}
+.splashSlogan{margin-top:10px; font-size:13px; font-weight:600; letter-spacing:-.005em; color:rgba(47,217,200,.9);
+  animation:splashUp .42s cubic-bezier(.2,.7,.2,1) .14s both}
+@keyframes splashMarkIn{from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)}}
+@keyframes splashUp{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)}}

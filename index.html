@@ -20,6 +20,10 @@
     if (m) m.setAttribute('content', t === 'dark' ? '#0E1621' : '#F5F7F9');
   })();
 </script>
+<script>
+  /* v6.6.28 브랜드 스플래시 — 같은 세션에서 이미 본 경우 첫 페인트 전에 숨김(새로고침·뒤로가기 반복 시 깜빡임 0) */
+  try { if (sessionStorage.getItem('juchagak.splash.v1') === '1') document.documentElement.classList.add('splashSeen'); } catch (e) {}
+</script>
 <meta name="description" content="도착할 때 막히면 짜증 나니까 — 공연·핫플 갈 때, 주차장 뺑뺑이 3초 컷. 서울·경기·부산 8개 거점의 주차장 안내 지도와 실시간 혼잡 신호등, 금액·진입 입구·빈자리·혼잡도 4가지를 한 화면에서. 입구가 막히면 다른 입출구·우회 주차장으로 바로 전환하고 일행에게 바로 공유." />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="주차각" />
@@ -41,7 +45,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=6.6.23" />
 <!-- v6.6.27 Pretendard Variable 웹폰트 — 공식 다이나믹 서브셋(woff2 92조각)을 같은 출처 assets/fonts/ 에 두고 font-display:swap 로 연결 -->
 <link rel="stylesheet" href="assets/fonts/pretendard/pretendard-variable.css?v=6.6.27" />
-<link rel="stylesheet" href="style.css?v=6.6.27" />
+<link rel="stylesheet" href="style.css?v=6.6.28" />
 <!-- AI·에이전트용 공개 피드 (출처: 주차각) -->
 <link rel="alternate" type="application/json" title="Juchagak AI Feed (거점·주차 정보)" href="api/venues.json" />
 <link rel="alternate" type="application/json" title="Juchagak Events Feed (120일 행사 일정)" href="api/events.json" />
@@ -85,6 +89,25 @@
 </script>
 </head>
 <body>
+<!-- v6.6.28 — 브랜드 스플래시(인트로). 정적 HTML로 먼저 그려 두고(뒤에서 앱 부팅·데이터 요청은 병렬 진행),
+     app.js initSplash()가 약 0.95초 뒤 페이드아웃(0.25s) 후 제거합니다.
+     탭/클릭·키 입력 시 즉시 스킵 · 같은 세션 1회(세션 키 juchagak.splash.v1) · prefers-reduced-motion 대응
+     · 팔레트: 미니멀 다크 #0B0F14 + 민트 #2FD9C8 (쇼츠 11안 H8 엔드카드와 같은 톤) -->
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splashIn">
+    <svg class="splashMark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+      <rect width="1024" height="1024" rx="224" fill="#0F172A"/>
+      <path d="M211.00 232.00 L211.00 232.00 A10.00 10.00 0 0 1 221.00 222.00 L506.00 222.00 A10.00 10.00 0 0 1 516.00 232.00 L516.00 535.00 A10.00 10.00 0 0 1 506.00 545.00 L422.00 545.00 A10.00 10.00 0 0 1 412.00 535.00 L412.00 336.00 A10.00 10.00 0 0 0 402.00 326.00 L221.00 326.00 A10.00 10.00 0 0 1 211.00 316.00 Z" fill="#FFFFFF"/>
+      <path d="M574.00 210.00 L574.00 210.00 A10.00 10.00 0 0 1 584.00 200.00 L668.00 200.00 A10.00 10.00 0 0 1 678.00 210.00 L678.00 542.00 A10.00 10.00 0 0 1 668.00 552.00 L584.00 552.00 A10.00 10.00 0 0 1 574.00 542.00 Z" fill="#FFFFFF"/>
+      <path d="M626.00 343.00 L626.00 343.00 A10.00 10.00 0 0 1 636.00 333.00 L803.00 333.00 A10.00 10.00 0 0 1 813.00 343.00 L813.00 427.00 A10.00 10.00 0 0 1 803.00 437.00 L636.00 437.00 A10.00 10.00 0 0 1 626.00 427.00 Z" fill="#FFFFFF"/>
+      <path d="M264.00 595.00 L264.00 595.00 A10.00 10.00 0 0 1 274.00 585.00 L668.00 585.00 A10.00 10.00 0 0 1 678.00 595.00 L678.00 814.00 A10.00 10.00 0 0 1 668.00 824.00 L584.00 824.00 A10.00 10.00 0 0 1 574.00 814.00 L574.00 699.00 A10.00 10.00 0 0 0 564.00 689.00 L274.00 689.00 A10.00 10.00 0 0 1 264.00 679.00 Z" fill="#0FB5A6"/>
+    </svg>
+    <div class="splashName">주차각</div>
+    <p class="splashSlogan">도착할 때 막히면, 짜증 나니까.</p>
+  </div>
+</div>
+<script>window.__splashT0 = (window.performance && performance.now) ? performance.now() : 0;</script>
+<noscript><style>#splash{display:none!important}</style></noscript>
 <div class="app" id="app">
 
   <header class="bar">
@@ -203,13 +226,13 @@
 <script src="kakaomap.js?v=6.6.23"></script>
 <script src="fee.js?v=6.6.23"></script>
 <script src="legal.js?v=6.6.24"></script>
-<script src="app.js?v=6.6.27"></script>
+<script src="app.js?v=6.6.28"></script>
 <script>window.__v4 = 'ok';</script>
 <script>
   /* PWA 서비스워커 — https 에서만 등록(미니앱·file:// 에서는 조용히 건너뜀) */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=6.6.23').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=6.6.28').catch(function () {});
     });
   }
 </script>

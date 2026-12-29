@@ -169,10 +169,10 @@ def static_checks():
     ok("정적: @font-face — font-family 'Pretendard Variable' · font-weight 45 920 · font-display swap",
        "font-family: 'Pretendard Variable'" in css_font and "font-weight: 45 920" in css_font
        and "font-display: swap" in css_font and css_font.count("@font-face") == 92)
-    ok("정적: index.html — Pretendard CSS 링크가 style.css 보다 먼저 · ?v=6.6.27 · style.css/app.js 캐시 쿼리 6.6.27",
+    ok("정적: index.html — Pretendard CSS 링크가 style.css 보다 먼저 · ?v=6.6.27 · style.css/app.js 캐시 쿼리는 최신(v6.6.28)",
        ('href="' + FONT_CSS + '?v=6.6.27"') in idx
        and idx.find(FONT_CSS) < idx.find('href="style.css')
-       and "style.css?v=6.6.27" in idx and "app.js?v=6.6.27" in idx)
+       and "style.css?v=6.6.28" in idx and "app.js?v=6.6.28" in idx)
     css_norm = re.sub(r"\s+", " ", css)
     chain = "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;"
     ok("정적: privacy.html · terms.html — 같은 Pretendard CSS · 폴백 체인 동일(세리프 폴백 0)",

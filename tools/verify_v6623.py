@@ -337,7 +337,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
         qnBg: (() => { const e = document.querySelector('.quickNav'); return e ? getComputedStyle(e).backgroundColor : ''; })(),
         qnShadow: (() => { const e = document.querySelector('.quickNav'); return e ? getComputedStyle(e).boxShadow : ''; })() })""")
     ok("[LIVE] 배포 페이지 v6.6.23 · 프로 예고 카드('지금 기능은 계속 무료 · 추가 기능만 PRO') · 첫 화면 한 화면 유지",
-       st["ver"] == "v6.6.23" and st["hasPro"] and CARD_CTA in st["cta"]
+       st["ver"] == "v6.6.28" and st["hasPro"] and CARD_CTA in st["cta"]
        and st["proFree"] == KEEP_FREE
        and all(s in st["proText"] for s in (NO_PAY, KEEP_FREE, BENEFIT, PRICE_LINE, TESTER_NOTE, BADGE, CARD_TITLE))
        and not any(s in st["proText"] for s in FORBIDDEN)
@@ -430,7 +430,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
                  wxTitle: (document.querySelector('#wxChip') || {}).title || '',
                  pre: (typeof preOpenInfo === 'function') ? preOpenInfo(venue(), statusNow(venue(), state.date)).active : null }; }""")
     ok("[LIVE] v6.6.23 배포 반영 · '만날 시간 공유' 버튼(hero) · '출발 D-1 알림 저장' 버튼 · 첫 화면 리듬 유지",
-       ms17["ver"] == "v6.6.23" and ms17["has"] and ms17["inHero"] and "만날 시간 공유" in ms17["txt"]
+       ms17["ver"] == "v6.6.28" and ms17["has"] and ms17["inHero"] and "만날 시간 공유" in ms17["txt"]
        and "우리 몇 시에 만나?" in ms17["txt"] and "출발 D-1 알림 저장" in ms17["icsBtn"]
        and ms17["jamB"] <= ms17["tabTop"] + 0.5, ms17)
     ok("[LIVE] v6.6.23 배포 홈 CTA 위계: 내비 바로 연결 → 막힘 제보 순서 · hero 공유 버튼 1개(만날 시간 공유)만 · 제보 카드 공유 0",
@@ -525,7 +525,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
         exitReleased: !!(history.state && history.state.exitReleased),
         errs: (window.__errs || []).slice(0, 3) })""")
     ok("[LIVE] v6.6.23 실배포 '네, 닫아 주세요' → 모달 즉시 제거 · #/map 다시 안 열림 · 차단형 '주차각을 닫으려면' 모달 0 · 가드 재장전 0(hg='route'·i=0·exitReleased) · 홈 유지 · 토스트 '한 번 더 뒤로가기를 누르면 닫혀요'",
-       lv0["ver"] == "v6.6.23"
+       lv0["ver"] == "v6.6.28"
        and (not lv_imm["modalDom"]) and (not lv_imm["closing"])
        and lv2["hash"] == "#/home" and lv2["route"] == "home" and not lv2["mapStage"]
        and (not lv2["modal"]) and lv2["modalCount"] == 0 and lv2["h2"] == ""
@@ -571,7 +571,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
         nav: Array.from(document.querySelectorAll('#pinCard .nav3 .navBtn')).map(a => ({ app: a.dataset.navApp, href: a.getAttribute('href') || '' })),
         modal: !!document.querySelector('#modalWrap'), url: location.href, errs: (window.__errs || []).slice(0, 3) })""")
     ok("[LIVE] v6.6.23 실배포 딥링크 ?v=olpark&lot=P2 → 올림픽공원 · 지도 · P2 핀 선택(.mp.on)·카드 열림('공유') · 내비 3종(P2 좌표) · 테스터 페이지 이동 0",
-       dl["ver"] == "v6.6.23" and dl["sw"] is False and dl["route"] == "map" and dl["ven"] == "olpark"
+       dl["ver"] == "v6.6.28" and dl["sw"] is False and dl["route"] == "map" and dl["ven"] == "olpark"
        and dl["pin"] == "p2" and dl["open"] and dl["onPin"] == "p2"
        and "P2" in dl["head"] and "공유" in dl["head"]
        and len(dl["nav"]) == 3 and [x["app"] for x in dl["nav"]] == ["tmap", "naver", "kakao"]
@@ -606,7 +606,7 @@ def live_check(base, browser, results, ok, console_errors, page_errors):
         errs: (window.__errs || []).slice(0, 3) };
     }""")
     ok("[LIVE] v6.6.23 실배포 글래스모피즘: 배경 메시 radial · 헤더 rgba(245,247,249,.66)+blur(14px) saturate(140%) · 플로팅 탭바(margin 10px·radius 22px·rgba(255,255,255,.68)+blur(18px)) · #tabInd · 활성 탭 #06746B · 막힘 카드 ::before sheen",
-       gl["ver"] == "v6.6.23" and "radial-gradient" in gl["appBg"] and gl["barA"] == 0.66
+       gl["ver"] == "v6.6.28" and "radial-gradient" in gl["appBg"] and gl["barA"] == 0.66
        and "blur(14px) saturate(1.4)" in gl["barBlur"]
        and gl["tabA"] == 0.68 and "blur(18px) saturate(1.5)" in gl["tabBlur"]
        and gl["tabRadius"] == "22px" and gl["tabMarginL"] == "10px" and gl["tabInd"] and gl["tabIndW"] > 60
@@ -662,12 +662,12 @@ def main():
     man = json.load(open(os.path.join(ROOT, "manifest.webmanifest"), encoding="utf-8"))
 
     # ------------------------------------------------------------------ 정적 검사
-    ok("버전·캐시 v6.6.23 일괄 반영",
-       "const VERSION = 'v6.6.23'" in appjs and "juchagak-6.6.23" in sw and man.get("version") == "6.6.23"
-       # v6.6.27 — Pretendard Variable 웹폰트 연결 배포 시 폰 캐시 갱신용 쿼리스트링만 6.6.27 로 올림(앱·SW·매니페스트 버전 문자열은 v6.6.23 유지 · legal.js 는 6.6.24 유지)
-       and "app.js?v=6.6.27" in idx and "style.css?v=6.6.27" in idx and "legal.js?v=6.6.24" in idx and "sw.js?v=6.6.23" in idx
+    ok("버전·캐시 v6.6.28 일괄 반영",
+       "const VERSION = 'v6.6.28'" in appjs and "juchagak-6.6.28" in sw and man.get("version") == "6.6.28"
+       # v6.6.28 — 브랜드 스플래시 배포 시 버전·캐시 쿼리스트링을 6.6.28 로 일괄 반영(legal.js 는 6.6.24 유지 · 폰트 CSS 는 6.6.27 유지)
+       and "app.js?v=6.6.28" in idx and "style.css?v=6.6.28" in idx and "legal.js?v=6.6.24" in idx and "sw.js?v=6.6.28" in idx
        and "?v=6623" in idx and "legal.js?v=6.6.23" in terms and "legal.js?v=6.6.23" in privacy,
-       {"app": "v6.6.23" in appjs, "sw": "juchagak-6.6.23" in sw, "manifest": man.get("version")})
+       {"app": "v6.6.28" in appjs, "sw": "juchagak-6.6.28" in sw, "manifest": man.get("version")})
     stale = [f for f in ("terms.html", "privacy.html", "sw.js", "manifest.webmanifest", "index.html")
              if "6.6.19" in read(f) or "6.6.20" in read(f) or "6.6.21" in read(f) or "6.6.22" in read(f)]
     stale_tok = [t for t in ("?v=6.6.19", "v=6619", "?v=6.6.20", "v=6620", "?v=6.6.21", "v=6621", "?v=6.6.22", "v=6622") if t in idx]
@@ -954,7 +954,7 @@ def main():
                 print(f"--- {pfx}: {json.dumps({k: m.get(k) for k in ('ver','theme','centerDelta','jam','tabTop','heroDoc','proDoc','proAfterHero','overflowX','proOverflow')}, ensure_ascii=False)}", flush=True)
 
                 ok(f"[{pfx}] v6.6.23 · 헤더 브랜드 정중앙 유지(Δ{m['centerDelta']}px)",
-                   m["ver"] == "v6.6.23" and abs(m["centerDelta"]) <= 0.6, {"ver": m["ver"], "d": m["centerDelta"]})
+                   m["ver"] == "v6.6.28" and abs(m["centerDelta"]) <= 0.6, {"ver": m["ver"], "d": m["centerDelta"]})
                 if (w, h) == (390, 844):
                     ok(f"[{pfx}] 첫 화면 한 화면 유지: 신호등·내비 3종·지금 막히나요? 카드가 탭바 위로 통째로(처음 그대로)",
                        m["filter"]["b"] <= m["tabTop"] and m["quickNav"]["b"] <= m["tabTop"]
@@ -1384,7 +1384,7 @@ def main():
             evStrip: box('.vEvent'), heroCta: box('.heroCta') };
         }""")
         ok("[D] 홈 hero(행사 줄 아래)에 '만날 시간 공유' 버튼 — 390×844 첫 화면 리듬 유지(jamMeta 탭바 위 · 버튼은 스크롤 아래) · 넘침 0",
-           lay["ver"] == "v6.6.23" and lay["ms"] is not None and lay["inHero"]
+           lay["ver"] == "v6.6.28" and lay["ms"] is not None and lay["inHero"]
            and "만날 시간 공유" in lay["txt"] and "우리 몇 시에 만나?" in lay["txt"]
            and lay["act"] == "companion" and "동행자에게 공유" in (lay["aria"] or "")
            and lay["jamMeta"]["b"] <= lay["tabTop"] and lay["ms"]["y"] >= lay["tabTop"]
@@ -1495,7 +1495,7 @@ def main():
            and "출발 D-1 알림 파일을 저장했어요" in toast1,
            {"btn": exp_ics["btn"], "file": d1.suggested_filename, "want": exp_ics["fname"], "toast": toast1})
         ok("[D] .ics 내용: VCALENDAR·TZID · DTSTART=출발 시각 · SUMMARY·LOCATION · URL 주차각",
-           ics1.startswith("BEGIN:VCALENDAR\r\n") and "VERSION:2.0" in ics1 and "PRODID:-//juchagak//v6.6.23//KO" in ics1
+           ics1.startswith("BEGIN:VCALENDAR\r\n") and "VERSION:2.0" in ics1 and "PRODID:-//juchagak//v6.6.28//KO" in ics1
            and "TZID:Asia/Seoul" in ics1 and ("DTSTART;TZID=Asia/Seoul:" + exp_ics["stamp"]) in ics1
            and "DTEND;TZID=Asia/Seoul:" in ics1 and "SUMMARY:" in ics1 and "출발" in ics1
            and ("LOCATION:" in ics1) and ("URL:https://davidok7.github.io/juchagak/" in ics1),
@@ -1658,7 +1658,7 @@ def main():
         e0 = page.evaluate("""() => ({ ver: VERSION, hash: location.hash, route: state.route,
             hg: history.state && history.state.hg, i: history.state && history.state.i }) """)
         ok("[E1] 새 탭 진입(진입 전 페이지 없음): 홈 · v6.6.23 · 첫 문서 칸 i=0 위에 홈 가드(i=1)",
-           e0["ver"] == "v6.6.23" and e0["hash"] == "#/home" and e0["route"] == "home"
+           e0["ver"] == "v6.6.28" and e0["hash"] == "#/home" and e0["route"] == "home"
            and e0["hg"] == "guard" and e0["i"] == 1, e0)
         page.evaluate("() => { window.__routeLog = []; window.addEventListener('hashchange', () => window.__routeLog.push(location.hash)); }")
         page.click('#tabbar [data-tab="map"]')
@@ -1812,7 +1812,7 @@ def main():
             return { ver: VERSION, jamMeta: b('.jamMeta'), quickNav: b('.quickNav'), tabTop: document.querySelector('#tabbar').getBoundingClientRect().top,
                      ovX: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }""")
         ok("[E3] 390×844 첫 화면 유지(신호등·내비 3종·지금 막히나요? 카드가 탭바 위로 · 가로 넘침 0)",
-           e_first["ver"] == "v6.6.23" and e_first["jamMeta"] <= e_first["tabTop"] + 0.5
+           e_first["ver"] == "v6.6.28" and e_first["jamMeta"] <= e_first["tabTop"] + 0.5
            and e_first["quickNav"] <= e_first["tabTop"] + 0.5 and e_first["ovX"] <= 0, e_first)
         # 상세 → 홈
         page.click('.heroCta [data-route="venue"]')
@@ -2003,7 +2003,7 @@ def main():
         page.wait_for_timeout(2200)
         g1 = page.evaluate(DEEP_EVAL)
         ok("[G1] ?v=bexco → 부산 벡스코 · 지도(#/map) · 기본 추천 주차장 '제1전시장'(p1) 선택(.mp.on)·카드 열림('공유') · 내비 3종(벡스코 제1전시장 좌표) · 테스터 페이지 이동 0 · 오류 0",
-           g1["ver"] == "v6.6.23" and g1["sw"] is False and g1["route"] == "map" and g1["hash"] == "#/map"
+           g1["ver"] == "v6.6.28" and g1["sw"] is False and g1["route"] == "map" and g1["hash"] == "#/map"
            and g1["ven"] == "bexco" and "벡스코" in g1["venName"] and "벡스코" in g1["title"]
            and g1["pin"] == "p1" and g1["onPin"] == "p1" and g1["open"] and "open" in g1["cardCls"]
            and g1["deep"] and g1["deep"].get("venueId") == "bexco" and g1["deep"].get("lotId") == "p1"
@@ -2027,7 +2027,7 @@ def main():
         page.wait_for_timeout(2200)
         g2 = page.evaluate(DEEP_EVAL)
         ok("[G2] ?v=olpark&lot=P2 → 올림픽공원 · P2(p2) 핀 선택(.mp.on)·카드 열림('추천·공유' 태그) · 내비 3종이 P2 좌표(37.51485,127.12955)로 연결 · 첫 안내 모달 없이 바로 · 테스터 페이지 이동 0 · 오류 0",
-           g2["ver"] == "v6.6.23" and g2["route"] == "map" and g2["ven"] == "olpark" and "올림픽공원" in g2["title"]
+           g2["ver"] == "v6.6.28" and g2["route"] == "map" and g2["ven"] == "olpark" and "올림픽공원" in g2["title"]
            and g2["pin"] == "p2" and g2["onPin"] == "p2" and g2["open"] and "open" in g2["cardCls"]
            and g2["deep"] and g2["deep"].get("venueId") == "olpark" and g2["deep"].get("lotId") == "p2"
            and g2["deep"].get("fallback") is False
@@ -2056,7 +2056,7 @@ def main():
 
         g3a, l3a = deep_page("?v=xxx&lot=yyy")
         ok("[G3] 잘못된 ?v=xxx&lot=yyy → 오류 0 · olpark 기본 거점 + 기본 추천 P2(p2) 안전 폴백 · 카드 열림 · 내비 3종 · 콘솔/예외 0",
-           g3a["ver"] == "v6.6.23" and g3a["route"] == "map" and g3a["ven"] == "olpark" and g3a["pin"] == "p2"
+           g3a["ver"] == "v6.6.28" and g3a["route"] == "map" and g3a["ven"] == "olpark" and g3a["pin"] == "p2"
            and g3a["onPin"] == "p2" and g3a["open"] and g3a["deep"] and g3a["deep"].get("fallback") is True
            and "P2" in g3a["head"] and "공유" in g3a["head"] and nav_ok(g3a, 37.51485, 127.12955)
            and not g3a["modal"] and "/test/" not in g3a["url"]
@@ -2149,7 +2149,7 @@ def main():
         page.wait_for_timeout(2200)
         g4b = page.evaluate(DEEP_EVAL)
         ok("[G4] PLAY_PUBLIC_RELEASE=true · iOS(아이폰) → Play 스토어로 안 보내고 웹 화면 그대로 · 올림픽공원 P2 선택/강조 + 내비 3종 · 오류 0",
-           store == [] and g4b["ver"] == "v6.6.23" and g4b["sw"] is True
+           store == [] and g4b["ver"] == "v6.6.28" and g4b["sw"] is True
            and g4b["route"] == "map" and g4b["ven"] == "olpark" and g4b["pin"] == "p2" and g4b["onPin"] == "p2"
            and g4b["open"] and "P2" in g4b["head"] and "공유" in g4b["head"]
            and nav_ok(g4b, 37.51485, 127.12955) and not g4b["modal"]
@@ -2170,7 +2170,7 @@ def main():
         page.wait_for_timeout(1900)
         g4b2 = page.evaluate("() => ({ ver: VERSION, route: state.route, store: 0, urls: location.href })")
         ok("[G4] PLAY_PUBLIC_RELEASE=true · iOS 일반 주소 → 웹 홈 그대로 · Play 스토어 이동 0 · 오류 0",
-           store == [] and g4b2["ver"] == "v6.6.23" and g4b2["route"] == "home" and not logs["console"] and not logs["pageerror"],
+           store == [] and g4b2["ver"] == "v6.6.28" and g4b2["route"] == "home" and not logs["console"] and not logs["pageerror"],
            {"store": store, "route": g4b2["route"], "ce": logs["console"][:2]})
         ctx.close()
 
@@ -2404,7 +2404,7 @@ def main():
           };
         }""")
         ok("[H1] 배경 메시(라이트): .app 에 민트 18%·아이스블루 12%·소프트네이비 9% radial-gradient — 흰 배경에서도 유리 질감이 보이도록(본문 대비 유지)",
-           g["ver"] == "v6.6.23" and "radial-gradient" in g["appBgImg"]
+           g["ver"] == "v6.6.28" and "radial-gradient" in g["appBgImg"]
            and "rgba(15, 181, 166, 0.18)" in g["appBgImg"] and "rgba(47, 107, 255, 0.12)" in g["appBgImg"]
            and "rgba(15, 27, 45, 0.09)" in g["appBgImg"], {"bg": g["appBgImg"][:200]})
         ok("[H2] 헤더 유리: blur(14px) saturate(140%) · rgba(245,247,249,.66) · 상단 inset 하이라이트 · 스크롤 전 is-scrolled=false · 하단 1px 그라데이션 라인",
@@ -2548,7 +2548,7 @@ def main():
               lgBg: cs('.mapPage .legendBar').backgroundColor, lgBlur: cs('.mapPage .legendBar').backdropFilter,
               tabDisplay: cs('#tabbar').display, errs: (window.__errs || []).slice(0, 3) }; }""")
         ok("[H10] 지도 유리(라이트): 거점 선택 .mfTitle rgba(255,255,255,.78)+blur(16px) · 필터 .76+blur(12px) · 핀 카드 rgba(255,255,255,.86)+blur(20px)+inset ring · 확대·범례 .76+blur(14px)",
-           mp["ver"] == "v6.6.23" and _alpha(mp["titleBg"]) == 0.78 and "blur(16px)" in mp["titleBlur"] and "blur(16px)" in mp["btnBlur"]
+           mp["ver"] == "v6.6.28" and _alpha(mp["titleBg"]) == 0.78 and "blur(16px)" in mp["titleBlur"] and "blur(16px)" in mp["btnBlur"]
            and _alpha(mp["flBg"]) == 0.76 and "blur(12px)" in mp["flBlur"]
            and _alpha(mp["pinBg"]) == 0.86 and "blur(20px)" in mp["pinBlur"] and "inset" in mp["pinShadow"]
            and _alpha(mp["zcBg"]) == 0.76 and "blur(14px)" in mp["zcBlur"] and mp["zcBtnBg"] == "rgba(0, 0, 0, 0)"

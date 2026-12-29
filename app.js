@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.23';
+const VERSION = 'v6.6.28';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2994,7 +2994,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.23//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.28//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -5262,12 +5262,62 @@ function selectPin(pin) {
   KM.focusPin($('#mapStage'), pin || null);
 }
 
+/* ============================================== v6.6.28 브랜드 스플래시(인트로)
+   index.html 맨 앞의 정적 #splash 오버레이를 여기서 제어합니다.
+   · 로딩을 막지 않는 오버레이 — 뒤에서 앱 첫 렌더·데이터 요청은 그대로 병렬로 진행됩니다.
+   · 같은 세션 1회: sessionStorage(juchagak.splash.v1). 앱을 새로 열면(새 세션) 한 번,
+     새로고침·뒤로가기 반복에는 안 뜹니다(첫 페인트 전 html.splashSeen 로 숨김 — 깜빡임 0).
+   · 표시 약 0.95초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거. 탭·클릭·키 입력 시 즉시 스킵.
+   · prefers-reduced-motion: reduce → 움직임 없이 정지 화면 후 바로 닫힘.
+   반환값: 지금부터 스플래시가 완전히 사라질 때까지 남은 ms(안 떴으면 0) — 첫 실행 안내 타이밍용. */
+const SPLASH_KEY = 'juchagak.splash.v1';
+const SPLASH_HOLD_MS = 950;     /* 첫 페인트부터 페이드아웃 시작까지 */
+const SPLASH_OUT_MS = 250;      /* 페이드아웃 길이(style.css .splash transition) */
+const SPLASH_SKIP_MS = 120;     /* 탭/클릭 즉시 스킵 페이드(.is-skip) */
+function initSplash() {
+  const el = document.getElementById('splash');
+  if (!el) return 0;
+  let seen = false;
+  try { seen = sessionStorage.getItem(SPLASH_KEY) === '1'; } catch (e) { /* 저장소 불가 → 이번 열림 1회만 표시 */ }
+  if (seen) { el.remove(); return 0; }
+  try { sessionStorage.setItem(SPLASH_KEY, '1'); } catch (e) { /* noop */ }
+  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const t0 = Number(window.__splashT0) || 0;
+  const elapsed = t0 ? Math.max(0, performance.now() - t0) : 0;
+  /* 늦게 떴으면 최소 0.42초는 보여 주고(깜빡임 방지), 빠르면 0.95초를 채웁니다 */
+  const hold = Math.max(420, SPLASH_HOLD_MS - elapsed);
+  const out = reduced ? 0 : SPLASH_OUT_MS;
+  let done = false;
+  let outTimer = null;
+  function onKey(e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') finish(true); }
+  function onTap() { finish(true); }
+  function finish(skip) {
+    if (done) return;
+    done = true;
+    clearTimeout(outTimer);
+    document.removeEventListener('keydown', onKey, true);
+    el.removeEventListener('pointerdown', onTap);
+    el.removeEventListener('click', onTap);
+    window.__splashDone = true;
+    if (skip && !reduced) el.classList.add('is-skip');
+    el.classList.add('is-out');
+    const wait = reduced ? 0 : (skip ? SPLASH_SKIP_MS : SPLASH_OUT_MS);
+    setTimeout(() => { el.remove(); }, wait + 30);
+  }
+  el.addEventListener('pointerdown', onTap);
+  el.addEventListener('click', onTap);
+  document.addEventListener('keydown', onKey, true);
+  outTimer = setTimeout(() => finish(false), hold);
+  return hold + out + 30;
+}
+
 /* --------------------------------------------------------------------- 시작 */
 function boot() {
   const view = $('#view');
   if (!view) return;
   /* v6.6.20 — Play 공개 스위치가 켜지면 Android 일반 브라우저는 Play 스토어로 이동(다운로드 우선) */
   if (applyPublicReleaseGate()) return;
+  const splashMs = initSplash();   /* v6.6.28 — 브랜드 스플래시(오버레이). 뒤에서 앱 부팅은 그대로 병렬 진행 */
   state.date = isoDate();
   loadDetours(); loadBlocked(); loadAnon(); loadControl();
   const q = new URLSearchParams(location.search);
@@ -5516,7 +5566,8 @@ function boot() {
   state.home = homeInfo();
   /* v6.6.20 — 공유 딥링크로 들어온 사람은 첫 안내·팝업 없이 해당 주차장·내비 3종을 바로 봅니다 */
   if (!state.deepLink) {
-    setTimeout(maybeIntro, 700);
+    /* v6.6.28 — 첫 실행 안내는 스플래시가 완전히 사라진 뒤에 띄웁니다(스플래시 뒤에 가려지지 않게) */
+    setTimeout(maybeIntro, Math.max(700, splashMs + 300));
     loadPromo().then(() => { setTimeout(maybeShowPromo, 2600); });
   }
 
