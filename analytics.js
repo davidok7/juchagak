@@ -1,5 +1,5 @@
 /* =========================================================================
-   주차각 웹 분석 레이어 — analytics.js (v6.6.29, 2026-12-30)
+   주차각 웹 분석 레이어 — analytics.js (v6.6.30, 2026-12-30)
    · 방문(page_view) · 화면 이동(screen_view) · 핵심 행동 이벤트 · 채널 유입(UTM)을
      한 곳에서 관리하는 얇은 추상화 레이어입니다.
    · LIVE 조건: 아래 GA4_MEASUREMENT_ID 한 줄에 'G-XXXXXXXXXX' 가 들어 있을 때만
@@ -143,10 +143,14 @@
         s.src = GA_SRC + encodeURIComponent(GA4_MEASUREMENT_ID);
         (document.head || document.documentElement).appendChild(s);
       }
-      window.gtag('js', new Date());
       /* page_view 는 JGA.pageView() 가 app.js 부팅 직후 한 번만 직접 보냅니다(중복 방지).
+         · v6.6.30 — 최신 gtag.js 는 config 옵션의 send_page_view:false 만으로는 자동 page_view 를
+           막지 않아(실측: 시트 로드 직후 page_view 가 한 번 더 더해짐) gtag('set','send_page_view', false)
+           를 gtag('js') 보다 먼저 호출합니다(공식 문서: set 은 js 보다 먼저). config 옵션도 함께 남깁니다.
          · allow_google_signals / allow_ad_personalization_signals = false : 광고·시그널 수집 끔
          · GA4 는 IP 주소를 저장하지 않습니다(자동). 구 UA의 anonymize_ip 플래그는 쓰지 않습니다. */
+      window.gtag('set', 'send_page_view', false);
+      window.gtag('js', new Date());
       window.gtag('config', GA4_MEASUREMENT_ID, {
         send_page_view: false,
         allow_google_signals: false,

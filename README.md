@@ -7,9 +7,11 @@
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
 
-## v6.6.29에서 바뀐 것 — 웹 분석(GA4 · UTM) 계측 추가 (2026-12-30)
+## v6.6.30에서 바뀐 것 — 웹 분석(GA4 · UTM) 계측 추가 (2026-12-30)
 
 방문 수·유입 채널(UTM)·내비 클릭 같은 핵심 행동을 보기 위해 얇은 분석 레이어 `analytics.js` 를 추가하고 GA4 웹 스트림을 연결했습니다. 개인식별 정보(PII)·현재 위치 좌표(GPS)·등록 출발지는 보내지 않습니다.
+
+> **v6.6.30 (같은 날 hotfix)** — 첫 배포(v6.6.29) 실측에서 `gtag('config', …, {send_page_view:false})` 만으로는 최신 gtag.js 가 자동 `page_view` 를 한 번 더 보내는 것을 확인(GA collect 에 `en=page_view` 2건) → 공식 문서대로 `gtag('set', 'send_page_view', false)` 를 `gtag('js', new Date())` 보다 먼저 호출하도록 고치고 버전을 6.6.30 으로 올려 재배포했습니다. 수정 뒤 GA collect `page_view` 1건(자동 중복 0).
 
 | 항목 | 내용 |
 |---|---|
@@ -18,8 +20,8 @@
 | 이벤트 | `page_view` · `screen_view` · `venue_select` · `lot_select` · `navi_click`(tmap/naver/kakao · via guide/direct · beacon) · `share_click`(plan/detour/companion) · `web_to_app_cta`(게이트/스토어 링크) · `splash_skip` · `deep_link_open` — 모든 이벤트에 utm_* 자동 첨부 |
 | 프라이버시 | 전송 값 = 공개 장소 키(거점·주차장·입구)·내비 앱 이름·화면 이름·utm_*·페이지 주소뿐. GA4 는 IP 주소를 기록하지 않음(Google 자동 익명 처리) |
 | 법적 고지 | `legal.js` 2⑦·3·4·5·6·7·8항에 Google Analytics 4 고지 추가 — 개정 공고 2026-12-30 · 시행일 2027-01-06(7일 전 공지 규칙) · `privacy.html`·`terms.html` 동기화 |
-| 버전·캐시 | v6.6.29 (`analytics.js?v=6.6.29` · `app.js?v=6.6.29` · `sw.js?v=6.6.29` `juchagak-6.6.29` CORE+analytics.js · manifest 6.6.29) · Play AAB(60604) 무변경 |
-| 시험 | `tools/verify_v6629_analytics.py` — 로컬 **40/40 통과**(정적 14 · [A] UTM 진입·핵심 흐름 19 · [B] UTM 없음 1 · [C] splash_skip 3 · [D] 게이트 리다이렉트 1 · [E] GA 차단 1 · [F] 파라미터 화이트리스트 1) · `tools/verify_legal_sync.py` **24/24 통과** · 실배포 결과는 아래(배포 후 갱신) |
+| 버전·캐시 | v6.6.30 (`analytics.js?v=6.6.30` · `app.js?v=6.6.30` · `sw.js?v=6.6.30` `juchagak-6.6.30` CORE+analytics.js · manifest 6.6.30) · Play AAB(60604) 무변경 |
+| 시험 | `tools/verify_v6630_analytics.py` — 로컬 **40/40 통과**(정적 14 · [A] UTM 진입·핵심 흐름 19 · [B] UTM 없음 1 · [C] splash_skip 3 · [D] 게이트 리다이렉트 1 · [E] GA 차단 1 · [F] 파라미터 화이트리스트 1) · `tools/verify_legal_sync.py` **24/24 통과** · 실배포 [LIVE] 결과: `downloads/juchagak_v6630_analytics/checks_live.json` |
 
 ## v6.6.23에서 바뀐 것 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
 

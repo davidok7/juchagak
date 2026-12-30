@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.29 검증 — 웹 분석·방문·내비 클릭·채널 유입(UTM) 측정 (analytics.js · GA4)
+"""주차각 v6.6.30 검증 — 웹 분석·방문·내비 클릭·채널 유입(UTM) 측정 (analytics.js · GA4)
 
 확인 항목
   · 정적: analytics.js(GA4 실측정 ID G-CG581YNZ52 · gtag 로더 · send_page_view:false · 광고 시그널 끔 ·
@@ -20,7 +20,7 @@
       - 파라미터 키 화이트리스트(허용 키 외 0) · 위경도/이메일/전화/출발지 값 0
       - 콘솔 오류 0 · 페이지 예외 0 · 4xx/5xx 0
   · [--live] 실배포 https://davidok7.github.io/juchagak/?utm_source=instagram&utm_campaign=launch 실브라우저(실제 GA 전송)
-      — v6.6.29 · JGA LIVE · page_view·venue_select·lot_select·navi_click 발생 · 오류 0 · 스크린샷
+      — v6.6.30 · JGA LIVE · page_view·venue_select·lot_select·navi_click 발생 · 오류 0 · 스크린샷
 
 실행
   python3 tools/verify_v6629_analytics.py
@@ -37,12 +37,12 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WS = os.path.dirname(os.path.dirname(ROOT))
-DOWN = os.path.join(WS, "downloads", "juchagak_v6629_analytics")
+DOWN = os.path.join(WS, "downloads", "juchagak_v6630_analytics")
 PORT = 8195
 UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/126.0 Mobile Safari/537.36")
@@ -178,8 +178,10 @@ def static_checks():
        re.findall(r"GA4_MEASUREMENT_ID\s*=\s*'([^']*)'", an) == [GA_ID]
        and bool(re.search(r"var GA4_MEASUREMENT_ID = 'G-[A-Z0-9]{4,20}';", an)),
        {"ids": re.findall(r"GA4_MEASUREMENT_ID\s*=\s*'([^']*)'", an)})
-    ok("정적: analytics.js — gtag.js 로더 · send_page_view:false(중복 방지) · 광고 시그널·개인화 끔 · data-jga-ga 1회 주입",
+    ok("정적: analytics.js — gtag.js 로더 · gtag('set','send_page_view', false)를 gtag('js')보다 먼저(실측 중복 page_view 수정) · config send_page_view:false · 광고 시그널·개인화 끔 · data-jga-ga 1회 주입",
        "https://www.googletagmanager.com/gtag/js?id=" in an and "send_page_view: false" in an
+       and "window.gtag('set', 'send_page_view', false);" in an
+       and an.find("window.gtag('set', 'send_page_view', false);") < an.find("window.gtag('js', new Date());") < an.find("window.gtag('config', GA4_MEASUREMENT_ID")
        and "allow_google_signals: false" in an and "allow_ad_personalization_signals: false" in an
        and "script[data-jga-ga]" in an and "data-jga-ga" in an, {})
     ok("정적: analytics.js — UTM 5종 키 · sessionStorage juchagak.utm.v1 · 모든 이벤트에 utm_* 첨부 · beacon(transport_type) 지원",
@@ -192,15 +194,15 @@ def static_checks():
        "window.JGA = {" in an and "function track(name, params)" in an and "function pageView(extra)" in an
        and "function screenView(route, extra)" in an and "catch (e)" in an and "jga_debug" in an
        and "function utm()" in an and "isLive: function" in an and "events: events" in an, {})
-    ok("정적: index.html — legal.js → analytics.js → app.js 순서(UTM 먼저) · 캐시 쿼리 모두 6.6.29 · 외부 gtag 를 정적 <script src> 로 직접 넣지 않음(차단 시 앱 무영향)",
-       idx.find("legal.js?v=6.6.29") < idx.find("analytics.js?v=6.6.29") < idx.find("app.js?v=6.6.29")
-       and "style.css?v=6.6.29" in idx and "sw.js?v=6.6.29" in idx
+    ok("정적: index.html — legal.js → analytics.js → app.js 순서(UTM 먼저) · 캐시 쿼리 모두 6.6.30 · 외부 gtag 를 정적 <script src> 로 직접 넣지 않음(차단 시 앱 무영향)",
+       idx.find("legal.js?v=6.6.30") < idx.find("analytics.js?v=6.6.30") < idx.find("app.js?v=6.6.30")
+       and "style.css?v=6.6.30" in idx and "sw.js?v=6.6.30" in idx
        and "googletagmanager.com/gtag/js?id=" not in idx, {})
-    ok("정적: sw.js — VERSION juchagak-6.6.29 · CORE 에 analytics.js · 외부 요청(origin 다름)은 캐시 통과 → gtag.js 를 SW 가 가로채지 않음",
-       "const VERSION = 'juchagak-6.6.29';" in sw and "'analytics.js'," in sw and "if (url.origin !== location.origin) return;" in sw, {})
-    ok("정적: 버전 v6.6.29 일괄 — app.js VERSION·PRODID · manifest 6.6.29",
-       "const VERSION = 'v6.6.29';" in appjs and "PRODID:-//juchagak//v6.6.29//KO" in appjs and man.get("version") == "6.6.29",
-       {"app": "const VERSION = 'v6.6.29';" in appjs, "manifest": man.get("version")})
+    ok("정적: sw.js — VERSION juchagak-6.6.30 · CORE 에 analytics.js · 외부 요청(origin 다름)은 캐시 통과 → gtag.js 를 SW 가 가로채지 않음",
+       "const VERSION = 'juchagak-6.6.30';" in sw and "'analytics.js'," in sw and "if (url.origin !== location.origin) return;" in sw, {})
+    ok("정적: 버전 v6.6.30 일괄 — app.js VERSION·PRODID · manifest 6.6.30",
+       "const VERSION = 'v6.6.30';" in appjs and "PRODID:-//juchagak//v6.6.30//KO" in appjs and man.get("version") == "6.6.30",
+       {"app": "const VERSION = 'v6.6.30';" in appjs, "manifest": man.get("version")})
     wires = {
         "venue_select": "JGA.track('venue_select'", "lot_select": "lot_select", "navi_click": "JGA.track('navi_click'",
         "share_click": "JGA.track('share_click'", "web_to_app_cta": "'web_to_app_cta'", "splash_skip": "JGA.track('splash_skip'",
@@ -214,9 +216,9 @@ def static_checks():
        all(s in legal for s in ("⑦ 웹 이용 통계(Google Analytics 4, 웹앱만)", "현재 위치 좌표(GPS)·등록한 출발지는 분석으로 전송하지 않습니다",
                                 "IP 주소를 기록·저장하지 않으며", "_ga, _ga_XXXXXX", "Google 애널리틱스 차단 브라우저 부가기능",
                                 "juchagak.utm.v1", "var announced = '2026-12-30';", "var updated = '2027-01-06';")))
-    ok("정적: privacy.html·terms.html — 공고 2026-12-30 · 시행일 2027-01-06 표기 · legal.js?v=6.6.29",
+    ok("정적: privacy.html·terms.html — 공고 2026-12-30 · 시행일 2027-01-06 표기 · legal.js?v=6.6.30",
        "개정 공고 2026-12-30 · 시행일 2027-01-06" in pr and "개정 공고 2026-12-30 · 시행일 2027-01-06" in tr
-       and "legal.js?v=6.6.29" in pr and "legal.js?v=6.6.29" in tr, {})
+       and "legal.js?v=6.6.30" in pr and "legal.js?v=6.6.30" in tr, {})
     ok("정적: 기존 스위치·데이터 무변경 — REVIEW_EVENT_ENABLED=false · PLAY_PUBLIC_RELEASE=false · events_live.json 변경 0",
        "const REVIEW_EVENT_ENABLED = false;" in appjs and "const PLAY_PUBLIC_RELEASE = false;" in appjs
        and subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "data/events_live.json"], cwd=ROOT).returncode == 0, {})
@@ -232,12 +234,33 @@ def static_checks():
         ok("정적: node 실행 파일 발견", False, "node 없음")
 
 
+def collect_pv_count(urls):
+    """google-analytics.com/g/collect 요청들에서 en=page_view(=page_view 이벤트) 건수를 셉니다(배치 events 필드 포함)."""
+    from urllib.parse import urlparse, parse_qs
+    n = 0
+    for u in urls:
+        q = parse_qs(urlparse(u).query)
+        n += sum(1 for x in q.get("en", []) if x == "page_view")
+        for ev in q.get("events", []):
+            try:
+                for item in json.loads(ev):
+                    if isinstance(item, list) and item and item[0] == "page_view":
+                        n += 1
+                    elif isinstance(item, dict) and item.get("name") == "page_view":
+                        n += 1
+            except Exception:  # noqa: BLE001
+                pass
+    return n
+
+
 def run_live(browser, url):
     """실배포 — 실제 gtag.js 로드·실제 GA 전송. ?utm_source=instagram&utm_campaign=launch → 내비 클릭."""
     logs_all = []
+    collect = []
     ctx, logs = build_ctx(browser, True)
     page = ctx.new_page()
     wire(page, logs)
+    page.on("request", lambda r: collect.append(r.url) if "google-analytics.com/g/collect" in r.url else None)
     target = url + ("&" if "?" in url else "?") + "utm_source=instagram&utm_campaign=launch"
     page.goto(target, wait_until="domcontentloaded", timeout=60000)
     page.wait_for_function("() => window.JGA && window.__jgaEvents && window.__jgaEvents.length > 0", timeout=30000)
@@ -251,8 +274,8 @@ def run_live(browser, url):
       ev0: (window.__jgaEvents[0] || null), events: JGA.events().map((e) => e.name),
       gtagScript: !!document.querySelector('script[data-jga-ga]'), gtagSrc: (document.querySelector('script[data-jga-ga]') || {}).src || '',
       dl: (window.dataLayer || []).length })""")
-    ok("[LIVE] v6.6.29 · JGA LIVE(G-CG581YNZ52) · gtag.js 실제 로드 · UTM instagram/launch 캡처 · 첫 이벤트 page_view",
-       st["ver"] == "v6.6.29" and st["live"] is True and st["id"] == GA_ID and st["gtagScript"] is True
+    ok("[LIVE] v6.6.30 · JGA LIVE(G-CG581YNZ52) · gtag.js 실제 로드 · UTM instagram/launch 캡처 · 첫 이벤트 page_view",
+       st["ver"] == "v6.6.30" and st["live"] is True and st["id"] == GA_ID and st["gtagScript"] is True
        and ("id=" + GA_ID) in st["gtagSrc"] and st["utm"] and st["utm"].get("source") == "instagram"
        and st["utm"].get("campaign") == "launch" and st["ev0"] and st["ev0"]["name"] == "page_view"
        and st["ev0"]["params"].get("utm_source") == "instagram" and st["ev0"]["params"].get("utm_campaign") == "launch",
@@ -298,7 +321,11 @@ def run_live(browser, url):
     ok("[LIVE] 실배포 오류 0 — 페이지 예외 0 · 앱 예외(window.__errs) 0 · 콘솔 error 0",
        not logs["pageerror"] and not page.evaluate("() => (window.__errs || [])") and not logs["console"],
        {"pageerror": logs["pageerror"][:3], "console": logs["console"][:5], "errs": page.evaluate("() => (window.__errs || [])")[:5], "bad": logs["bad"][:5]})
-    logs_all.append({"live_ga_reqs": logs["ga_reqs"][:20], "bad": logs["bad"][:10]})
+    pv_hits = collect_pv_count(collect)
+    ok("[LIVE] GA collect 실수신 — g/collect 요청 %d건 · 그 중 page_view 이벤트 정확히 1건(자동 page_view 중복 0, v6.6.30 set 수정 확인)" % len(collect),
+       len(collect) >= 2 and pv_hits == 1,
+       {"collect_n": len(collect), "page_view_in_collect": pv_hits})
+    logs_all.append({"live_ga_reqs": logs["ga_reqs"][:20], "bad": logs["bad"][:10], "collect_n": len(collect), "page_view_hits": pv_hits})
     ctx.close()
     return {"logs": logs_all, "events": names, "navi": navs[-1] if navs else None}
 
@@ -326,7 +353,7 @@ def run_local(browser, base):
        and json.loads(st["ss"]).get("source") == "instagram" and json.loads(st["ss"]).get("medium") == "social"
        and json.loads(st["ss"]).get("campaign") == "launch" and json.loads(st["ss"]).get("term") == "shorts"
        and json.loads(st["ss"]).get("content") == "type9"
-       and ("id=" + GA_ID) in st["gtagScript"] and st["stubLoaded"] >= 1 and st["ver"] == "v6.6.29",
+       and ("id=" + GA_ID) in st["gtagScript"] and st["stubLoaded"] >= 1 and st["ver"] == "v6.6.30",
        {"live": st["live"], "utm": st["utm"], "ss": st["ss"], "src": st["gtagScript"], "stub": st["stubLoaded"]})
     p0 = st["first"]["params"]
     ok("[A] 첫 이벤트 page_view — UTM 5종·venue_id·deep_link=false·page_path·page_title 동봉 · sent=true",
@@ -340,13 +367,17 @@ def run_local(browser, base):
     dl = datalayer(page)
     cfg = [x for x in dl if isinstance(x, list) and x[0] == "config"]
     dlev = dl_events(dl)
-    ok("[A] dataLayer: gtag('js', Date) → gtag('config', G-CG581YNZ52, {send_page_view:false, allow_google_signals:false, allow_ad_personalization_signals:false}) → event page_view",
-       any(x[0] == "js" for x in dl if isinstance(x, list))
+    dl_names = [x[0] for x in dl if isinstance(x, list)]
+    set_idx = next((i for i, x in enumerate(dl) if isinstance(x, list) and x[0] == "set" and x[1] == "send_page_view" and x[2] is False), -1)
+    js_idx = next((i for i, x in enumerate(dl) if isinstance(x, list) and x[0] == "js"), -1)
+    cfg_idx = next((i for i, x in enumerate(dl) if isinstance(x, list) and x[0] == "config"), -1)
+    ok("[A] dataLayer: gtag('set','send_page_view',false) → gtag('js', Date) → gtag('config', G-CG581YNZ52, {send_page_view:false, allow_google_signals:false, allow_ad_personalization_signals:false}) → event page_view (순서 보장)",
+       set_idx >= 0 and js_idx > set_idx and cfg_idx > js_idx
        and len(cfg) == 1 and cfg[0][1] == GA_ID
        and cfg[0][2].get("send_page_view") is False and cfg[0][2].get("allow_google_signals") is False
        and cfg[0][2].get("allow_ad_personalization_signals") is False
        and any(e[1] == "page_view" and e[2].get("utm_source") == "instagram" for e in dlev),
-       {"cfg": cfg[:1], "dl_events": [e[1] for e in dlev]})
+       {"order": dl_names[:6], "set_idx": set_idx, "js_idx": js_idx, "cfg_idx": cfg_idx, "cfg": cfg[:1], "dl_events": [e[1] for e in dlev]})
 
     all_ev = events(page)
     # --- venue_select (홈 거점 칩)
@@ -535,20 +566,23 @@ def run_local(browser, base):
     ctxC, logsC = build_ctx(browser, False, skip_splash=False)
     pageC = ctxC.new_page()
     wire(pageC, logsC)
+    # page.clock 로 JS 타이머를 멈춰 두어(자동 종료 타이머 정지) 탭 스킵 순간을 결정적으로 만듭니다
+    tK = datetime(2026, 12, 30, 7, 0, 0, tzinfo=timezone.utc)
+    pageC.clock.install(time=tK)
     pageC.goto(base, wait_until="domcontentloaded", timeout=45000)
     pageC.wait_for_selector("#splash", timeout=4000)
-    # 스플래시 리스너(initSplash)가 붙은 직후(부팅 완료)를 기다렸다가 즉시 탭
     pageC.wait_for_function("() => window.JGA && typeof state !== 'undefined' && state.booted && (function(){ const s = document.getElementById('splash'); return !!s && !s.classList.contains('is-out'); })()", timeout=3000)
     ev_before = events(pageC)
     pageC.touchscreen.tap(195, 422)
-    pageC.wait_for_function("() => !document.getElementById('splash')", timeout=2000)
-    pageC.wait_for_timeout(200)
+    pageC.wait_for_timeout(80)
     ev_after = events(pageC)
     ss_ev = named(ev_after, "splash_skip")
-    ok("[C] splash_skip — 스플래시를 탭으로 건너뛰면 {elapsed_ms: 숫자} 1건 기록 · 그 전에는 없음",
-       len(ss_ev) == 1 and isinstance(ss_ev[0]["params"].get("elapsed_ms"), int) and 0 <= ss_ev[0]["params"]["elapsed_ms"] < 5000
-       and len(named(ev_before, "splash_skip")) == 0,
-       {"ss": ss_ev})
+    pageC.clock.run_for(400)
+    gone = pageC.evaluate("() => !document.getElementById('splash')")
+    ok("[C] splash_skip — 스플래시를 탭으로 건너뛰면 {elapsed_ms: 숫자} 1건 기록 · 탭 전에는 0 · 탭 즉시 스킵(타이머 0.4초 뒤 제거)",
+       len(ss_ev) == 1 and isinstance(ss_ev[0]["params"].get("elapsed_ms"), int) and 0 <= ss_ev[0]["params"]["elapsed_ms"] < 950
+       and len(named(ev_before, "splash_skip")) == 0 and gone is True,
+       {"ss": ss_ev, "gone": gone})
     ok("[C] splash_skip 컨텍스트 — 콘솔 error 0 · 페이지 예외 0", not logsC["console"] and not logsC["pageerror"],
        {"console": logsC["console"][:3], "pageerror": logsC["pageerror"][:2]})
     ctxC.close()

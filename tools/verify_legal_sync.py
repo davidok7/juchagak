@@ -73,7 +73,7 @@ def main():
         if out.returncode == 0:
             j = json.loads(out.stdout)
             privacy, terms = j["p"], j["t"]
-            ok("legal.js 렌더 — updated=2027-01-06 · 개정 공고 2026-12-30 (v6.6.29 GA4 고지)",
+            ok("legal.js 렌더 — updated=2027-01-06 · 개정 공고 2026-12-30 (v6.6.30 GA4 고지)",
                j["u"] == "2027-01-06" and "개정 공고 2026-12-30" in privacy and "개정 공고 2026-12-30" in terms)
         else:
             ok("legal.js 렌더(window.LEGAL)", False, out.stderr.strip()[:200])
@@ -170,10 +170,10 @@ def main():
            and "allow_google_signals: false" in read("analytics.js"))
 
     # ------------------------------------------------------------ HTML 페이지
-    ok("privacy.html·terms.html 시행일 2027-01-06 · 공고 2026-12-30 · legal.js?v=6.6.29 유지",
+    ok("privacy.html·terms.html 시행일 2027-01-06 · 공고 2026-12-30 · legal.js?v=6.6.30 유지",
        "개정 공고 2026-12-30 · 시행일 2027-01-06" in privacy_html
        and "개정 공고 2026-12-30 · 시행일 2027-01-06" in terms_html
-       and "legal.js?v=6.6.29" in privacy_html and "legal.js?v=6.6.29" in terms_html)
+       and "legal.js?v=6.6.30" in privacy_html and "legal.js?v=6.6.30" in terms_html)
     ok("privacy.html·terms.html 푸터 공공데이터에 한국체육산업개발·AKEI",
        "한국체육산업개발 · AKEI" in privacy_html and "한국체육산업개발 · AKEI" in terms_html)
 
