@@ -1393,7 +1393,8 @@ a.cta.ghost{border:1px solid #E9EFF4}
 .partner.in-dr,.premium.in-dr{margin:10px 0 0; padding:11px 12px 12px; box-shadow:none}
 
 /* ------------------------------------------------------- 약관·방침 본문 */
-.legal{font-size:12.5px; line-height:1.72; color:var(--ink2); font-weight:500; word-break:keep-all}
+/* v6.6.31 — 긴 영문·언더스코어 토큰(utm_source…) 가로 넘침 방지 */
+.legal{font-size:12.5px; line-height:1.72; color:var(--ink2); font-weight:500; overflow-wrap:anywhere; word-break:break-word}
 .legal h2{
   margin:18px 0 6px; font-size:13px; font-weight:800; letter-spacing:-.03em; color:var(--ink);
 }
@@ -2712,7 +2713,7 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
    스태거·인디케이터 위치는 즉시 최종 상태로 그려집니다. */
 
 /* =========================================================================
-   v6.6.26 — 정식 출시 기념 · 실사용 후기 무료 이벤트 하단 슬림 배너 (v3 실크 · 미디엄 로즈)
+   v6.6.26 — 정식 출시 기념 · 앱 개선 피드백·설문 이벤트 하단 슬림 배너 (v3 실크 · 미디엄 로즈)
    · 본문(.scroll)과 4탭(.tabbar) 사이의 플로우 배치 — 본문·버튼을 가리지 않습니다.
    · 고급 미디엄 로즈~더스티 로즈 실크 원단 질감(다층 레이어, 위에서부터):
        ① 미세 사선 실크 결(직조) repeating-linear-gradient 112deg · 1px 흰선 0.03
@@ -2812,7 +2813,7 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 [data-theme="dark"] .rvHide i{background:rgba(255,255,255,.10)}
 [data-theme="dark"] .rvHide[aria-checked="true"] i{background:#FFFFFF; border-color:#FFFFFF}
 
-/* 좁은 폭(≤374px, 360px급) — 제목 '실사용 후기 무료 이벤트'가 잘림(…) 없이 한 줄에 들어가도록 미세 조정 */
+/* 좁은 폭(≤374px, 360px급) — 제목 '앱 개선 피드백 이벤트'가 잘림(…) 없이 한 줄에 들어가도록 미세 조정 */
 @media (max-width:374px){
   .reviewBar{margin:0 8px 8px; padding:3px 4px 3px 8px; column-gap:4px}
   .rvBadge{padding:0 5px}

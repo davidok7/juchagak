@@ -29,13 +29,14 @@
   .hd h1{margin:0; font-size:20px; font-weight:800; letter-spacing:-.045em}
   .hd .sub{margin:4px 0 0; font-size:11.5px; font-weight:600; color:var(--ink3)}
   main{padding:18px 20px 6px}
-  .legal{font-size:12.8px; line-height:1.75; color:var(--ink2); font-weight:500; word-break:keep-all}
+  /* v6.6.31 — 모바일 가로 넘침(49px) 수정: utm_source… 같은 긴 영문·언더스코어 토큰은 어디서든 줄바꿈 */
+  .legal{font-size:12.8px; line-height:1.75; color:var(--ink2); font-weight:500; overflow-wrap:anywhere; word-break:break-word}
   .legal h2{margin:20px 0 6px; font-size:13.5px; font-weight:800; letter-spacing:-.03em; color:var(--ink)}
   .legal h2:first-child{margin-top:2px}
   .legal p{margin:0 0 7px}
   .legal ul{margin:0 0 9px; padding-left:17px}
   .legal li{margin:0 0 4px}
-  .legal b{color:var(--ink); font-weight:800}
+  .legal b{color:var(--ink); font-weight:800; overflow-wrap:anywhere; word-break:break-word}
   .legal .meta{font-size:11px; color:var(--ink3); margin-bottom:12px}
   .ft{margin-top:22px; padding:16px 20px 0; border-top:1px solid var(--line); text-align:center}
   .ft a{color:var(--ink2); font-size:11.5px; font-weight:700; text-decoration:underline; margin:0 3px}
@@ -49,7 +50,7 @@
     <a class="back" href="./">← 주차각</a>
     <img src="assets/icon-gak-mark.svg" alt="주차각 아이콘" />
     <h1>개인정보처리방침</h1>
-    <p class="sub">주차각 · 개정 공고 2026-12-30 · 시행일 2027-01-06</p>
+    <p class="sub">주차각 · 개정 공고 2026-12-30 · 시행일 2026-12-30</p>
   </header>
   <main><div id="legalBody" class="legal"></div></main>
   <footer class="ft">
@@ -59,7 +60,7 @@
     <p>특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799</p>
   </footer>
 </div>
-<script src="legal.js?v=6.6.30"></script>
+<script src="legal.js?v=6.6.31"></script>
 <script>
   document.getElementById('legalBody').innerHTML = window.LEGAL.privacy;
 </script>

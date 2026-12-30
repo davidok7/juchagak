@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.30';
+const VERSION = 'v6.6.31';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -38,7 +38,8 @@ const SHARE_INTRO_LINE = '📍 행사장 입구 제일 가까운 주차장 & 쓰
      · iOS(아이폰·아이패드) → 아직 앱이 없어 웹 화면 그대로 열기(추후 IOS_APP_STORE_URL 채우면 App Store로)
      · 이미 설치된 Android TWA/PWA(display-mode: standalone 또는 referrer android-app://com.juchagak.app) → 앱 안에서 그대로 열기 */
 const PLAY_PUBLIC_RELEASE = false;
-/* ============================================== 정식 출시 기념 · 실사용 후기 이벤트 배너 (v6.6.24)
+/* ============================================== 정식 출시 기념 · 앱 개선 피드백·설문 이벤트 배너 (v6.6.24 · v6.6.31 문구 정비)
+   · 앱 안에서 보내는 의견(피드백·설문)만 받습니다. Google Play 스토어 리뷰·평점과는 무관하며 리뷰를 대가로 한 혜택이 아닙니다.
    · 스위치(기본 OFF): REVIEW_EVENT_ENABLED — 출시 전 테스터 기기에 노출되지 않게 false.
      Play 프로덕션 공개(정식 출시) 때 true 로 한 줄 전환합니다.
    · 기간: REVIEW_EVENT_START ~ REVIEW_EVENT_END (정식 출시일 ~ +30일, KST). 밖이면 자동 숨김.
@@ -54,7 +55,7 @@ const REVIEW_EVENT_END = '2027-02-01T23:59:59+09:00';     /* 출시일 +30일(�
 const REVIEW_BANNER_KEY = 'juchagak.reviewBanner.hideUntil.v1';
 const REVIEW_BANNER_HIDE_MS = 24 * 60 * 60 * 1000;        /* '오늘 하루 열지 않기' = 24시간 */
 const REVIEW_FORM_URL = '';                                /* 접수 폼(구글폼 등) 주소 — 비면 mailto 폴백 */
-const REVIEW_MAIL_TO = 'oring9@naver.com';                 /* 후기 접수 메일(폼 주소 생기면 위 상수만 교체) */
+const REVIEW_MAIL_TO = 'oring9@naver.com';                 /* 피드백·설문 접수 메일(폼 주소 생기면 위 상수만 교체) */
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.juchagak.app';
 const IOS_APP_STORE_URL = '';   /* 추후 iOS 앱 공개 시 App Store 주소를 여기에 채웁니다 */
 const TWA_REFERRER = 'android-app://com.juchagak.app';
@@ -1059,7 +1060,7 @@ function navUrls(name, lat, lng) {
   const n = encodeURIComponent(name);
   return {
     tmap: `tmap://route?referrer=com.skt.Tmap&goalx=${lng}&goaly=${lat}&goalname=${n}`,
-    naver: `nmap://route/car?dlat=${lat}&dlng=${lng}&dname=${n}&appname=kr.pickle.juchagak`,
+    naver: `nmap://route/car?dlat=${lat}&dlng=${lng}&dname=${n}&appname=com.juchagak.app`,
     kakao: `kakaonavi://navigate?name=${n}&x=${lng}&y=${lat}&coordType=wgs84`,
     web: `https://map.kakao.com/link/to/${n},${lat},${lng}`,
     naverWeb: `https://map.naver.com/p/search/${n}`
@@ -2415,7 +2416,10 @@ function onRoute() {
   const dir = state.depth > prev ? 'push' : state.depth < prev ? 'pop' : 'fade';
   if (route === 'alt') state.mapPin = null;
   if (route !== 'map') { state.zoom = 1; state.mx = null; state.my = null; }
-  else if (prevRoute !== 'map') state.mapFresh = true;
+  else if (prevRoute !== 'map') {
+    state.mapFresh = true;
+    state.mapCardOpen = true;   /* v6.6.31 — 지도 탭·거점 진입 시 대표 핀 카드를 기본 펼침(내비 버튼 바로 노출) */
+  }
   if (state.depth > prev && ROUTES[prevRoute] && ROUTES[prevRoute].root) navStack.push(prevRoute);
   window.scrollTo(0, 0);
   render(dir);
@@ -3012,7 +3016,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.30//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.31//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3542,11 +3546,11 @@ function maybeIntro() {
   if (introSeen()) return false;
   const inner = `
     ${sloganHTML()}
-    <div class="mdHead"><span class="mdTag">처음 오셨네요</span><h2>권한 2가지만 여쭤볼게요</h2></div>
+    <div class="mdHead"><span class="mdTag">처음 오셨네요</span><h2>알림 권한 1가지만 여쭤볼게요</h2></div>
     <ul class="mdList">
-      <li><b>위치</b> — <span>'현 위치로 설정'을 누를 때만</span>, 앱을 쓰는 동안에만 확인합니다. 이동 시간·출발 시각 계산에만 쓰고, 출발지로 이 기기에만 저장합니다(서버 전송 없음).</li>
-      <li><b>알림</b> — <span>행사 전 출발 팁</span>을 보내는 데만 씁니다. 캘린더(.ics) 저장은 권한 없이도 됩니다.</li>
+      <li><b>알림</b> — <span>행사 전 출발 팁</span>을 보내는 데만 씁니다. ‘허용하고 시작’을 누르면 이 알림 권한만 요청합니다. 캘린더(.ics) 저장은 권한 없이도 됩니다.</li>
     </ul>
+    <p class="mdLead"><b>위치</b>는 ‘현 위치로 설정’을 누를 때 길안내(이동 시간·출발 시각 계산)를 위해 따로 여쭙니다. 앱을 쓰는 동안에만 확인하고, 이동 시간·출발 시각 계산에만 쓰고, 출발지로 이 기기에만 저장합니다(서버 전송 없음).</p>
     <p class="mdLead">회원가입은 없고, 즐겨찾기·출발지·알림 설정은 이 기기에만 남습니다.</p>
     <div class="mdTwo">
       <button class="cta" type="button" data-mact="intro-yes">허용하고 시작</button>
@@ -3613,7 +3617,7 @@ function maybeShowPromo() {
   markPromo(true, false);
   return true;
 }
-/* ============================================== 정식 출시 기념 · 실사용 후기 이벤트 배너 (v6.6.24)
+/* ============================================== 정식 출시 기념 · 앱 개선 피드백·설문 이벤트 배너 (v6.6.24 · v6.6.31 문구 정비)
    상수는 파일 위 PLAY_PUBLIC_RELEASE 아래(REVIEW_EVENT_ENABLED·REVIEW_EVENT_START/END).
    · reviewBannerClosed: 이번 화면(탭)에서만 닫힘 — 새로 열면 초기화되어 다시 표시.
    · 24시간 숨김은 localStorage 의 만료 시각(epoch ms)으로만 판정합니다(서버 전송 없음). */
@@ -3692,16 +3696,16 @@ function closeReviewBanner() {
   syncReviewBanner();
 }
 function reviewMailto() {
-  const subject = '[주차각] 정식 출시 기념 실사용 후기 이벤트 참여';
+  const subject = '[주차각] 정식 출시 기념 앱 개선 피드백 설문 참여';
   const body = [
-    '주차각 실사용 후기 이벤트에 참여합니다.',
+    '주차각 앱 개선 피드백 설문에 참여합니다. (앱 내 의견 접수 · 스토어 리뷰 아님)',
     '',
     '1) 다녀온 공연·행사장: ',
     '2) 기존 내비 대신 도움 된 점 한 줄: ',
     '3) (선택) 추첨 안내 받을 이메일: ',
     '',
-    '추첨 10명 · 주차각 프로 1년 무료(정가 12,900원 → 0원)',
-    '(주차각 앱 하단 후기 이벤트 배너에서 보냄)'
+    '추첨 10명 · 주차각 프로 1년 무료(정가 12,900원 → 0원) · 지금 있는 기능은 계속 무료',
+    '(주차각 앱 하단 피드백 이벤트 배너에서 보냄)'
   ].join('\r\n');
   return `mailto:${REVIEW_MAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
@@ -3709,8 +3713,8 @@ function openReviewModal() {
   const isForm = !!REVIEW_FORM_URL;
   const href = isForm ? REVIEW_FORM_URL : reviewMailto();
   const inner = `
-    <div class="mdHead"><span class="mdTag">정식 출시 기념</span><h2>실사용 후기 무료 이벤트</h2></div>
-    <p class="mdLead">주차각을 실제로 써 보시고 <b>다녀온 공연·행사장</b>과 <b>기존 내비 대신 도움 된 점 한 줄</b>을 남겨 주세요. 추첨으로 <b>10분께 주차각 프로 1년 무료</b>(정가 12,900원 → 0원)를 드립니다.</p>
+    <div class="mdHead"><span class="mdTag">정식 출시 기념</span><h2>앱 개선 피드백 설문 이벤트</h2></div>
+    <p class="mdLead">주차각을 실제로 써 보시고 <b>다녀온 공연·행사장</b>과 <b>기존 내비 대신 도움 된 점 한 줄</b>을 앱 안에서 보내 주세요. <b>Google Play 스토어 리뷰·평점과는 무관한 앱 내 의견 접수</b>이며, 보내 주신 분 중 추첨으로 <b>10분께 주차각 프로 1년 무료</b>(정가 12,900원 → 0원)를 드립니다. 지금 있는 기능은 계속 무료이고, 프로는 추가 기능입니다.</p>
     <ul class="mdList">
       <li><b>①</b> 다녀온 공연·행사장 — 예: 올림픽공원, 잠실종합운동장</li>
       <li><b>②</b> 기존 내비 대신 도움 된 점 한 줄 — 예: 입구가 덜 막히는 쪽으로 바로 안내돼서 편했어요</li>
@@ -3718,13 +3722,13 @@ function openReviewModal() {
     </ul>
     <p class="mdFine">기간: 정식 출시일부터 30일간 · 추첨 10명 · 당첨 발표는 남겨 주신 이메일로 안내합니다.</p>
     <div class="ngAct">
-      <a class="cta wide" id="reviewGo" href="${escH(href)}" ${isForm ? 'target="_blank" rel="noopener"' : ''}>${isForm ? '후기 남기러 가기' : '메일로 후기 보내기'}</a>
+      <a class="cta wide" id="reviewGo" href="${escH(href)}" ${isForm ? 'target="_blank" rel="noopener"' : ''}>${isForm ? '설문 참여하러 가기' : '메일로 피드백 보내기'}</a>
       <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
     </div>
     <p class="mdFine">${isForm
-      ? '접수 폼에서 위 3가지를 적어 주세요. 이메일은 추첨 안내 목적으로만 사용합니다.'
-      : `이 버튼을 누르면 메일 앱에 제목과 양식이 채워져 열립니다. <b>보내기</b>를 눌러야 ${escH(REVIEW_MAIL_TO)}로 접수되며, 이메일은 추첨 안내 목적으로만 사용합니다.`}</p>`;
-  modalOpen('', inner, '실사용 후기 무료 이벤트');
+      ? '접수 폼에서 위 3가지를 적어 주세요. 이메일은 추첨 안내 목적으로만 사용합니다. 스토어 리뷰는 남기지 않아도 이벤트와 무관합니다.'
+      : `이 버튼을 누르면 메일 앱에 제목과 양식이 채워져 열립니다. <b>보내기</b>를 눌러야 ${escH(REVIEW_MAIL_TO)}로 접수되며, 이메일은 추첨 안내 목적으로만 사용합니다. 스토어 리뷰는 남기지 않아도 이벤트와 무관합니다.`}</p>`;
+  modalOpen('', inner, '앱 개선 피드백 설문 이벤트');
 }
 
 /* 1초 인지 — 추천 동선을 한 줄 배너로: 1 입구 ➔ 2 추천 주차 ➔ 3 도보 */
@@ -4923,7 +4927,7 @@ function closeMenu() {
 }
 
 /* 저장 데이터 초기화 — 지우는 범위를 먼저 보여 주고, 확인 뒤에 한 번에 지웁니다. */
-const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면 · 프로 사전예약 의향 · 후기 이벤트 배너 숨김';
+const RESET_LABELS = '즐겨찾기 · 출발지 · 알림 예약 · 오늘의 우회 전환 · 화면 모드 · 내비 기본값 · 도착 여유 · 공영 감면 · 프로 사전예약 의향 · 피드백 이벤트 배너 숨김';
 function resetKeys() {
   return [FAV_KEY, HOME_KEY, ALARM_KEY, PROMO_KEY, NAV_GUIDE_SKIP_KEY, NAV_AWAY_KEY, LAST_NAV_KEY,
     DETOUR_KEY, BLOCKED_KEY, ANON_KEY, CONTROL_KEY, THEME_KEY, NOTIFY_KEY, NAV_PREF_KEY, BUFFER_KEY, DISCOUNT_KEY, PRO_KEY, REVIEW_BANNER_KEY];
@@ -5317,11 +5321,11 @@ function selectPin(pin) {
    · 로딩을 막지 않는 오버레이 — 뒤에서 앱 첫 렌더·데이터 요청은 그대로 병렬로 진행됩니다.
    · 같은 세션 1회: sessionStorage(juchagak.splash.v1). 앱을 새로 열면(새 세션) 한 번,
      새로고침·뒤로가기 반복에는 안 뜹니다(첫 페인트 전 html.splashSeen 로 숨김 — 깜빡임 0).
-   · 표시 약 0.95초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거. 탭·클릭·키 입력 시 즉시 스킵.
+   · 표시 약 0.45초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거. 탭·클릭·키 입력 시 즉시 스킵.
    · prefers-reduced-motion: reduce → 움직임 없이 정지 화면 후 바로 닫힘.
    반환값: 지금부터 스플래시가 완전히 사라질 때까지 남은 ms(안 떴으면 0) — 첫 실행 안내 타이밍용. */
 const SPLASH_KEY = 'juchagak.splash.v1';
-const SPLASH_HOLD_MS = 950;     /* 첫 페인트부터 페이드아웃 시작까지 */
+const SPLASH_HOLD_MS = 450;     /* 첫 페인트부터 페이드아웃 시작까지(v6.6.31 — 950→450) */
 const SPLASH_OUT_MS = 250;      /* 페이드아웃 길이(style.css .splash transition) */
 const SPLASH_SKIP_MS = 120;     /* 탭/클릭 즉시 스킵 페이드(.is-skip) */
 function initSplash() {
@@ -5334,8 +5338,8 @@ function initSplash() {
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const t0 = Number(window.__splashT0) || 0;
   const elapsed = t0 ? Math.max(0, performance.now() - t0) : 0;
-  /* 늦게 떴으면 최소 0.42초는 보여 주고(깜빡임 방지), 빠르면 0.95초를 채웁니다 */
-  const hold = Math.max(420, SPLASH_HOLD_MS - elapsed);
+  /* 늦게 떴으면 최소 0.22초는 보여 주고(깜빡임 방지), 빠르면 0.45초를 채웁니다 */
+  const hold = Math.max(220, SPLASH_HOLD_MS - elapsed);
   const out = reduced ? 0 : SPLASH_OUT_MS;
   let done = false;
   let outTimer = null;
@@ -5413,7 +5417,7 @@ function boot() {
     }
   });
   $('#backBtn').addEventListener('click', () => { go(navStack.pop() || 'home'); });
-  /* v6.6.24 — 하단 후기 이벤트 배너: ✕(오늘 하루 열지 않기 체크 시 24시간 숨김) · 본문 → 안내 모달 */
+  /* v6.6.24 — 하단 피드백·설문 이벤트 배너: ✕(오늘 하루 열지 않기 체크 시 24시간 숨김) · 본문 → 안내 모달 */
   const rvBar = $('#reviewBar');
   if (rvBar) rvBar.addEventListener('click', (e) => {
     if (e.target.closest('#reviewBarClose')) { closeReviewBanner(); return; }
@@ -5619,7 +5623,7 @@ function boot() {
     }
   }
   state.booted = true;
-  syncReviewBanner();   /* v6.6.24 — 정식 출시 기념 후기 이벤트 배너 (기본 OFF · 출시일~+30일 · 24시간 숨김) */
+  syncReviewBanner();   /* v6.6.24 — 정식 출시 기념 피드백·설문 이벤트 배너 (기본 OFF · 출시일~+30일 · 24시간 숨김) */
   renderLiveChips();
   loadLive();
 

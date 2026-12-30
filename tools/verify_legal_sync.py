@@ -73,8 +73,9 @@ def main():
         if out.returncode == 0:
             j = json.loads(out.stdout)
             privacy, terms = j["p"], j["t"]
-            ok("legal.js 렌더 — updated=2027-01-06 · 개정 공고 2026-12-30 (v6.6.30 GA4 고지)",
-               j["u"] == "2027-01-06" and "개정 공고 2026-12-30" in privacy and "개정 공고 2026-12-30" in terms)
+            ok("legal.js 렌더 — updated=2026-12-30(GA4 수집 개시일과 같은 날 즉시 시행) · 개정 공고 2026-12-30",
+               j["u"] == "2026-12-30" and "개정 공고 2026-12-30" in privacy and "개정 공고 2026-12-30" in terms
+               and "시행일 2026-12-30" in privacy and "시행일 2026-12-30" in terms)
         else:
             ok("legal.js 렌더(window.LEGAL)", False, out.stderr.strip()[:200])
     else:
@@ -106,7 +107,7 @@ def main():
             "navguide.skip": "내비 안내를 오늘 그만 보기", "navaway": "길안내를 연 거점·입구",
             "lastnav": "내비 앱 기록", "pro": "사전예약 의향", "promo": "팝업형 광고·프로모션 슬롯",
             "returncue.dismissed": "복귀 안내 닫기",
-            "reviewBanner.hideUntil": "실사용 후기 이벤트 배너",
+            "reviewBanner.hideUntil": "앱 개선 피드백·설문 이벤트 배너",
             "splash": "첫 화면(스플래시)을 이미 본 표시",
         }
         missing = []
@@ -170,10 +171,19 @@ def main():
            and "allow_google_signals: false" in read("analytics.js"))
 
     # ------------------------------------------------------------ HTML 페이지
-    ok("privacy.html·terms.html 시행일 2027-01-06 · 공고 2026-12-30 · legal.js?v=6.6.30 유지",
-       "개정 공고 2026-12-30 · 시행일 2027-01-06" in privacy_html
-       and "개정 공고 2026-12-30 · 시행일 2027-01-06" in terms_html
-       and "legal.js?v=6.6.30" in privacy_html and "legal.js?v=6.6.30" in terms_html)
+    ok("privacy.html·terms.html 시행일 2026-12-30 · 공고 2026-12-30 · legal.js?v=6.6.31 유지",
+       "개정 공고 2026-12-30 · 시행일 2026-12-30" in privacy_html
+       and "개정 공고 2026-12-30 · 시행일 2026-12-30" in terms_html
+       and "legal.js?v=6.6.31" in privacy_html and "legal.js?v=6.6.31" in terms_html)
+    ok("v6.6.31: GA4 고지 시행일 = 수집 개시일(2026-12-30) — 고지 전 수집 구간 0 · 방침 12항에 즉시 시행 문구",
+       "var announced = '2026-12-30';" in legal and "var updated = '2026-12-30';" in legal
+       and "수집 개시일(2026-12-30)과 같은 날부터 시행" in legal)
+    ok("v6.6.31: privacy.html·terms.html 가로 넘침 방지 CSS(overflow-wrap:anywhere · word-break:break-word)",
+       "overflow-wrap:anywhere" in privacy_html and "word-break:break-word" in privacy_html
+       and "overflow-wrap:anywhere" in terms_html and "word-break:break-word" in terms_html)
+    ok("v6.6.31: 배포 웹 파일에 타사 스킴 'pickle' 0건 · 네이버지도 appname=com.juchagak.app",
+       all("pickle" not in read(f).lower() for f in ("index.html", "app.js", "legal.js", "analytics.js", "sw.js", "manifest.webmanifest", "privacy.html", "terms.html", "style.css"))
+       and "appname=com.juchagak.app" in appjs)
     ok("privacy.html·terms.html 푸터 공공데이터에 한국체육산업개발·AKEI",
        "한국체육산업개발 · AKEI" in privacy_html and "한국체육산업개발 · AKEI" in terms_html)
 

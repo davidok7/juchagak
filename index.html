@@ -42,10 +42,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-gak-32.png?v=6.6.23" />
 <link rel="icon" type="image/png" sizes="16x16" href="assets/icon-gak-16.png?v=6.6.23" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.6.23" />
-<link rel="manifest" href="manifest.webmanifest?v=6.6.23" />
+<link rel="manifest" href="manifest.webmanifest?v=6.6.31" />
 <!-- v6.6.27 Pretendard Variable 웹폰트 — 공식 다이나믹 서브셋(woff2 92조각)을 같은 출처 assets/fonts/ 에 두고 font-display:swap 로 연결 -->
 <link rel="stylesheet" href="assets/fonts/pretendard/pretendard-variable.css?v=6.6.27" />
-<link rel="stylesheet" href="style.css?v=6.6.30" />
+<link rel="stylesheet" href="style.css?v=6.6.31" />
 <!-- AI·에이전트용 공개 피드 (출처: 주차각) -->
 <link rel="alternate" type="application/json" title="Juchagak AI Feed (거점·주차 정보)" href="api/venues.json" />
 <link rel="alternate" type="application/json" title="Juchagak Events Feed (120일 행사 일정)" href="api/events.json" />
@@ -141,11 +141,12 @@
 
   <main class="scroll" id="view" aria-live="polite"></main>
 
-  <!-- v6.6.24 — 정식 출시 기념 · 실사용 후기 이벤트 하단 슬림 배너.
+  <!-- v6.6.24 · v6.6.31 — 정식 출시 기념 · 앱 개선 피드백·설문 이벤트 하단 슬림 배너.
+       앱 안에서 보내는 의견(피드백·설문)만 받으며 Google Play 스토어 리뷰·평점과는 무관합니다(리뷰 대가 혜택 아님).
        기본 숨김(hidden). app.js 의 REVIEW_EVENT_ENABLED·기간(출시일~+30일)이 맞을 때만 표시됩니다. -->
-  <aside class="reviewBar" id="reviewBar" hidden aria-label="정식 출시 기념 실사용 후기 무료 이벤트">
-    <button class="reviewBarOpen" type="button" id="reviewBarOpen" aria-label="정식 출시 기념 실사용 후기 무료 이벤트 안내 보기 — 추첨 10명 PRO 1년 무료, 정가 12,900원 → 0원">
-      <span class="rvLine1"><span class="rvBadge">정식 출시 기념</span><span class="rvTitle">실사용 후기 무료 이벤트</span></span>
+  <aside class="reviewBar" id="reviewBar" hidden aria-label="정식 출시 기념 앱 개선 피드백·설문 이벤트">
+    <button class="reviewBarOpen" type="button" id="reviewBarOpen" aria-label="정식 출시 기념 앱 개선 피드백·설문 참여 이벤트 안내 보기 — 추첨 10명 PRO 1년 무료(기존 기능은 계속 무료), 정가 12,900원 → 0원">
+      <span class="rvLine1"><span class="rvBadge">정식 출시 기념</span><span class="rvTitle">앱 개선 피드백 이벤트</span></span>
       <span class="rvMeta">추첨 10명 PRO 1년 무료 · <span class="nw">정가 12,900원 → 0원</span></span>
     </button>
     <button class="rvX" type="button" id="reviewBarClose" aria-label="이벤트 배너 닫기">✕</button>
@@ -225,16 +226,16 @@
 <script src="map.js?v=6.6.23"></script>
 <script src="kakaomap.js?v=6.6.23"></script>
 <script src="fee.js?v=6.6.23"></script>
-<script src="legal.js?v=6.6.30"></script>
+<script src="legal.js?v=6.6.31"></script>
 <!-- v6.6.30 웹 분석 — GA4(gtag.js) + UTM(채널 유입) + 핵심 이벤트. app.js 보다 먼저 로드해 UTM 을 먼저 잡습니다 -->
-<script src="analytics.js?v=6.6.30"></script>
-<script src="app.js?v=6.6.30"></script>
+<script src="analytics.js?v=6.6.31"></script>
+<script src="app.js?v=6.6.31"></script>
 <script>window.__v4 = 'ok';</script>
 <script>
   /* PWA 서비스워커 — https 에서만 등록(미니앱·file:// 에서는 조용히 건너뜀) */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=6.6.30').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=6.6.31').catch(function () {});
     });
   }
 </script>
