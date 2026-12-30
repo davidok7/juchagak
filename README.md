@@ -7,6 +7,24 @@
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
 
+## v6.6.31에서 바뀐 것 — Gemini 검수 P0 5건 + UX 핵심 3건 패치 (2026-12-30)
+
+Gemini 냉정 심사(`documents/juchagak-v6630-gemini-review_2026-12-30.md`, 72/100 · P0 5건)를 모두 반영하고, 체감 UX 3건을 함께 고쳤습니다. `analytics.js`(GA4 `G-CG581YNZ52` · `gtag('set','send_page_view',false)` 선행)는 한 줄도 건드리지 않았습니다.
+
+| 항목 | 내용 |
+|---|---|
+| P0① 타사 스킴 | `app.js` 네이버지도 길안내 `appname=kr.pickle.juchagak` → `com.juchagak.app`. 배포 웹 파일 전체에서 `pickle` 대소문자 무관 0건 |
+| P0② 방침 가로 넘침 | `privacy.html`·`terms.html`·앱 내 법적 고지(style.css `.legal`)에 `overflow-wrap:anywhere; word-break:break-word` — 실브라우저 **360·390·412px `scrollWidth == clientWidth`** (privacy·terms 모두, 넘침 요소 0) |
+| P0③ GA4 고지 시행일 | `legal.js` `announced = updated = '2026-12-30'`(수집 개시일과 같은 날 즉시 시행) · 방침 12항·약관 부칙에 즉시 시행 문구 · `privacy.html`·`terms.html` 헤더도 「개정 공고 2026-12-30 · 시행일 2026-12-30」 — 고지 전 수집 구간 0 |
+| P0④ 후기 보상 문구 | 「실사용 후기 무료 이벤트」 → **「앱 개선 피드백 설문 이벤트」** — Google Play 스토어 리뷰·평점과 무관한 앱 내 의견 접수임을 배너 aria-label·모달·mailto 양식·방침 고지에 명시. `REVIEW_EVENT_ENABLED=false` 유지(기본 숨김) |
+| P0⑤ FB-001 | `index.html` 배너 버튼 aria-label에 「기존 기능은 계속 무료」 추가 → `check_owner_rules.py --scope webapp` **BLOCKER 0** |
+| UX⑥ 지도 핀 카드 | `onRoute()`에서 지도 탭·거점 진입(`prevRoute !== 'map'`) 시 `state.mapCardOpen = true` → 대표 핀 카드가 펼쳐진 채 열려 내비 3종 버튼이 바로 보임. 핀 선택 · × 닫기 · 카드 접기/펼치기 · 다른 핀 전환 동작 그대로(검증 포함) |
+| UX⑦ 첫 방문 시트 | 「권한 2가지」 → **「알림 권한 1가지만 여쭤볼게요」** + 위치는 「현 위치로 설정」을 누를 때 길안내용으로 따로 여쭌다고 별도 안내(실제 동작과 일치) |
+| UX⑧ 스플래시 | `SPLASH_HOLD_MS` 950 → **450ms** (최소 표시 220ms · 페이드아웃 250ms · 탭 스킵 유지) — 실브라우저 제거 시점 약 0.75초 |
+| 버전·캐시 | v6.6.31 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·**`manifest.webmanifest?v=6.6.31`**) · `sw.js` `juchagak-6.6.31` · `manifest.webmanifest` version 6.6.31 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.31`. Play AAB(60604) 무변경 |
+| 시험 | `tools/verify_legal_sync.py` **27/27** · `tools/verify_v6630_analytics.py`(로컬 격리, v6.6.31 기대값으로 갱신) **40/40** · `tools/verify_v6631_patch.py` 로컬 **19/19** · `qa/check_owner_rules.py projects/juchagak --scope webapp` **BLOCKER 0** (WARN 34) |
+| 실배포 | `--live --url https://davidok7.github.io/juchagak/` **10/10 PASS** — 실브라우저 390px 캡처: `downloads/juchagak_v6631_patch/live_390_privacy.png`·`live_390_privacy_utm.png`(무넘침·시행일 2026-12-30) · `live_390_map_open.png`(핀 카드 기본 펼침·내비 3종 노출) · `live_390_intro.png`(알림 권한 1가지 문구) — 커밋 `2a644c6` |
+
 ## v6.6.30에서 바뀐 것 — 웹 분석(GA4 · UTM) 계측 추가 (2026-12-30)
 
 방문 수·유입 채널(UTM)·내비 클릭 같은 핵심 행동을 보기 위해 얇은 분석 레이어 `analytics.js` 를 추가하고 GA4 웹 스트림을 연결했습니다. 개인식별 정보(PII)·현재 위치 좌표(GPS)·등록 출발지는 보내지 않습니다.
