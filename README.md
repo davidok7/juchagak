@@ -21,7 +21,8 @@
 | 프라이버시 | 전송 값 = 공개 장소 키(거점·주차장·입구)·내비 앱 이름·화면 이름·utm_*·페이지 주소뿐. GA4 는 IP 주소를 기록하지 않음(Google 자동 익명 처리) |
 | 법적 고지 | `legal.js` 2⑦·3·4·5·6·7·8항에 Google Analytics 4 고지 추가 — 개정 공고 2026-12-30 · 시행일 2027-01-06(7일 전 공지 규칙) · `privacy.html`·`terms.html` 동기화 |
 | 버전·캐시 | v6.6.30 (`analytics.js?v=6.6.30` · `app.js?v=6.6.30` · `sw.js?v=6.6.30` `juchagak-6.6.30` CORE+analytics.js · manifest 6.6.30) · Play AAB(60604) 무변경 |
-| 시험 | `tools/verify_v6630_analytics.py` — 로컬 **40/40 통과**(정적 14 · [A] UTM 진입·핵심 흐름 19 · [B] UTM 없음 1 · [C] splash_skip 3 · [D] 게이트 리다이렉트 1 · [E] GA 차단 1 · [F] 파라미터 화이트리스트 1) · `tools/verify_legal_sync.py` **24/24 통과** · 실배포 [LIVE] 결과: `downloads/juchagak_v6630_analytics/checks_live.json` |
+| 시험 | `tools/verify_v6630_analytics.py` — 로컬 **40/40 통과**(정적 14 · [A] UTM 진입·핵심 흐름 19 · [B] UTM 없음 1 · [C] splash_skip 3 · [D] 게이트 리다이렉트 1 · [E] GA 차단 1 · [F] 파라미터 화이트리스트 1) · `tools/verify_legal_sync.py` **24/24 통과** |
+| 실배포 | `--live --url https://davidok7.github.io/juchagak/` **6/6 통과** — v6.6.30 · JGA LIVE(G-CG581YNZ52) · `?utm_source=instagram&utm_campaign=launch` 실브라우저에서 `page_view`→`venue_select`→`screen_view`→`lot_select`→`navi_click`(티맵·beacon) 발생 · GA `g/collect` 실수신 2건 중 `page_view` 1건(자동 중복 0) · 콘솔·페이지 예외 0 · GA4 실시간 개요(`downloads/juchagak_v6630_analytics/ga4_realtime_v6630.png`)에 page_view·venue_select·screen_view·lot_select·navi_click 수신 확인 |
 
 ## v6.6.23에서 바뀐 것 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
 
