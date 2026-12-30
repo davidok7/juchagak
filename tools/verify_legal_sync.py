@@ -73,8 +73,8 @@ def main():
         if out.returncode == 0:
             j = json.loads(out.stdout)
             privacy, terms = j["p"], j["t"]
-            ok("legal.js 렌더 — updated=2026-12-30 · 개정 공고 2026-12-23",
-               j["u"] == "2026-12-30" and "개정 공고 2026-12-23" in privacy and "개정 공고 2026-12-23" in terms)
+            ok("legal.js 렌더 — updated=2027-01-06 · 개정 공고 2026-12-30 (v6.6.29 GA4 고지)",
+               j["u"] == "2027-01-06" and "개정 공고 2026-12-30" in privacy and "개정 공고 2026-12-30" in terms)
         else:
             ok("legal.js 렌더(window.LEGAL)", False, out.stderr.strip()[:200])
     else:
@@ -107,6 +107,7 @@ def main():
             "lastnav": "내비 앱 기록", "pro": "사전예약 의향", "promo": "팝업형 광고·프로모션 슬롯",
             "returncue.dismissed": "복귀 안내 닫기",
             "reviewBanner.hideUntil": "실사용 후기 이벤트 배너",
+            "splash": "첫 화면(스플래시)을 이미 본 표시",
         }
         missing = []
         for k in keys:
@@ -157,11 +158,22 @@ def main():
            and "전시 일정: AKEI(한국전시산업진흥회) 국내전시일정 게시판" in appjs
            and "올림픽공원 실시간 주차대수: 한국체육산업개발 공개 API" in appjs)
 
+        ok("방침 2⑦·8항: Google Analytics 4 고지 — 웹 이용 통계·쿠키·무작위 식별자, PII/위치 좌표 미전송·IP 미기록·거부 가능",
+           all(s in privacy for s in ("⑦ 웹 이용 통계(Google Analytics 4, 웹앱만)", "Google LLC(Google Analytics 4)",
+                                       "현재 위치 좌표(GPS)·등록한 출발지는 분석으로 전송하지 않습니다", "IP 주소를 기록·저장하지 않으며",
+                                       "_ga, _ga_XXXXXX", "Google 애널리틱스 차단 브라우저 부가기능")))
+        ok("방침 2③·2⑦: UTM sessionStorage(juchagak.utm.v1) 고지",
+           "juchagak.utm.v1" in privacy and "utm_source·utm_medium·utm_campaign·utm_term·utm_content" in privacy)
+        ok("analytics.js 정적: GA4 측정 ID는 실제 발급값 형식(G-XXXX) · PII/좌표 전송 없음 · gtag 로더",
+           re.search(r"var GA4_MEASUREMENT_ID = 'G-[A-Z0-9]{4,20}';", read("analytics.js")) is not None
+           and "googletagmanager.com/gtag/js" in read("analytics.js")
+           and "allow_google_signals: false" in read("analytics.js"))
+
     # ------------------------------------------------------------ HTML 페이지
-    ok("privacy.html·terms.html 시행일 2026-12-30 · 공고 2026-12-23 · legal.js?v=6.6.23 유지",
-       "개정 공고 2026-12-23 · 시행일 2026-12-30" in privacy_html
-       and "개정 공고 2026-12-23 · 시행일 2026-12-30" in terms_html
-       and "legal.js?v=6.6.23" in privacy_html and "legal.js?v=6.6.23" in terms_html)
+    ok("privacy.html·terms.html 시행일 2027-01-06 · 공고 2026-12-30 · legal.js?v=6.6.29 유지",
+       "개정 공고 2026-12-30 · 시행일 2027-01-06" in privacy_html
+       and "개정 공고 2026-12-30 · 시행일 2027-01-06" in terms_html
+       and "legal.js?v=6.6.29" in privacy_html and "legal.js?v=6.6.29" in terms_html)
     ok("privacy.html·terms.html 푸터 공공데이터에 한국체육산업개발·AKEI",
        "한국체육산업개발 · AKEI" in privacy_html and "한국체육산업개발 · AKEI" in terms_html)
 

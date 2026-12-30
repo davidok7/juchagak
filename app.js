@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.28';
+const VERSION = 'v6.6.29';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +116,8 @@ const state = {
   detours: {}, blocked: {}, anon: { remote: {}, pending: {} },
   control: { date: null, venues: {} },   /* v6.6.5 — 배분 상태 레코드(특허 표 5): 당일 alloc·최종 전환·유지 종료 */
   anonLoadedAt: {}, justReturned: false, pendingNav: null, shareInfo: null, lastNav: null,
-  deepLink: null   /* v6.6.20 — 공유 딥링크(?v=&lot=)로 들어온 대상 거점·주차장 */
+  deepLink: null,  /* v6.6.20 — 공유 딥링크(?v=&lot=)로 들어온 대상 거점·주차장 */
+  booted: false    /* v6.6.29 — 첫 화면 page_view 를 보낸 뒤 true(이후 라우트 이동을 screen_view 로 기록) */
 };
 
 /* ------------------------------------------------ 2단계 자동 갱신 행사 일정
@@ -155,6 +156,7 @@ const CONTACT_LABEL = 'Contact Us';
    v6.6.19 — 제미나이 재검수 TOP 4(심야·개장 전 상태 문구 정합성 · 홈 CTA 위계 · 사전예약 모달 2줄 압축 · 종료 안내 순화) + 공유 문구 카카오맵 긴 URL 제거.
    v6.6.20 — 공유 딥링크(?v=<venue>&lot=<lot> → 해당 거점·주차장 선택/강조 + 내비 3종) + Play 공개 전환 스위치(PLAY_PUBLIC_RELEASE).
    v6.6.21 — '지금 기능은 계속 무료 · 추가 기능만 PRO' 를 PRO 사전예약 카드·모달 첫머리에 명시 + 홈 '막힘 제보·익명' 카드·버튼을 v6.6.18 진한 네이비 + 민트 그라데이션으로 복원(중복 '일행에게 공유하기'는 뺀 상태 유지).
+   v6.6.29 — 웹 분석(analytics.js · GA4 + UTM) 연결: page_view·screen_view·venue_select·lot_select·navi_click·share_click·web_to_app_cta·splash_skip·deep_link_open. 개인식별 정보·GPS 좌표는 보내지 않습니다.
    이 모달(카카오·네이버·구글 간편가입으로 회원+사전예약 동시 처리)은 백엔드·OAuth 콘솔 설정 전까지 그대로 둡니다 —
    설정 없는 가짜 간편가입 버튼은 배포하지 않습니다.
    실제 결제·카드 입력은 없습니다. 프로 기능 출시 전 사전예약 접수와 '출시 알림 신청'만 받습니다.
@@ -1562,7 +1564,8 @@ function openNavGuide(a) {
   state.pendingNav = {
     href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
     app: a.dataset.navApp || '',
-    name: name, label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비'
+    name: name, label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비',
+    via: 'guide'   /* v6.6.29 — 내비 열기 전 안내 시트를 거쳐 열림(분석용) */
   };
   modalOpen('navGuideModal', `
     <div class="ngTop"><span class="ngTag">내비 열기 전에</span></div>
@@ -1586,6 +1589,13 @@ function launchNav(info) {
   state.justReturned = false;
   try { sessionStorage.removeItem(RC_DISMISS_KEY); } catch (e) { /* noop */ }
   const appKey = info.app || navAppKey(info.label, info.href);
+  /* v6.6.29 웹 분석 — 내비 클릭(티맵·네이버·카카오). 바로 화면을 떠나므로 beacon 전송 */
+  if (window.JGA) {
+    window.JGA.track('navi_click', {
+      navi_app: appKey || 'other', venue_id: v.id, entry_id: String(cur.key || ''),
+      via: info.via || 'direct', transport_type: 'beacon'
+    });
+  }
   if (appKey) {
     state.lastNav = { app: appKey, at: Date.now(), date: isoDate() };
     safeJsonSet(LAST_NAV_KEY, state.lastNav);
@@ -1884,6 +1894,8 @@ function playPublicGate(env) {
 }
 function applyPublicReleaseGate() {
   if (playPublicGate() !== 'store') return false;
+  /* v6.6.29 웹 분석 — 웹→앱(Play 스토어) 전환 CTA. 바로 이동하므로 beacon */
+  if (window.JGA) window.JGA.track('web_to_app_cta', { method: 'gate_redirect', target: 'play_store', transport_type: 'beacon' });
   try { location.replace(PLAY_STORE_URL); } catch (e) { location.href = PLAY_STORE_URL; }
   return true;
 }
@@ -1975,6 +1987,8 @@ function openShareFallback(info) {
 }
 function doShare(mode, candKey) {
   const v = venue();
+  /* v6.6.29 웹 분석 — 공유 버튼 클릭(오늘 주차 계획·우회 전환) */
+  if (window.JGA) window.JGA.track('share_click', { venue_id: v.id, share_type: mode === 'detour' ? 'detour' : 'plan' });
   const info = buildShareData(v, mode || 'default', candKey);
   state.shareInfo = info;
   if (navigator.share) {
@@ -2057,6 +2071,8 @@ function shareCompanion() {
   const v = venue();
   const info = buildCompanionShare(v);
   state.companionInfo = info;
+  /* v6.6.29 웹 분석 — 동행자 공유('우리 몇 시에 만나?') 클릭 */
+  if (window.JGA) window.JGA.track('share_click', { venue_id: v.id, share_type: 'companion' });
   anonBump(COMPANION_ANON_KEY);          /* 익명 클릭 카운트 — 실패해도 공유는 그대로 진행 */
   if (navigator.share) {
     try {
@@ -2394,6 +2410,8 @@ function onRoute() {
   state.route = route;
   state.arg = arg;
   state.depth = ROUTES[route].root ? 0 : 1;
+  /* v6.6.29 웹 분석 — 화면(라우트) 이동 기록. 부팅 직후 첫 화면은 page_view 가 담당 */
+  if (state.booted && route !== prevRoute && window.JGA) window.JGA.screenView(route, { venue_id: state.venId });
   const dir = state.depth > prev ? 'push' : state.depth < prev ? 'pop' : 'fade';
   if (route === 'alt') state.mapPin = null;
   if (route !== 'map') { state.zoom = 1; state.mx = null; state.my = null; }
@@ -2994,7 +3012,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.28//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.29//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -5113,6 +5131,8 @@ function closeSheet() {
 function runAction(act, el) {
   if (act === 'venue' || act === 'pickvenue') {
     const id = el.dataset.id;
+    /* v6.6.29 웹 분석 — 거점 선택(바뀔 때만) */
+    if (window.JGA && id && id !== state.venId) window.JGA.track('venue_select', { venue_id: String(id), source: act === 'pickvenue' ? 'drawer' : 'chip' });
     state.venId = id;
     if (act === 'pickvenue') closeDrawer();
     if (state.route === 'venue' || state.route === 'alt') { state.pickHour = null; render(null); return; }
@@ -5138,7 +5158,11 @@ function runAction(act, el) {
   if (act === 'datepick') { openDatePick(); return; }
   if (act === 'page') { go(el.dataset.route); return; }
   if (act === 'resetfilter') { state.region = 'all'; state.type = 'all'; render(null); return; }
-  if (act === 'alt') { go('alt/' + el.dataset.i); return; }
+  if (act === 'alt') {
+    /* v6.6.29 웹 분석 — 우회 주차장 상세(선택) */
+    if (window.JGA) window.JGA.track('lot_select', { venue_id: venue().id, lot_id: 'alt' + String(el.dataset.i || ''), lot_kind: 'alt', source: 'alts' });
+    go('alt/' + el.dataset.i); return;
+  }
   if (act === 'alttab') { state.altTab = el.dataset.t; render(null); return; }
   if (act === 'hour') {
     const h = Number(el.dataset.h);
@@ -5183,7 +5207,12 @@ function runAction(act, el) {
   if (act === 'drawer') { openDrawer(); return; }
   if (act === 'pin') { selectPin(el.dataset.pin || null); return; }
   if (act === 'zoom') { zoomAction(el.dataset.z); return; }
-  if (act === 'calclot') { state.calcLot = el.dataset.lot; renderKeepScroll(); return; }
+  if (act === 'calclot') {
+    state.calcLot = el.dataset.lot;
+    /* v6.6.29 웹 분석 — 요금비교에서 주차장 선택 */
+    if (window.JGA && el.dataset.lot) window.JGA.track('lot_select', { venue_id: venue().id, lot_id: String(el.dataset.lot), lot_kind: 'calc', source: 'calc' });
+    renderKeepScroll(); return;
+  }
   if (act === 'calch') { state.calcHours = Number(el.dataset.h); renderKeepScroll(); return; }
   if (act === 'calcstep') {
     const d = Number(el.dataset.d) || 0;
@@ -5191,7 +5220,11 @@ function runAction(act, el) {
     renderKeepScroll(); return;
   }
   if (act === 'calcflat') { state.calcFlat = el.dataset.k; renderKeepScroll(); return; }
-  if (act === 'calcpin') { state.mapPin = el.dataset.pin || null; go('map'); return; }
+  if (act === 'calcpin') {
+    /* v6.6.29 웹 분석 — 요금비교 행을 눌러 그 주차장 지도로 이동(선택) */
+    trackLotSelect(el.dataset.pin || null, 'calc');
+    state.mapPin = el.dataset.pin || null; go('map'); return;
+  }
   if (act === 'sethome') { openHomeSheet(); return; }
   if (act === 'travel') {
     const m = Number(el.dataset.m) || 0;
@@ -5248,8 +5281,25 @@ function renderKeepScroll() {
   if (view) view.scrollTop = top;
 }
 
+/* v6.6.29 웹 분석 — 주차장·입구 선택 이벤트(지도 핀·미니 지도·홈 단계 버튼·요금비교) */
+function trackLotSelect(pin, source) {
+  try {
+    if (!window.JGA || !pin) return;   /* 핀 닫기(pin='')는 선택이 아니므로 보내지 않음 */
+    const v = venue();
+    const s = String(pin);
+    let kind = 'lot';
+    if (s.indexOf('alt') === 0) kind = 'alt';
+    else {
+      const p = (mven(v).pins || []).find((x) => x.id === s);
+      kind = (p && p.kind) ? p.kind : 'pin';
+    }
+    window.JGA.track('lot_select', { venue_id: v.id, lot_id: s, lot_kind: kind, source: source || 'map' });
+  } catch (e) { /* 분석은 앱을 방해하지 않습니다 */ }
+}
+
 /* 지도 핀 선택 — 지도와 아래 카드만 다시 그립니다 */
 function selectPin(pin) {
+  trackLotSelect(pin, state.route === 'map' ? 'map_pin' : 'mini_map');
   state.mapPin = pin || null;
   state.mapCardOpen = !!pin;          /* 핀을 고르면 그 주차장 상세를 펼칩니다 */
   const card = $('#pinCard');
@@ -5299,6 +5349,8 @@ function initSplash() {
     el.removeEventListener('pointerdown', onTap);
     el.removeEventListener('click', onTap);
     window.__splashDone = true;
+    /* v6.6.29 웹 분석 — 사용자가 스플래시를 건너뛴 경우만 기록(자동 종료는 기록 안 함) */
+    if (skip && window.JGA) window.JGA.track('splash_skip', { elapsed_ms: Math.round(t0 ? performance.now() - t0 : 0) });
     if (skip && !reduced) el.classList.add('is-skip');
     el.classList.add('is-out');
     const wait = reduced ? 0 : (skip ? SPLASH_SKIP_MS : SPLASH_OUT_MS);
@@ -5463,7 +5515,8 @@ function boot() {
     const info = {
       href: a.getAttribute('href') || '', fallback: a.dataset.fallback || '',
       app: a.dataset.navApp || '',
-      name: a.dataset.navName || '', label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비'
+      name: a.dataset.navName || '', label: (a.querySelector('span:last-child')?.innerText || a.innerText || '').trim() || '내비',
+      via: 'direct'   /* v6.6.29 — 안내 시트를 건너뛰고 바로 염(분석용) */
     };
     if (navGuideSkippedToday()) { launchNav(info); return; }
     openNavGuide(a);
@@ -5556,6 +5609,16 @@ function boot() {
     }, 120);
   });
   onRoute();
+  /* v6.6.29 웹 분석 — 첫 화면 page_view(UTM 포함) + 공유 딥링크로 들어온 경우 기록 */
+  if (window.JGA) {
+    window.JGA.pageView({ venue_id: state.venId, deep_link: !!state.deepLink });
+    if (state.deepLink) {
+      window.JGA.track('deep_link_open', {
+        venue_id: state.deepLink.venueId, lot_id: String(state.deepLink.lotId || ''), fallback: !!state.deepLink.fallback
+      });
+    }
+  }
+  state.booted = true;
   syncReviewBanner();   /* v6.6.24 — 정식 출시 기념 후기 이벤트 배너 (기본 OFF · 출시일~+30일 · 24시간 숨김) */
   renderLiveChips();
   loadLive();

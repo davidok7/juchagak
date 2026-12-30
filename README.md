@@ -7,6 +7,20 @@
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
 
+## v6.6.29에서 바뀐 것 — 웹 분석(GA4 · UTM) 계측 추가 (2026-12-30)
+
+방문 수·유입 채널(UTM)·내비 클릭 같은 핵심 행동을 보기 위해 얇은 분석 레이어 `analytics.js` 를 추가하고 GA4 웹 스트림을 연결했습니다. 개인식별 정보(PII)·현재 위치 좌표(GPS)·등록 출발지는 보내지 않습니다.
+
+| 항목 | 내용 |
+|---|---|
+| 새 파일 | `analytics.js` — GA4(gtag.js) 1줄 연결(`GA4_MEASUREMENT_ID = 'G-CG581YNZ52'`) · UTM 5종 sessionStorage(`juchagak.utm.v1`) 보존 · 공개 API `JGA.track/pageView/screenView/utm/isLive/events` · 모든 경로 try/catch(차단 시에도 앱 오류 0) · localhost·`?jga_debug=1` 콘솔 디버그 |
+| GA4 속성 | 계정 `주차각`(422202262) · 속성 `주차각 웹앱`(571881967) · 웹 스트림 `주차각 웹`(16653637430 · `https://davidok7.github.io/juchagak/`) · 측정 ID `G-CG581YNZ52` · 향상된 측정 OFF · 광고 시그널/개인화 OFF |
+| 이벤트 | `page_view` · `screen_view` · `venue_select` · `lot_select` · `navi_click`(tmap/naver/kakao · via guide/direct · beacon) · `share_click`(plan/detour/companion) · `web_to_app_cta`(게이트/스토어 링크) · `splash_skip` · `deep_link_open` — 모든 이벤트에 utm_* 자동 첨부 |
+| 프라이버시 | 전송 값 = 공개 장소 키(거점·주차장·입구)·내비 앱 이름·화면 이름·utm_*·페이지 주소뿐. GA4 는 IP 주소를 기록하지 않음(Google 자동 익명 처리) |
+| 법적 고지 | `legal.js` 2⑦·3·4·5·6·7·8항에 Google Analytics 4 고지 추가 — 개정 공고 2026-12-30 · 시행일 2027-01-06(7일 전 공지 규칙) · `privacy.html`·`terms.html` 동기화 |
+| 버전·캐시 | v6.6.29 (`analytics.js?v=6.6.29` · `app.js?v=6.6.29` · `sw.js?v=6.6.29` `juchagak-6.6.29` CORE+analytics.js · manifest 6.6.29) · Play AAB(60604) 무변경 |
+| 시험 | `tools/verify_v6629_analytics.py` — 로컬 **40/40 통과**(정적 14 · [A] UTM 진입·핵심 흐름 19 · [B] UTM 없음 1 · [C] splash_skip 3 · [D] 게이트 리다이렉트 1 · [E] GA 차단 1 · [F] 파라미터 화이트리스트 1) · `tools/verify_legal_sync.py` **24/24 통과** · 실배포 결과는 아래(배포 후 갱신) |
+
 ## v6.6.23에서 바뀐 것 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
 
 안드로이드 대화면(폴드/태블릿)에서 사용자가 직접 제보한 **닫기 무한 루프**를 고쳤습니다(2026-12-22: "닫아주세요 버튼 누르면 이거 뜨면서 안닿고 다시 닫아주세요가 떠" · "버그"). `앱을 닫을까요?` 확인 모달(`네, 닫아 주세요` / `아니요, 계속 보기`)은 **그대로 유지**하고, `네, 닫아 주세요` 뒤에 뜨던 차단형 `주차각을 닫으려면` 안내 모달(`openExitGuide`)과 홈 가드 재장전(`maybeArmHomeGuard()`)만 없앴습니다(2026-12-22 사용자 추가 확인: "닫아주세요랑 되돌아가기 그거는 남겨야지").
