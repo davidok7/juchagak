@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.33 검증 — 홈 뒤로가기 토스트(2.5초 종료 창) · 차단 모달 제거 (2027-01-01)
+"""주차각 v6.6.34 검증 — 홈 뒤로가기 토스트(2.5초 종료 창) · 차단 모달 제거 (2027-01-01)
 
 배민·네이버·티맵·카카오T 식 「뒤로가기 한 번 더 → 종료」 UX
   · 홈에서 뒤로가기 1회: '앱을 닫을까요?' 모달 대신 비차단 토스트
@@ -10,7 +10,7 @@
   · 홈→지도→홈 처럼 내부 칸이 남아 있으면 기준 칸(i:0)으로 접어 2번째 뒤로가기가 #/map 을 다시 열지 않음
 
 확인 항목
-  · 정적: 버전·캐시 6.6.33 일괄 · 차단 모달 잔재 0 · 새 토스트/종료 창 코드 · CSS 불투명 토스트 · node --check
+  · 정적: 버전·캐시 6.6.34 일괄 · 차단 모달 잔재 0 · 새 토스트/종료 창 코드 · CSS 불투명 토스트 · node --check
   · 실브라우저(로컬, 외부 요청 스텁 격리):
       [T1/T2] 390×844 · 360×780: 뒤로가기 1회 → 모달 0 · 토스트 문구/대비/위치 · 홈 유지 ·
               2.5초 뒤 자동 재무장(hg=guard) → 다시 뒤로가기 → 토스트 재등장 · 캡처
@@ -20,7 +20,7 @@
       [T5]    정보 시트·내비 안내 모달·메뉴·드로어 열고 뒤로가기 → 그것만 닫힘 · 종료 토스트 0 · 홈 가드 유지
       [T6]    딥링크(?v=olpark) 진입(기준 칸 i:0 = #/map) → 홈 → 뒤로가기 1회 → 기준 칸을 홈으로 접고 토스트 · 지도 안 열림 · 재무장
       [T7]    종료 창(2.5초) 안에 ⓘ 시트를 열고 뒤로가기 → 시트만 닫힘 · 창 마감 뒤 가드 재무장
-  · [--live] 실배포 390×844: v6.6.33 · 뒤로가기 토스트 · 재무장 · 재등장 · 캡처
+  · [--live] 실배포 390×844: v6.6.34 · 뒤로가기 토스트 · 재무장 · 재등장 · 캡처
 
 실행
   python3 tools/verify_v6633_double_back.py
@@ -111,6 +111,23 @@ INIT_JS = """try {
 } catch (e) {}
 window.__modalSeen = false;
 window.__navLog = [];
+/* v6.6.34 — 제스처(user activation) 없는 pushState 계측 */
+window.__psLog = [];
+(function () {
+  try {
+    const ps = History.prototype.pushState;
+    History.prototype.pushState = function (st) {
+      try {
+        window.__psLog.push({
+          active: navigator.userActivation ? navigator.userActivation.isActive : null,
+          has: navigator.userActivation ? navigator.userActivation.hasBeenActive : null,
+          hg: st && st.hg ? st.hg : null, key: st && st.key ? st.key : null
+        });
+      } catch (e) {}
+      return ps.apply(this, arguments);
+    };
+  } catch (e) {}
+})();
 try {
   window.addEventListener('hashchange', () => window.__navLog.push(location.hash));
   document.addEventListener('DOMContentLoaded', () => {
@@ -186,13 +203,13 @@ def static_checks():
     idx, appjs, sw, man, css = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest"), read("style.css")
     pr, tr, an, legal = read("privacy.html"), read("terms.html"), read("analytics.js"), read("legal.js")
 
-    ok("정적: 버전·캐시 6.6.33 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.33", "legal.js?v=6.6.33", "analytics.js?v=6.6.33", "app.js?v=6.6.33",
-                              "sw.js?v=6.6.33", "manifest.webmanifest?v=6.6.33"))
-       and "const VERSION = 'juchagak-6.6.33';" in sw and '"version": "6.6.33"' in man
-       and "const VERSION = 'v6.6.33';" in appjs and "PRODID:-//juchagak//v6.6.33//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.33 · 시행일 2026-12-30 그대로",
-       "legal.js?v=6.6.33" in pr and "legal.js?v=6.6.33" in tr
+    ok("정적: 버전·캐시 6.6.34 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.34", "legal.js?v=6.6.34", "analytics.js?v=6.6.34", "app.js?v=6.6.34",
+                              "sw.js?v=6.6.34", "manifest.webmanifest?v=6.6.34"))
+       and "const VERSION = 'juchagak-6.6.34';" in sw and '"version": "6.6.34"' in man
+       and "const VERSION = 'v6.6.34';" in appjs and "PRODID:-//juchagak//v6.6.34//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.34 · 시행일 2026-12-30 그대로",
+       "legal.js?v=6.6.34" in pr and "legal.js?v=6.6.34" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr)
     ok("정적: analytics.js·법적 고지 시행일·후기 배너 가드 무변경 (GA4 G-CG581YNZ52 · announced/updated 2026-12-30 · REVIEW_EVENT_ENABLED=false)",
        "var GA4_MEASUREMENT_ID = 'G-CG581YNZ52';" in an
@@ -211,7 +228,7 @@ def static_checks():
        and "function toast(msg, ms)" in appjs
        and "toast(EXIT_TOAST_MSG, EXIT_WINDOW_MS + 150);" in appjs)
     ok("정적: 가드 해제·재무장 — maybeArmHomeGuard 의 exitReleased 차단 · 재무장은 홈·오버레이 없음·visible 일 때만 · 2번째 뒤로가기는 exitReleased 로 통과 · onRoute 의 cancelExitWindow",
-       "if (exitReleased) return;   /* v6.6.33 — 종료 창 동안에는 가드를 다시 걸지 않음" in appjs
+       "if (exitReleased) return;   /* v6.6.34 — 종료 창 동안에는 가드를 다시 걸지 않음" in appjs
        and "if (state.route !== 'home' || overlayStack.length) return;" in appjs
        and "document.visibilityState !== 'visible'" in appjs
        and "if (exitReleased) return;      /* v6.6.33 — 종료 창 안의 2번째 뒤로가기는" in appjs
@@ -227,6 +244,23 @@ def static_checks():
        "background:#0d1b2a;" in css and "color:#fff;" in css and "font-size:13px" in css
        and "rgba(13,27,42,.86)" not in css and "rgba(13,27,42,.93)" not in css
        and "background:#16202e" in css)
+    ok("정적: v6.6.34 제스처 가드 — armHomeGuardFromGesture(pointerup/touchend/click/keydown 캡처) · gestureActivationActive(제스처 5초 창 && userActivation.isActive && !backFwdSinceGesture) · maybeRearmHomeGuard 에 pushHomeGuard 없음",
+       "function armHomeGuardFromGesture(ev)" in appjs
+       and "['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, armHomeGuardFromGesture, { capture: true, passive: true }));" in appjs
+       and "function gestureActivationActive()" in appjs
+       and "const GESTURE_ACTIVE_MS = 5000;" in appjs
+       and "if (performance.now() - gestureAt >= GESTURE_ACTIVE_MS) return false;" in appjs
+       and "if (ua && !ua.isActive) return false;" in appjs
+       and "return !backFwdSinceGesture;" in appjs
+       and "if (ev && ev.isTrusted === false) return;" in appjs
+       and re.search(r"function maybeRearmHomeGuard\(\) \{.*?\n\}", appjs, re.S).group(0).count("pushHomeGuard();") == 0
+       and re.search(r"function maybeArmHomeGuard\(\) \{.*?\n\}", appjs, re.S).group(0).count("gestureActivationActive()") == 1
+       and "if (hi != null) { docIdx = hi; backFwdSinceGesture = true; }" in appjs)
+    ok("정적: v6.6.34 자동 오픈 오버레이는 히스토리 칸을 쌓지 않음(nohist) — historyPushOverlay 의 gestureActivationActive 가드 · historyPopOverlay/historyReplaceOverlay 의 nohist 처리",
+       "if (!gestureActivationActive()) { overlayStack.push({ key: key, id: id, nohist: true }); return; }" in appjs
+       and "if (top.nohist) return true;" in appjs
+       and "if (rec.nohist) { maybeArmHomeGuard(); return; }" in appjs)
+
     node = os.environ.get("NODE") or shutil_which("node")
     if node:
         for f in ("app.js", "sw.js", "legal.js", "analytics.js"):
@@ -277,6 +311,9 @@ SNAP_JS = r"""() => {
     mapShown: !!q('.mapPage') && !!q('.mapStage'),
     scripts: Array.from(document.scripts).map((s) => s.getAttribute('src') || '').filter(Boolean),
     navs: (window.__navLog || []).slice(-8),
+    psLog: (window.__psLog || []).slice(-60),
+    psBad: (window.__psLog || []).filter((x) => x.active === false).length,
+    psN: (window.__psLog || []).length,
   };
 }"""
 
@@ -297,6 +334,30 @@ def boot_page(ctx, url, logs):
     page.wait_for_function("() => typeof state !== 'undefined' && state.booted", timeout=25000)
     page.wait_for_timeout(1200)
     return page
+
+
+def neutral_point(page):
+    return page.evaluate("""() => {
+      const vw = innerWidth, vh = innerHeight;
+      for (let y = 150; y < vh - 120; y += 12) for (let x = 24; x < vw - 24; x += 24) {
+        const el = document.elementFromPoint(x, y);
+        if (!el) continue;
+        if (el.closest('button,a,input,select,textarea,[data-act],[data-tab],[data-mact],[data-mclose],[role=button],#tabbar')) continue;
+        if (el.closest('#modalWrap,#sheetWrap,#drawer,#menuWrap')) continue;
+        return {x, y};
+      }
+      return null;
+    }""")
+
+
+def tap_neutral(page):
+    """v6.6.34 — 진짜 사용자 제스처(터치). 홈 가드는 이 제스처 안에서만 장전됩니다."""
+    pt = neutral_point(page)
+    if not pt:
+        raise RuntimeError("neutral point not found")
+    page.touchscreen.tap(pt["x"], pt["y"])
+    page.wait_for_timeout(250)
+    return pt
 
 
 def parse_rgb(s):
@@ -346,9 +407,15 @@ def test_home_back_toast(browser, base, w, h, shot_name, live=False):
     ctx, logs = make_ctx(browser, width=w, height=h, live=live)
     page = boot_page(ctx, base, logs)
     s0 = snap(page)
-    ok(pfx + " [T1] 시작 — 홈 · 가드 1칸(hg=guard) · 토스트/모달 없음 · EXIT_WINDOW_MS 2500 · 버전 v6.6.33",
-       s0["route"] == "home" and s0["hg"] == "guard" and s0["modal"] is False and s0["toast"] is None
-       and s0["exitWindowMs"] == 2500 and s0["ver"] == "v6.6.33", {"hg": s0["hg"], "ver": s0["ver"]})
+    ok(pfx + " [T1] 시작 — 홈 · 부팅 직후 가드 없음(hg≠guard · 제스처 없는 pushState 0) · 토스트/모달 없음 · EXIT_WINDOW_MS 2500 · 버전 v6.6.34",
+       s0["route"] == "home" and s0["hg"] != "guard" and s0["modal"] is False and s0["toast"] is None
+       and s0["exitWindowMs"] == 2500 and s0["ver"] == "v6.6.34" and s0["psBad"] == 0 and s0["psN"] == 0,
+       {"hg": s0["hg"], "hi": s0["hi"], "ver": s0["ver"], "psBad": s0["psBad"], "psN": s0["psN"], "psLog": s0["psLog"][:4]})
+    pt = tap_neutral(page)
+    s0b = snap(page)
+    ok(pfx + " [T1] 첫 터치(진짜 사용자 제스처) → 홈 가드 장전(hg=guard · i=1 · activation 있는 pushState)",
+       s0b["hg"] == "guard" and s0b["hi"] == 1 and s0b["psBad"] == 0 and s0b["psN"] == 1,
+       {"pt": pt, "hg": s0b["hg"], "hi": s0b["hi"], "psLog": s0b["psLog"]})
 
     back(page)
     page.wait_for_timeout(420)
@@ -373,15 +440,19 @@ def test_home_back_toast(browser, base, w, h, shot_name, live=False):
 
     page.wait_for_timeout(1800)   # 뒤로가기 후 약 3.3초
     s2 = snap(page)
-    ok(pfx + " [T2] 2.5초 경과 → 홈 가드 자동 재무장(hg=guard · exitReleased=false · 토스트 사라짐 · 모달 0 · 홈 유지)",
-       s2["hg"] == "guard" and s2["exitReleased"] is False and s2["toast"] is None
-       and not s2["modalSeen"] and s2["route"] == "home" and s2["homeShown"],
-       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"], "toast": s2["toast"]})
+    ok(pfx + " [T2] 2.5초 경과 → 타이머는 pushState 하지 않음(hg≠guard · i=0 · 제스처 없는 pushState 0 · exitReleased=false · 토스트 사라짐 · 모달 0 · 홈 유지)",
+       s2["hg"] != "guard" and s2["hi"] == 0 and s2["exitReleased"] is False and s2["toast"] is None
+       and s2["psBad"] == 0 and not s2["modalSeen"] and s2["route"] == "home" and s2["homeShown"],
+       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"], "toast": s2["toast"], "psBad": s2["psBad"], "psN": s2["psN"]})
+    tap_neutral(page)
+    s2b = snap(page)
+    ok(pfx + " [T2] 만료 뒤 다음 터치(제스처) → 홈 가드 재장전(hg=guard · 제스처 없는 pushState 0)",
+       s2b["hg"] == "guard" and s2b["psBad"] == 0, {"hg": s2b["hg"], "hi": s2b["hi"], "psLog": s2b["psLog"][-2:]})
 
     back(page)
     page.wait_for_timeout(420)
     s3 = snap(page)
-    ok(pfx + " [T2] 재무장 뒤 뒤로가기 1회 → 모달 없이 토스트 재등장 · 홈 유지(앱 즉시 종료 아님)",
+    ok(pfx + " [T2] 재장전 뒤 뒤로가기 1회 → 모달 없이 토스트 재등장 · 홈 유지(앱 즉시 종료 아님)",
        s3["toast"] == TOAST_MSG and s3["toastOn"] is True and s3["exitReleased"] is True
        and s3["route"] == "home" and s3["hash"] == "#/home" and not s3["modalSeen"],
        {"toast": s3["toast"], "exitReleased": s3["exitReleased"], "route": s3["route"]})
@@ -403,8 +474,8 @@ def test_map_home(browser, base):
     page.evaluate("() => { go('home'); }")
     page.wait_for_timeout(750)
     s0 = snap(page)
-    ok("[T4] 지도→홈(#/home) → 홈 · 가드 재장전", s0["route"] == "home" and s0["hg"] == "guard" and s0["homeShown"],
-       {"route": s0["route"], "hg": s0["hg"], "hi": s0["hi"]})
+    ok("[T4] 지도→홈(#/home) → 홈 · 가드 장전(직전 탭 제스처의 activation 이 살아 있음 · 제스처 없는 pushState 0)", s0["route"] == "home" and s0["hg"] == "guard" and s0["homeShown"] and s0["psBad"] == 0,
+       {"route": s0["route"], "hg": s0["hg"], "hi": s0["hi"], "psBad": s0["psBad"]})
 
     back(page)
     page.wait_for_timeout(650)
@@ -420,13 +491,17 @@ def test_map_home(browser, base):
 
     page.wait_for_timeout(2700)   # 뒤로가기 후 약 3.35초
     s2 = snap(page)
-    ok("[T4] 2.5초 경과 → 기준 칸 위에 가드 재무장(hg=guard · i=1 · exitReleased=false)",
-       s2["hg"] == "guard" and s2["hi"] == 1 and s2["exitReleased"] is False and s2["route"] == "home",
-       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"]})
+    ok("[T4] 2.5초 경과 → 타이머는 pushState 하지 않음(hg≠guard · i=0 · 제스처 없는 pushState 0 · exitReleased=false)",
+       s2["hg"] != "guard" and s2["hi"] == 0 and s2["exitReleased"] is False and s2["psBad"] == 0 and s2["route"] == "home",
+       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"], "psBad": s2["psBad"]})
+    tap_neutral(page)
+    s2b = snap(page)
+    ok("[T4] 만료 뒤 터치(제스처) → 기준 칸 위에 가드 재장전(hg=guard · i=1)", s2b["hg"] == "guard" and s2b["hi"] == 1,
+       {"hg": s2b["hg"], "hi": s2b["hi"]})
     back(page)
     page.wait_for_timeout(450)
     s3 = snap(page)
-    ok("[T4] 재무장 뒤 다시 뒤로가기 → 토스트 재등장 · 여전히 홈(지도 아님)",
+    ok("[T4] 재장전 뒤 다시 뒤로가기 → 토스트 재등장 · 여전히 홈(지도 아님)",
        s3["toast"] == TOAST_MSG and s3["route"] == "home" and not s3["mapShown"] and s3["exitReleased"] is True,
        {"toast": s3["toast"], "route": s3["route"], "map": s3["mapShown"]})
     ok("[T4] 페이지 예외 0", not logs["pageerror"], logs["pageerror"][:2])
@@ -435,18 +510,22 @@ def test_map_home(browser, base):
 
 
 def test_edge_cases(browser, base):
-    # [T6] 딥링크 진입(기준 칸 i:0 이 #/map) → 홈 → 뒤로가기 1회 → 기준 칸을 홈으로 접고 토스트 · 재무장 정상
+    # [T6] 딥링크 진입(기준 칸 i:0 이 #/map) → 홈 → 터치로 가드 장전 → 뒤로가기 1회 → 기준 칸을 홈으로 접고 토스트 · 만료 뒤 터치 재장전
     ctx, logs = make_ctx(browser, width=390, height=844)
     page = boot_page(ctx, base + "?v=olpark", logs)
     s0 = snap(page)
-    ok("[T6] 딥링크(?v=olpark) 진입 → 기준 칸(i:0)이 #/map 지도 화면",
-       s0["route"] == "map" and s0["hash"] == "#/map" and s0["hi"] == 0 and s0["mapShown"],
-       {"route": s0["route"], "hash": s0["hash"], "hi": s0["hi"]})
+    ok("[T6] 딥링크(?v=olpark) 진입 → 기준 칸(i:0)이 #/map 지도 화면 · 부팅 가드 없음",
+       s0["route"] == "map" and s0["hash"] == "#/map" and s0["hi"] == 0 and s0["mapShown"] and s0["hg"] != "guard",
+       {"route": s0["route"], "hash": s0["hash"], "hi": s0["hi"], "hg": s0["hg"]})
     page.evaluate("() => { go('home'); }")
     page.wait_for_timeout(750)
     s1 = snap(page)
-    ok("[T6] 홈으로 이동 → 가드 재장전", s1["route"] == "home" and s1["hg"] == "guard" and s1["homeShown"],
-       {"route": s1["route"], "hg": s1["hg"], "hi": s1["hi"]})
+    ok("[T6] 홈으로 이동(제스처 없음) → 가드를 제스처 없이 쌓지 않음(hg≠guard · 제스처 없는 pushState 0)",
+       s1["route"] == "home" and s1["hg"] != "guard" and s1["homeShown"] and s1["psBad"] == 0,
+       {"route": s1["route"], "hg": s1["hg"], "hi": s1["hi"], "psBad": s1["psBad"]})
+    tap_neutral(page)
+    s1b = snap(page)
+    ok("[T6] 홈에서 터치(제스처) → 가드 장전(hg=guard)", s1b["hg"] == "guard", {"hg": s1b["hg"], "hi": s1b["hi"]})
     back(page)
     page.wait_for_timeout(650)
     s2 = snap(page)
@@ -457,59 +536,63 @@ def test_edge_cases(browser, base):
        {"toast": s2["toast"], "route": s2["route"], "hash": s2["hash"], "hi": s2["hi"], "map": s2["mapShown"]})
     page.wait_for_timeout(2700)
     s3 = snap(page)
-    ok("[T6] 2.5초 뒤 재무장(hg=guard · i=1 · exitReleased=false) · 해시 이동 기록에 지도 없음(#/map 0)",
-       s3["hg"] == "guard" and s3["hi"] == 1 and s3["exitReleased"] is False and s3["route"] == "home"
+    ok("[T6] 2.5초 뒤 타이머는 pushState 하지 않음(hg≠guard · i=0 · exitReleased=false) · 해시 이동 기록에 지도 없음(#/map 0)",
+       s3["hg"] != "guard" and s3["hi"] == 0 and s3["exitReleased"] is False and s3["psBad"] == 0 and s3["route"] == "home"
        and all(h != "#/map" for h in s3["navs"]),
        {"hg": s3["hg"], "hi": s3["hi"], "navs": s3["navs"]})
+    tap_neutral(page)
+    s3b = snap(page)
+    ok("[T6] 만료 뒤 터치 → 가드 재장전(hg=guard · i=1)", s3b["hg"] == "guard" and s3b["hi"] == 1, {"hg": s3b["hg"], "hi": s3b["hi"]})
     back(page)
     page.wait_for_timeout(500)
     s4 = snap(page)
-    ok("[T6] 재무장 뒤 다시 뒤로가기 → 토스트 재등장 · 여전히 홈(지도 아님)",
+    ok("[T6] 재장전 뒤 다시 뒤로가기 → 토스트 재등장 · 여전히 홈(지도 아님)",
        s4["toast"] == TOAST_MSG and s4["route"] == "home" and not s4["mapShown"],
        {"toast": s4["toast"], "route": s4["route"]})
     ok("[T6] 페이지 예외 0", not logs["pageerror"], logs["pageerror"][:2])
     page.wait_for_timeout(2900)
     ctx.close()
 
-    # [T7] 종료 창(2.5초) 안에 오버레이를 열고 뒤로가기 → 오버레이만 닫힘 · 창 마감 뒤 가드 재무장
+    # [T7] 종료 창(2.5초) 안에 오버레이를 열고 뒤로가기 → 오버레이만 닫힘 · 창 마감 뒤 가드 유지
     ctx2, logs2 = make_ctx(browser, width=390, height=844)
     page2 = boot_page(ctx2, base, logs2)
+    tap_neutral(page2)
     back(page2)
     page2.wait_for_timeout(400)
     sw0 = snap(page2)
-    ok("[T7] 뒤로가기 1회 → 종료 창 열림(토스트 · exitReleased)", sw0["toast"] == TOAST_MSG and sw0["exitReleased"] is True,
+    ok("[T7] 터치로 가드 장전 → 뒤로가기 1회 → 종료 창 열림(토스트 · exitReleased)", sw0["toast"] == TOAST_MSG and sw0["exitReleased"] is True,
        {"toast": sw0["toast"], "exitReleased": sw0["exitReleased"]})
     page2.click('#infoBtn')
     page2.wait_for_timeout(400)
     sw1 = snap(page2)
-    ok("[T7] 종료 창 안에 ⓘ 시트 열림(오버레이 1칸)", sw1["sheetOpen"] and sw1["overlayLen"] == 1, {"sheet": sw1["sheetOpen"]})
+    ok("[T7] 종료 창 안에 ⓘ 시트 열림(터치 제스처 → 종료 대기 취소·가드 재장전 + 오버레이 1칸)", sw1["sheetOpen"] and sw1["overlayLen"] == 1 and sw1["exitReleased"] is False and sw1["hg"] == "overlay",
+       {"sheet": sw1["sheetOpen"], "overlay": sw1["overlayLen"], "exitReleased": sw1["exitReleased"], "hg": sw1["hg"]})
     back(page2)
     page2.wait_for_timeout(450)
     sw2 = snap(page2)
-    ok("[T7] 창 안의 뒤로가기 → 시트만 닫힘 · 2번째 뒤로가기로 앱 이탈 안 함 · 홈 유지 · 모달 0",
+    ok("[T7] 창 안의 뒤로가기 → 시트만 닫힘 · 2번째 뒤로가기로 앱 이탈 안 함 · 홈 유지 · 모달 0 · 가드 칸 복귀",
        (not sw2["sheetOpen"]) and sw2["overlayLen"] == 0 and sw2["route"] == "home" and sw2["hash"] == "#/home"
-       and not sw2["modalSeen"] and sw2["docIdx"] == 0,
-       {"sheet": sw2["sheetOpen"], "overlay": sw2["overlayLen"], "route": sw2["route"], "docIdx": sw2["docIdx"]})
+       and not sw2["modalSeen"] and sw2["docIdx"] == 1 and sw2["hg"] == "guard" and sw2["exitReleased"] is False,
+       {"sheet": sw2["sheetOpen"], "overlay": sw2["overlayLen"], "route": sw2["route"], "docIdx": sw2["docIdx"], "hg": sw2["hg"]})
     page2.wait_for_timeout(2400)
     sw3 = snap(page2)
-    ok("[T7] 창 마감 뒤 홈 가드 재무장(hg=guard · exitReleased=false · 토스트 사라짐)",
+    ok("[T7] 창 마감 뒤 홈 가드 유지(hg=guard · exitReleased=false · 토스트 사라짐)",
        sw3["hg"] == "guard" and sw3["exitReleased"] is False and sw3["toast"] is None and sw3["route"] == "home",
        {"hg": sw3["hg"], "hi": sw3["hi"], "exitReleased": sw3["exitReleased"]})
     ok("[T7] 페이지 예외 0", not logs2["pageerror"], logs2["pageerror"][:2])
     ctx2.close()
 
 
-
 def test_overlay_back(browser, base):
     ctx, logs = make_ctx(browser, width=390, height=844)
     page = boot_page(ctx, base, logs)
 
-    # ① 정보 시트
+    # ① 정보 시트 (터치/클릭 = 진짜 제스처 → 가드 장전 + 오버레이 칸)
     page.click('#infoBtn')
     page.wait_for_timeout(500)
     so = snap(page)
-    ok("[T5] ⓘ 정보 시트 열림 — 오버레이 1칸(hg=overlay)", so["sheetOpen"] and so["overlayLen"] == 1 and so["hg"] == "overlay",
-       {"sheet": so["sheetOpen"], "overlay": so["overlayLen"], "hg": so["hg"]})
+    ok("[T5] ⓘ 정보 시트 열림 — 오버레이 1칸(hg=overlay) · 가드 장전됨", so["sheetOpen"] and so["overlayLen"] == 1 and so["hg"] == "overlay" and so["psBad"] == 0,
+       {"sheet": so["sheetOpen"], "overlay": so["overlayLen"], "hg": so["hg"], "psBad": so["psBad"]})
     back(page)
     page.wait_for_timeout(500)
     sb = snap(page)
@@ -518,12 +601,13 @@ def test_overlay_back(browser, base):
        and sb["overlayLen"] == 0 and not sb["modalSeen"],
        {"sheet": sb["sheetOpen"], "toast": sb["toast"], "hg": sb["hg"], "overlay": sb["overlayLen"]})
 
-    # ② 내비 안내 모달
-    page.evaluate("() => { window.__navTestNoJump = true; const a = document.querySelector('.quickNav .navBtn'); if (a) a.click(); }")
+    # ② 내비 안내 모달 (진짜 클릭 — 합성 .click() 은 activation 이 없어 nohist 가 됨)
+    page.evaluate("() => { window.__navTestNoJump = true; }")
+    page.locator('.quickNav a.navBtn').first.click()
     page.wait_for_timeout(550)
     sm = snap(page)
-    ok("[T5] 내비 안내 모달 열림", sm["modal"] and "도착 전" in (sm["modalText"] or "") and sm["overlayLen"] == 1,
-       {"modal": sm["modal"], "txt": (sm["modalText"] or "")[:40], "overlay": sm["overlayLen"]})
+    ok("[T5] 내비 안내 모달 열림(진짜 클릭 → 오버레이 칸)", sm["modal"] and "도착 전" in (sm["modalText"] or "") and sm["overlayLen"] == 1 and sm["hg"] == "overlay",
+       {"modal": sm["modal"], "txt": (sm["modalText"] or "")[:40], "overlay": sm["overlayLen"], "hg": sm["hg"]})
     back(page)
     page.wait_for_timeout(550)
     smb = snap(page)
@@ -545,11 +629,12 @@ def test_overlay_back(browser, base):
        and snb["overlayLen"] == 0,
        {"menu": snb["menuOpen"], "toast": snb["toast"], "hg": snb["hg"]})
 
-    # ④ 지역·종류 드로어
-    page.evaluate("() => { if (typeof openDrawer === 'function') openDrawer(); }")
+    # ④ 지역·종류 드로어 (진짜 클릭)
+    page.locator('[data-act="drawer"]').first.click()
     page.wait_for_timeout(500)
     sd = snap(page)
-    ok("[T5] 지역·종류 드로어 열림", sd["drawerOpen"] and sd["overlayLen"] == 1, {"drawer": sd["drawerOpen"], "overlay": sd["overlayLen"]})
+    ok("[T5] 지역·종류 드로어 열림(진짜 클릭 → 오버레이 칸)", sd["drawerOpen"] and sd["overlayLen"] == 1 and sd["hg"] == "overlay",
+       {"drawer": sd["drawerOpen"], "overlay": sd["overlayLen"], "hg": sd["hg"]})
     back(page)
     page.wait_for_timeout(500)
     sdb = snap(page)
@@ -566,13 +651,14 @@ def test_overlay_back(browser, base):
        sf["toast"] == TOAST_MSG and sf["toastOn"] is True and sf["exitReleased"] is True
        and sf["route"] == "home" and sf["modal"] is False,
        {"toast": sf["toast"], "exitReleased": sf["exitReleased"]})
-    ok("[T5] 페이지 예외 0", not logs["pageerror"], logs["pageerror"][:2])
+    ok("[T5] 페이지 예외 0 · 제스처 없는 pushState 0", not logs["pageerror"] and sf["psBad"] == 0,
+       {"pageerror": logs["pageerror"][:2], "psBad": sf["psBad"]})
     page.wait_for_timeout(2900)
     ctx.close()
 
 
 def test_external_exit(browser, base, ext):
-    # (a) 외부 페이지 → 앱 홈 → 뒤로 1회 → 2회(2.5초 안) → 외부 페이지로 이탈
+    # (a) 외부 페이지 → 앱 홈 → 터치로 가드 장전 → 뒤로 1회 → 2회(2.5초 안) → 외부 페이지로 이탈
     ctx, logs = make_ctx(browser, width=390, height=844)
     page = ctx.new_page()
     wire(page, logs)
@@ -584,7 +670,11 @@ def test_external_exit(browser, base, ext):
     page.wait_for_function("() => typeof state !== 'undefined' && state.booted", timeout=25000)
     page.wait_for_timeout(1200)
     s0 = snap(page)
-    ok("[T3a] 앱 홈 진입 · 가드 1칸", s0["route"] == "home" and s0["hg"] == "guard", {"hg": s0["hg"], "hi": s0["hi"]})
+    ok("[T3a] 앱 홈 진입 · 부팅 직후 가드 없음(hg≠guard · 제스처 없는 pushState 0)", s0["route"] == "home" and s0["hg"] != "guard" and s0["psBad"] == 0,
+       {"hg": s0["hg"], "hi": s0["hi"], "psBad": s0["psBad"]})
+    tap_neutral(page)
+    s0b = snap(page)
+    ok("[T3a] 터치(제스처)로 가드 1칸 장전", s0b["hg"] == "guard", {"hg": s0b["hg"], "hi": s0b["hi"]})
     n0 = len(navs)
     back(page)
     page.wait_for_timeout(450)
@@ -625,8 +715,8 @@ def test_external_exit(browser, base, ext):
     page2.evaluate("() => { go('home'); }")
     page2.wait_for_timeout(750)
     s0 = snap(page2)
-    ok("[T3b] 외부→앱 홈→지도→홈 · 가드 재장전", s0["route"] == "home" and s0["hg"] == "guard" and s0["homeShown"],
-       {"route": s0["route"], "hg": s0["hg"], "hi": s0["hi"]})
+    ok("[T3b] 외부→앱 홈→지도→홈 · 가드 장전(직전 탭 제스처 activation · 제스처 없는 pushState 0)", s0["route"] == "home" and s0["hg"] == "guard" and s0["homeShown"] and s0["psBad"] == 0,
+       {"route": s0["route"], "hg": s0["hg"], "hi": s0["hi"], "psBad": s0["psBad"]})
     n0 = len(navs2)
     back(page2)
     page2.wait_for_timeout(650)
@@ -658,10 +748,14 @@ def test_live(browser, url):
     ctx, logs = make_ctx(browser, width=390, height=844, live=True)
     page = boot_page(ctx, url, logs)
     s0 = snap(page)
-    ok("[LIVE 390×844] v6.6.33 실배포 · app.js?v=6.6.33 로드 · 홈 · 가드 1칸",
-       s0["ver"] == "v6.6.33" and any("app.js?v=6.6.33" in s for s in s0["scripts"])
-       and s0["route"] == "home" and s0["hg"] == "guard",
-       {"ver": s0["ver"], "scripts": [s for s in s0["scripts"] if "app.js" in s], "hg": s0["hg"]})
+    ok("[LIVE 390×844] v6.6.34 실배포 · app.js?v=6.6.34 로드 · 홈 · 부팅 직후 가드 없음(제스처 없는 pushState 0)",
+       s0["ver"] == "v6.6.34" and any("app.js?v=6.6.34" in s for s in s0["scripts"])
+       and s0["route"] == "home" and s0["hg"] != "guard" and s0["psBad"] == 0,
+       {"ver": s0["ver"], "scripts": [s for s in s0["scripts"] if "app.js" in s], "hg": s0["hg"], "psBad": s0["psBad"]})
+    tap_neutral(page)
+    s0b = snap(page)
+    ok("[LIVE 390×844] 첫 터치(제스처) → 홈 가드 장전(hg=guard)", s0b["hg"] == "guard" and s0b["psBad"] == 0,
+       {"hg": s0b["hg"], "hi": s0b["hi"]})
     back(page)
     page.wait_for_timeout(450)
     s1 = snap(page)
@@ -675,13 +769,16 @@ def test_live(browser, url):
 
     page.wait_for_timeout(2900)
     s2 = snap(page)
-    ok("[LIVE 390×844] 2.5초 경과 → 홈 가드 재무장(hg=guard · exitReleased=false)",
-       s2["hg"] == "guard" and s2["exitReleased"] is False and s2["route"] == "home",
-       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"]})
+    ok("[LIVE 390×844] 2.5초 경과 → 타이머는 pushState 하지 않음(hg≠guard · exitReleased=false · 제스처 없는 pushState 0)",
+       s2["hg"] != "guard" and s2["exitReleased"] is False and s2["route"] == "home" and s2["psBad"] == 0,
+       {"hg": s2["hg"], "hi": s2["hi"], "exitReleased": s2["exitReleased"], "psBad": s2["psBad"]})
+    tap_neutral(page)
+    s2b = snap(page)
+    ok("[LIVE 390×844] 만료 뒤 터치(제스처) → 홈 가드 재장전(hg=guard)", s2b["hg"] == "guard", {"hg": s2b["hg"]})
     back(page)
     page.wait_for_timeout(450)
     s3 = snap(page)
-    ok("[LIVE 390×844] 재무장 뒤 다시 뒤로가기 → 토스트 재등장 · 홈 유지",
+    ok("[LIVE 390×844] 재장전 뒤 다시 뒤로가기 → 토스트 재등장 · 홈 유지",
        s3["toast"] == TOAST_MSG and s3["toastOn"] is True and s3["route"] == "home" and s3["exitReleased"] is True,
        {"toast": s3["toast"], "route": s3["route"]})
     ok("[LIVE 390×844] 페이지 예외 0", not logs["pageerror"], logs["pageerror"][:2])

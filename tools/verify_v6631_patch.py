@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.33 검증 — Gemini 검수 P0 5건 + UX 핵심 3건 패치 (2026-12-30)
+"""주차각 v6.6.34 검증 — Gemini 검수 P0 5건 + UX 핵심 3건 패치 (2026-12-30)
 
 확인 항목
-  · 정적: 버전·캐시 6.6.33 일괄(index/sw/manifest/app/legal/analytics/privacy/terms + manifest.webmanifest?v=6.6.33)
+  · 정적: 버전·캐시 6.6.34 일괄(index/sw/manifest/app/legal/analytics/privacy/terms + manifest.webmanifest?v=6.6.34)
           · pickle 0건 · 네이버지도 appname=com.juchagak.app
           · privacy/terms 가로 넘침 CSS(overflow-wrap:anywhere · word-break:break-word)
           · GA4 고지 시행일 = 수집 개시일 2026-12-30(즉시 시행) · legal.js announced/updated
@@ -135,13 +135,13 @@ def static_checks():
     idx, appjs, sw, man = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest")
     legal, css = read("legal.js"), read("style.css")
     pr, tr, an = read("privacy.html"), read("terms.html"), read("analytics.js")
-    ok("정적: 버전·캐시 6.6.33 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.33", "legal.js?v=6.6.33", "analytics.js?v=6.6.33", "app.js?v=6.6.33",
-                              "sw.js?v=6.6.33", "manifest.webmanifest?v=6.6.33"))
-       and "const VERSION = 'juchagak-6.6.33';" in sw and '"version": "6.6.33"' in man
-       and "const VERSION = 'v6.6.33';" in appjs and "PRODID:-//juchagak//v6.6.33//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.33 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
-       "legal.js?v=6.6.33" in pr and "legal.js?v=6.6.33" in tr
+    ok("정적: 버전·캐시 6.6.34 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.34", "legal.js?v=6.6.34", "analytics.js?v=6.6.34", "app.js?v=6.6.34",
+                              "sw.js?v=6.6.34", "manifest.webmanifest?v=6.6.34"))
+       and "const VERSION = 'juchagak-6.6.34';" in sw and '"version": "6.6.34"' in man
+       and "const VERSION = 'v6.6.34';" in appjs and "PRODID:-//juchagak//v6.6.34//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.34 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
+       "legal.js?v=6.6.34" in pr and "legal.js?v=6.6.34" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr
        and "overflow-wrap:anywhere" in pr and "word-break:break-word" in pr
        and "overflow-wrap:anywhere" in tr and "word-break:break-word" in tr

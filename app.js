@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.33';
+const VERSION = 'v6.6.34';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2447,7 +2447,7 @@ function onRoute() {
   if (view) view.scrollTop = 0;
   syncBarScroll();
   markRouteEntry();
-  maybeArmHomeGuard();
+  maybeArmHomeGuard();   /* v6.6.34 — 제스처(activation) 안일 때만 실제로 쌓음 */
 }
 
 /* ------------------------------------------------------------------- 렌더 */
@@ -3034,7 +3034,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.33//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.34//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3162,7 +3162,25 @@ function histReplace(obj, url) {
   return i;
 }
 
+/* v6.6.34 — '진짜 사용자 제스처의 activation' 이 살아 있을 때만 true.
+   armHomeGuardFromGesture 가 기록한 마지막 제스처 시각(performance.now)이 transient activation 수명(5초) 안인지 보고,
+   브라우저가 userActivation 을 알려 주면 isActive 도 함께 확인합니다(다른 API 가 activation 을 소비한 경우 제외).
+   back/forward(popstate 로 state 항목 복귀) 뒤에는 이전 activation 이 효력을 잃으므로(Chromium) 새 제스처 전까지 false. */
+let gestureAt = -1e9;               /* 마지막 진짜 사용자 제스처 시각(performance.now) */
+let backFwdSinceGesture = false;    /* 마지막 제스처 뒤 back/forward 가 있었는지 */
+const GESTURE_ACTIVE_MS = 5000;
+function gestureActivationActive() {
+  if (performance.now() - gestureAt >= GESTURE_ACTIVE_MS) return false;
+  const ua = (typeof navigator !== 'undefined') ? navigator.userActivation : null;
+  if (ua && !ua.isActive) return false;
+  return !backFwdSinceGesture;
+}
 function historyPushOverlay(key, id) {
+  /* v6.6.34 — 제스처 없이 자동으로 열리는 오버레이(첫 실행 안내 700ms 타이머 등)는 히스토리 칸을 쌓지 않습니다.
+     user activation 없이 pushState 하면 Chromium History Manipulation Intervention 이 이 문서의 모든
+     same-document 항목을 skippable 로 만들어, 안드로이드 뒤로가기가 가드를 건너뛰고 앱을 바로 닫습니다.
+     (닫을 때는 historyPopOverlay 가 nohist 기록을 보고 history.back() 없이 기록만 지웁니다.) */
+  if (!gestureActivationActive()) { overlayStack.push({ key: key, id: id, nohist: true }); return; }
   overlayStack.push({ key: key, id: id });
   histPush({ hg: 'overlay', key: key, id: id });
 }
@@ -3170,6 +3188,7 @@ function historyReplaceOverlay(key, id) {
   const top = overlayStack[overlayStack.length - 1];
   if (!top || top.key !== key) return false;
   top.id = id;
+  if (top.nohist) return true;   /* v6.6.34 — 히스토리 칸 없이 연 오버레이는 replaceState 도 하지 않음 */
   histReplace({ hg: 'overlay', key: key, id: id });
   return true;
 }
@@ -3179,9 +3198,11 @@ function historyPopOverlay(key) {
     if (overlayStack[i].key === key) { idx = i; break; }
   }
   if (idx < 0) return;
+  const rec = overlayStack[idx];
   const wasTop = idx === overlayStack.length - 1;
   overlayStack.splice(idx, 1);
   if (!wasTop) return;
+  if (rec.nohist) { maybeArmHomeGuard(); return; }   /* v6.6.34 — 히스토리 칸이 없는 오버레이(자동 안내): 되돌릴 칸 없음 · 닫은 제스처 창 안이면 홈 가드 장전 */
   overlaySilentPops++;
   try { history.back(); } catch (e) { overlaySilentPops = Math.max(0, overlaySilentPops - 1); }
 }
@@ -3212,9 +3233,25 @@ function markRouteEntry() {
     docIdx = i;
   } catch (e) { /* noop */ }
 }
+/* v6.6.34 — Chromium History Manipulation Intervention 대응.
+   user activation 없이 pushState 로 쌓은 same-document 항목은 Chrome 뒤로가기(하드웨어 back·TWA)가
+   통째로 건너뛰어 앱을 바로 닫습니다(부팅·타이머·popstate 뒤 pushState 가 그랬습니다).
+   그래서 홈 가드는 '진짜 사용자 제스처 직후(transient activation 이 살아 있고, 그 뒤 back/forward 가 없을 때)'에만 쌓습니다. */
 function maybeArmHomeGuard() {
-  if (state.route !== 'home') return;
-  if (exitReleased) return;   /* v6.6.33 — 종료 창 동안에는 가드를 다시 걸지 않음(2번째 뒤로가기는 OS로) */
+  if (state.route !== 'home' || overlayStack.length || exitNormalizing) return;
+  if (exitReleased) return;   /* v6.6.34 — 종료 창 동안에는 가드를 다시 걸지 않음(2번째 뒤로가기는 OS로) */
+  if (history.state && history.state.hg === 'guard') return;
+  if (!gestureActivationActive()) return;   /* v6.6.34 — 부팅·타이머·popstate 뒤에는 쌓지 않음(다음 제스처에서 장전) */
+  pushHomeGuard();
+}
+/* v6.6.34 — pointerup·touchend·click·keydown 캡처: activation 이 막 붙은 '진짜 제스처' 안에서 가드를 장전합니다 */
+function armHomeGuardFromGesture(ev) {
+  if (ev && ev.isTrusted === false) return;   /* 코드가 부른 합성 이벤트(.click())는 제외 */
+  gestureAt = performance.now();
+  backFwdSinceGesture = false;
+  if (!gestureActivationActive()) return;
+  if (state.route !== 'home' || overlayStack.length || exitNormalizing) return;
+  if (exitReleased) cancelExitWindow();   /* 토스트 창(2.5초) 안에 화면을 만지면 종료 대기 취소 */
   if (history.state && history.state.hg === 'guard') return;
   pushHomeGuard();
 }
@@ -3254,8 +3291,8 @@ function maybeRearmHomeGuard() {
   exitWindowUntil = 0;
   exitWindowToken++;
   if (exitWindowT) { clearTimeout(exitWindowT); exitWindowT = 0; }
-  if (history.state && history.state.hg === 'guard') return;
-  pushHomeGuard();
+  /* v6.6.34 — 여기서 pushHomeGuard() 하지 않습니다(제스처 없이 쌓으면 Chromium 이 뒤로가기에서 건너뜀).
+     가드는 다음 제스처(armHomeGuardFromGesture)에서 다시 장전됩니다. */
 }
 function cancelExitWindow() {
   exitWindowToken++;
@@ -3268,7 +3305,7 @@ function cancelExitWindow() {
 }
 function onOverlayPopState() {
   const hi = histIdxOf(history.state);
-  if (hi != null) docIdx = hi;   /* v6.6.18 — 되돌아온 칸 번호에 맞춥니다 */
+  if (hi != null) { docIdx = hi; backFwdSinceGesture = true; }   /* v6.6.18 — 되돌아온 칸 번호에 맞춥니다 · v6.6.34 back/forward 표시 */
   if (overlaySilentPops > 0) {
     overlaySilentPops--;
     maybeRearmHomeGuard();       /* v6.6.33 — 오버레이를 UI로 닫았을 때 창이 이미 지났으면 재무장 */
@@ -5608,6 +5645,8 @@ function boot() {
   } catch (e) { /* noop */ }
   window.addEventListener('hashchange', onRoute);
   window.addEventListener('popstate', onOverlayPopState);
+  /* v6.6.34 — 홈 가드 장전은 진짜 사용자 제스처 안에서만 (Chromium History Manipulation Intervention 회피) */
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, armHomeGuardFromGesture, { capture: true, passive: true }));
   /* v6.6.23 — 이전 페이지로 실제 이탈했는지(pagehide)·bfcache 복원(pageshow) 감지 */
   window.addEventListener('pagehide', () => { leftDocument = true; });
   window.addEventListener('pageshow', (e) => {
