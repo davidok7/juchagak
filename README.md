@@ -1,4 +1,4 @@
-# 주차각 v6.6.33 — 홈 뒤로가기 토스트 (차단 모달 → 2.5초 종료 창)
+# 주차각 v6.6.34 — 홈 가드는 '진짜 사용자 제스처'에서만 (Chromium History Manipulation Intervention 대응)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,22 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.34에서 바뀐 것 — 홈 가드 '제스처 장전' (Chromium History Manipulation Intervention 대응, 2027-01-01)
+
+Play 앱(60604, Bubblewrap TWA)은 Chrome 이 뒤로가기를 처리합니다. 실기기에서 홈 뒤로가기 **1회에 앱이 바로 닫히던** 원인은 Chromium 의 **History Manipulation Intervention** 이었습니다 — user activation 없이 `pushState` 로 쌓은 same-document 항목은 브라우저 뒤로가기에서 통째로 건너뜁니다(부팅 직후 홈 가드 · 2.5초 만료 타이머 재무장 · 첫 실행 안내 모달의 pushState). 그래서 홈 가드를 **진짜 사용자 제스처 안에서만** 장전하도록 바꿨습니다. AAB(60604)는 올리지 않았습니다(TWA가 라이브 웹을 그대로 읽음). `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·후기 배너 가드(`REVIEW_EVENT_ENABLED=false`)·`data/events_live.json` 무변경.
+
+| 항목 | 내용 |
+|---|---|
+| ① 홈 가드 장전 | `armHomeGuardFromGesture` — `pointerup`·`touchend`·`click`·`keydown` 캡처 리스너에서 **신뢰된(isTrusted) 진짜 제스처**일 때만 `pushHomeGuard()`. 코드가 부른 합성 `.click()` 은 제외 |
+| ② activation 판정 | `gestureActivationActive()` — 마지막 제스처 시각(`GESTURE_ACTIVE_MS = 5000`, transient activation 수명) 안 · `navigator.userActivation.isActive` 살아 있음 · 그 뒤 back/forward(`popstate` 로 state 항목 복귀) 없음 — 세 조건일 때만 true |
+| ③ 부팅·타이머·popstate | 부팅 `onRoute()` 는 제스처가 없으니 쌓지 않음 · `maybeRearmHomeGuard()`(2.5초 만료 타이머·탭 복귀)는 **pushState 하지 않고** 다음 제스처를 기다림 · popstate 뒤에는 `backFwdSinceGesture` 로 차단 |
+| ④ 자동 안내 모달 | 첫 실행 안내(`maybeIntro`, 700ms 타이머)처럼 제스처 없이 열리는 오버레이는 히스토리 칸을 쌓지 않음(`nohist`) — 닫을 때 `history.back()` 없이 기록만 지우고, 닫은 클릭 제스처 창 안이면 그때 홈 가드를 장전 |
+| ⑤ 유지되는 동작 | 토스트 `뒤로가기를 한 번 더 누르면 종료됩니다` · `EXIT_WINDOW_MS = 2500` · 2.5초 안 2번째 뒤로가기 종료 · 내부 칸 접기 · 모달/시트/드로어/메뉴 그대로 닫힘 · 지도↔홈 이동 |
+| 한계 (정직) | 앱을 열고 **아무것도 만지지 않은 채** 처음 누르는 뒤로가기는 Chromium 정책상 웹에서 막을 수 없어 그대로 종료됩니다(TWA 유지 시). 한 번이라도 화면을 만지면 가드가 장전됩니다 |
+| 버전·캐시 | v6.6.34 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.34`) · `sw.js` `juchagak-6.6.34` · manifest 6.6.34 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.34` |
+| 시험 | `tools/verify_v6634_gesture_guard.py` 로컬 **18/18** (첫 실행 자동 안내 pushState 0 · 합성 클릭 0 · 키보드/터치 장전 · 만료 뒤 타이머 pushState 0 · 재장전 · 2회째 이탈) · `tools/verify_v6633_double_back.py` **73/73** · `tools/verify_v6632_home_v3.py` **61/61** · `tools/verify_v6631_patch.py` **19/19** · `tools/verify_v6630_analytics.py` **40/40** · `tools/verify_legal_sync.py` **27/27** · `deploy/test_app_wiring.py` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 34) |
+| 실배포 | `tools/verify_v6633_double_back.py --live --url https://davidok7.github.io/juchagak/` **9/9 PASS** — v6.6.34 · `app.js?v=6.6.34` · 부팅 가드 없음(pushState 0) → 터치로 가드 장전 → 뒤로가기 1회 토스트(대비 17.4:1·한 줄) → 2.5초 만료(타이머 pushState 0) → 터치 재장전 → 다시 토스트 · 캡처 `downloads/juchagak_v6633_double_back/live_390x844_exit_toast.png` — 코드 커밋 `31b4f5d` |
 
 ## v6.6.33에서 바뀐 것 — 홈 뒤로가기 토스트 · 2.5초 종료 창 (2027-01-01)
 
