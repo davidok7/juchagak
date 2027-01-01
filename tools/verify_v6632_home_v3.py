@@ -300,11 +300,18 @@ def check_home_layout(browser, base, live, tag, w, h, dark=False):
        m["homeLvlBadge"] == 0 and m["heroFav"] >= 1 and m["h1"] == "올림픽공원"
        and "KSPO DOME" in (m["sub"] or "") and "올림픽홀" in (m["sub"] or ""), {"h1": m["h1"], "sub": m["sub"]})
     vm = m["vMeta"] or ""
+    if live:
+        vm_ok = (vm.startswith("10분 600원 · ") and "현재 주차 " in vm and "빈자리 약 " in vm
+                 and re.search(r"\d\d:\d\d 기준", vm) is not None and "면" not in vm
+                 and m["vFee"] == "10분 600원" and m["vMetaStrong"] == 1
+                 and (m["vMetaStrongTxt"] or "").startswith("빈자리 약 "))
+    else:
+        vm_ok = (vm.startswith("10분 600원 · ") and "현재 주차 812 / 2,200대 (37%)" in vm and "빈자리 약 1,388대" in vm
+                 and re.search(r"\d\d:\d\d 기준", vm) is not None and "면" not in vm and "예측" not in vm
+                 and m["vFee"] == "10분 600원" and m["vMetaStrong"] == 1
+                 and (m["vMetaStrongTxt"] or "").startswith("빈자리 약 "))
     ok(pfx + " ③ 신호등 meta 줄 — 「10분 600원」 + 현재 주차/빈자리(실시간) + 기준 시각 · 한글 단위 「면」 0",
-       vm.startswith("10분 600원 · ") and "현재 주차 812 / 2,200대 (37%)" in vm and "빈자리 약 1,388대" in vm
-       and re.search(r"\d\d:\d\d 기준", vm) is not None and "면" not in vm and "예측" not in vm
-       and m["vFee"] == "10분 600원" and m["vMetaStrong"] == 1 and (m["vMetaStrongTxt"] or "").startswith("빈자리 약 "),
-       vm)
+       vm_ok, vm)
     ok(pfx + " ③ 요금 접두는 눌러 강조(굵게) · meta 줄 안 잘림",
        (m["vMetaBox"] or {}).get("h", 0) <= 32 and not [c for c in m["clipped"] if c[0] == ".vMeta"], m["vMetaBox"])
     ok(pfx + " ④ 내비 카드 — 오른쪽 「동2문 입구」 · 설명 「혼잡 분산 기준 입구 연결」 1줄",

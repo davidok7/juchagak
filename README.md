@@ -1,4 +1,4 @@
-# 주차각 v6.6.23 — 닫기 무한 루프 수정 (홈 가드 해제 · 토스트)
+# 주차각 v6.6.32 — 홈 v3 UI 간결화 (중복 문구·배지 제거 · 신호등 요금 노출 · 우회 버튼 1줄)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,22 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.32에서 바뀐 것 — 홈 v3 UI 간결화 (2027-01-01)
+
+사용자 승인 시안 `scratch/juchagak-ui-preview/compare_before_after_v3.png`(Gemini 검수 v1 64 → v2 84, BEFORE 70)를 홈 화면(`#app.home`)에 그대로 반영했습니다. `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·후기 배너 가드(`REVIEW_EVENT_ENABLED=false`)·`data/events_live.json`은 한 줄도 건드리지 않았습니다.
+
+| 항목 | 내용 |
+|---|---|
+| ① 거점 힌트 제거 | 「어디 가나요?」 옆 `좌우로 넘겨 보세요` 삭제 — 거점 레일 접근성 이름은 `거점 선택 — 좌우로 넘겨 고르세요`로 유지 |
+| ② 히어로 중복 배지 제거 | 홈 사진 위 `.lvlBadge`(「현재 보통」) 삭제 — 바로 아래 신호등이 같은 상태를 크게 표시. ☆ 즐겨찾기·제목·시설 줄(`공연·음악당 · 경기장·돔 · KSPO DOME · 올림픽홀 · 88잔디마당`)은 그대로(상세 페이지 subHero 배지는 유지) |
+| ③ 신호등 아래 요금 | meta 줄 맨 앞에 거점별 요금 한 줄 — `10분 600원 · 현재 주차 1,455 / 2,200대 (66%) · 빈자리 약 745대 · 14:45 기준`. `mapdata.js price.main`을 거점마다 동적 사용(8곳: 10분 600원·5분 200원·5분 150원·15분 1,500원·10분 2,000원·10분당 1,000원·10분당 450원·기본 2시간 3,000원), 실시간 없는 거점은 기존대로 `현재 주차 약 … (예측)` |
+| ④ 내비 카드 | 설명 `행사장 입구에서 제일 가깝고 덜 막히는 주차장·입출구로 연결` → **`혼잡 분산 기준 입구 연결`** · 오른쪽 제목 `목적지 동2문 입구` → **`동2문 입구`** (우회 전환 시 `우회 전환 · 남3문 주차장`) |
+| ⑤ 우회 카드 | 상단 `● 막힘 제보 · 익명` / `익명 클릭 수만 분산 안내에 활용해요` 줄 삭제 · 버튼 `지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기` → **`우회 입구 · 주차장 찾기 ›`**(1줄 고정, 390·360px 넘침 0) · 아래 **`기준: 동2문 · P2 · 익명 분산 집계`** 한 줄(거점·입구·주차장 동적, 우회 전환 시 `지금 안내: 남3문 주차장 · 익명 분산 집계` + `원래 추천으로`) · 카드 높이 116 → 89px |
+| 문구 일관성 | 내비 열기 전 안내 시트 `[우회 입구 · 주차장 찾기]를 눌러 주세요` · 내비 복귀 배너(`data-rcc=now`)도 같은 `JAM_BTN_HTML` |
+| 버전·캐시 | v6.6.32 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.32`) · `sw.js` `juchagak-6.6.32` · manifest 6.6.32 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.32`. Play AAB 무변경 |
+| 시험 | `tools/verify_v6632_home_v3.py` 로컬 **61/61** (정적 14 · 실브라우저 47: 홈 390×844/360×780/390 밤 · 우회 전환·되돌리기 · 8거점 · 안내 시트 · 복귀 배너) · `tools/verify_v6631_patch.py` **19/19** · `tools/verify_v6630_analytics.py` **40/40** · `tools/verify_legal_sync.py` **27/27** · `deploy/test_app_wiring.py` ALL PASS · `qa/check_owner_rules.py projects/juchagak --scope webapp` **BLOCKER 0** (WARN 34) |
+| 실배포 | `tools/verify_v6632_home_v3.py --live --url https://davidok7.github.io/juchagak/` **22/22 PASS** — 실브라우저 390×844·360×780 캡처 `downloads/juchagak_v6632_home_v3/live_390x844_home.png`·`live_360x780_home.png`(요금 접두·기준 줄·버튼 1줄·겹침 0) · 원격 브라우저 캡처 `live_remote_1920_home.png` — 커밋 `4788429` |
 
 ## v6.6.31에서 바뀐 것 — Gemini 검수 P0 5건 + UX 핵심 3건 패치 (2026-12-30)
 
