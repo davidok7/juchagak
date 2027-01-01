@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.31 검증(구 v6.6.30 검증서 갱신) — 웹 분석·방문·내비 클릭·채널 유입(UTM) 측정 (analytics.js · GA4)
+"""주차각 v6.6.32 검증(구 v6.6.30 검증서 갱신) — 웹 분석·방문·내비 클릭·채널 유입(UTM) 측정 (analytics.js · GA4)
 
 확인 항목
   · 정적: analytics.js(GA4 실측정 ID G-CG581YNZ52 · gtag 로더 · send_page_view:false · 광고 시그널 끔 ·
@@ -20,7 +20,7 @@
       - 파라미터 키 화이트리스트(허용 키 외 0) · 위경도/이메일/전화/출발지 값 0
       - 콘솔 오류 0 · 페이지 예외 0 · 4xx/5xx 0
   · [--live] 실배포 https://davidok7.github.io/juchagak/?utm_source=instagram&utm_campaign=launch 실브라우저(실제 GA 전송)
-      — v6.6.31 · JGA LIVE · page_view·venue_select·lot_select·navi_click 발생 · 오류 0 · 스크린샷
+      — v6.6.32 · JGA LIVE · page_view·venue_select·lot_select·navi_click 발생 · 오류 0 · 스크린샷
 
 실행
   python3 tools/verify_v6629_analytics.py
@@ -194,15 +194,15 @@ def static_checks():
        "window.JGA = {" in an and "function track(name, params)" in an and "function pageView(extra)" in an
        and "function screenView(route, extra)" in an and "catch (e)" in an and "jga_debug" in an
        and "function utm()" in an and "isLive: function" in an and "events: events" in an, {})
-    ok("정적: index.html — legal.js → analytics.js → app.js 순서(UTM 먼저) · 캐시 쿼리 모두 6.6.31 · 외부 gtag 를 정적 <script src> 로 직접 넣지 않음(차단 시 앱 무영향)",
-       idx.find("legal.js?v=6.6.31") < idx.find("analytics.js?v=6.6.31") < idx.find("app.js?v=6.6.31")
-       and "style.css?v=6.6.31" in idx and "sw.js?v=6.6.31" in idx and "manifest.webmanifest?v=6.6.31" in idx
+    ok("정적: index.html — legal.js → analytics.js → app.js 순서(UTM 먼저) · 캐시 쿼리 모두 6.6.32 · 외부 gtag 를 정적 <script src> 로 직접 넣지 않음(차단 시 앱 무영향)",
+       idx.find("legal.js?v=6.6.32") < idx.find("analytics.js?v=6.6.32") < idx.find("app.js?v=6.6.32")
+       and "style.css?v=6.6.32" in idx and "sw.js?v=6.6.32" in idx and "manifest.webmanifest?v=6.6.32" in idx
        and "googletagmanager.com/gtag/js?id=" not in idx, {})
-    ok("정적: sw.js — VERSION juchagak-6.6.31 · CORE 에 analytics.js · 외부 요청(origin 다름)은 캐시 통과 → gtag.js 를 SW 가 가로채지 않음",
-       "const VERSION = 'juchagak-6.6.31';" in sw and "'analytics.js'," in sw and "if (url.origin !== location.origin) return;" in sw, {})
-    ok("정적: 버전 v6.6.31 일괄 — app.js VERSION·PRODID · manifest 6.6.31",
-       "const VERSION = 'v6.6.31';" in appjs and "PRODID:-//juchagak//v6.6.31//KO" in appjs and man.get("version") == "6.6.31",
-       {"app": "const VERSION = 'v6.6.31';" in appjs, "manifest": man.get("version")})
+    ok("정적: sw.js — VERSION juchagak-6.6.32 · CORE 에 analytics.js · 외부 요청(origin 다름)은 캐시 통과 → gtag.js 를 SW 가 가로채지 않음",
+       "const VERSION = 'juchagak-6.6.32';" in sw and "'analytics.js'," in sw and "if (url.origin !== location.origin) return;" in sw, {})
+    ok("정적: 버전 v6.6.32 일괄 — app.js VERSION·PRODID · manifest 6.6.32",
+       "const VERSION = 'v6.6.32';" in appjs and "PRODID:-//juchagak//v6.6.32//KO" in appjs and man.get("version") == "6.6.32",
+       {"app": "const VERSION = 'v6.6.32';" in appjs, "manifest": man.get("version")})
     wires = {
         "venue_select": "JGA.track('venue_select'", "lot_select": "lot_select", "navi_click": "JGA.track('navi_click'",
         "share_click": "JGA.track('share_click'", "web_to_app_cta": "'web_to_app_cta'", "splash_skip": "JGA.track('splash_skip'",
@@ -216,9 +216,9 @@ def static_checks():
        all(s in legal for s in ("⑦ 웹 이용 통계(Google Analytics 4, 웹앱만)", "현재 위치 좌표(GPS)·등록한 출발지는 분석으로 전송하지 않습니다",
                                 "IP 주소를 기록·저장하지 않으며", "_ga, _ga_XXXXXX", "Google 애널리틱스 차단 브라우저 부가기능",
                                 "juchagak.utm.v1", "var announced = '2026-12-30';", "var updated = '2026-12-30';")))
-    ok("정적: privacy.html·terms.html — 공고 2026-12-30 · 시행일 2026-12-30 표기 · legal.js?v=6.6.31",
+    ok("정적: privacy.html·terms.html — 공고 2026-12-30 · 시행일 2026-12-30 표기 · legal.js?v=6.6.32",
        "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr
-       and "legal.js?v=6.6.31" in pr and "legal.js?v=6.6.31" in tr, {})
+       and "legal.js?v=6.6.32" in pr and "legal.js?v=6.6.32" in tr, {})
     ok("정적: 기존 스위치·데이터 무변경 — REVIEW_EVENT_ENABLED=false · PLAY_PUBLIC_RELEASE=false · events_live.json 변경 0",
        "const REVIEW_EVENT_ENABLED = false;" in appjs and "const PLAY_PUBLIC_RELEASE = false;" in appjs
        and subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "data/events_live.json"], cwd=ROOT).returncode == 0, {})
@@ -274,8 +274,8 @@ def run_live(browser, url):
       ev0: (window.__jgaEvents[0] || null), events: JGA.events().map((e) => e.name),
       gtagScript: !!document.querySelector('script[data-jga-ga]'), gtagSrc: (document.querySelector('script[data-jga-ga]') || {}).src || '',
       dl: (window.dataLayer || []).length })""")
-    ok("[LIVE] v6.6.31 · JGA LIVE(G-CG581YNZ52) · gtag.js 실제 로드 · UTM instagram/launch 캡처 · 첫 이벤트 page_view",
-       st["ver"] == "v6.6.31" and st["live"] is True and st["id"] == GA_ID and st["gtagScript"] is True
+    ok("[LIVE] v6.6.32 · JGA LIVE(G-CG581YNZ52) · gtag.js 실제 로드 · UTM instagram/launch 캡처 · 첫 이벤트 page_view",
+       st["ver"] == "v6.6.32" and st["live"] is True and st["id"] == GA_ID and st["gtagScript"] is True
        and ("id=" + GA_ID) in st["gtagSrc"] and st["utm"] and st["utm"].get("source") == "instagram"
        and st["utm"].get("campaign") == "launch" and st["ev0"] and st["ev0"]["name"] == "page_view"
        and st["ev0"]["params"].get("utm_source") == "instagram" and st["ev0"]["params"].get("utm_campaign") == "launch",
@@ -353,7 +353,7 @@ def run_local(browser, base):
        and json.loads(st["ss"]).get("source") == "instagram" and json.loads(st["ss"]).get("medium") == "social"
        and json.loads(st["ss"]).get("campaign") == "launch" and json.loads(st["ss"]).get("term") == "shorts"
        and json.loads(st["ss"]).get("content") == "type9"
-       and ("id=" + GA_ID) in st["gtagScript"] and st["stubLoaded"] >= 1 and st["ver"] == "v6.6.31",
+       and ("id=" + GA_ID) in st["gtagScript"] and st["stubLoaded"] >= 1 and st["ver"] == "v6.6.32",
        {"live": st["live"], "utm": st["utm"], "ss": st["ss"], "src": st["gtagScript"], "stub": st["stubLoaded"]})
     p0 = st["first"]["params"]
     ok("[A] 첫 이벤트 page_view — UTM 5종·venue_id·deep_link=false·page_path·page_title 동봉 · sent=true",

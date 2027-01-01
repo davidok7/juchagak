@@ -171,10 +171,10 @@ def main():
            and "allow_google_signals: false" in read("analytics.js"))
 
     # ------------------------------------------------------------ HTML 페이지
-    ok("privacy.html·terms.html 시행일 2026-12-30 · 공고 2026-12-30 · legal.js?v=6.6.31 유지",
+    ok("privacy.html·terms.html 시행일 2026-12-30 · 공고 2026-12-30 · legal.js?v=6.6.32 유지",
        "개정 공고 2026-12-30 · 시행일 2026-12-30" in privacy_html
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in terms_html
-       and "legal.js?v=6.6.31" in privacy_html and "legal.js?v=6.6.31" in terms_html)
+       and "legal.js?v=6.6.32" in privacy_html and "legal.js?v=6.6.32" in terms_html)
     ok("v6.6.31: GA4 고지 시행일 = 수집 개시일(2026-12-30) — 고지 전 수집 구간 0 · 방침 12항에 즉시 시행 문구",
        "var announced = '2026-12-30';" in legal and "var updated = '2026-12-30';" in legal
        and "수집 개시일(2026-12-30)과 같은 날부터 시행" in legal)

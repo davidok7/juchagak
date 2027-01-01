@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.31';
+const VERSION = 'v6.6.32';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -77,7 +77,8 @@ const CONTROL_GAMMA = 2;
 const CONTROL_ALPHA = 0.40;
 const CONTROL_BETA = 4;
 const CONTROL_HOLD_MS = 10 * 60 * 1000;
-const JAM_BTN_HTML = '지금 막히나요? 다른 <span class="nw">입출구 · 우회</span> <span class="nw">주차장 바로 찾기</span>';
+/* v6.6.32 — 홈 v3: 버튼 하나로 동작이 읽히게 '우회 입구 · 주차장 찾기 ›'(홈 막힘 카드·내비 복귀 배너 공용) */
+const JAM_BTN_HTML = '우회 입구 · 주차장 찾기 <span class="jnGo" aria-hidden="true">›</span>';
 
 const state = {
   venId: 'olpark',
@@ -893,6 +894,18 @@ function nowParkingMeta(v, st) {
   const remain = Math.max(0, cap - parked);
   return `현재 주차 약 ${parked.toLocaleString()} / ${cap.toLocaleString()}대 (${pct}%) · <strong>빈자리 약 ${remain.toLocaleString()}대</strong> <span class="estTag">(예측)</span>`;
 }
+/* v6.6.32 — 신호등 아래 meta 줄 맨 앞에 요금 한 줄(mapdata.js price.main)을 붙입니다.
+   거점마다 mapdata.js의 짧은 요금(price.main)을 쓰고, 없으면 공개 요금 문구의 첫 항목을 쓰며
+   확인된 금액이 없으면 아무것도 붙이지 않습니다(다른 거점 값을 빌려오지 않음). */
+function feeRateShort(v) {
+  const p = (mven(v) || {}).price || {};
+  return String(p.main || v.fee || '').split('·')[0].trim();
+}
+function withFee(v, meta) {
+  if (!meta) return '';
+  const f = feeRateShort(v);
+  return f ? `<b class="vFee">${escH(f)}</b> · ${meta}` : meta;
+}
 
 function computeVerdict(v, date) {
   const st = statusNow(v, date);
@@ -902,7 +915,7 @@ function computeVerdict(v, date) {
 
   if (st.blocked) {
     return { tone: 'blocked', word: '주차 불가', basis: 'now', line: `${st.blocked.start} 공연 · 주차장 전면 통대관`,
-      meta: '우회 주차장으로 안내할게요', arrive: null };
+      meta: withFee(v, '우회 주차장으로 안내할게요'), arrive: null };
   }
 
   const pk = st.peak, pkLv = st.peakLevel;
@@ -931,7 +944,7 @@ function computeVerdict(v, date) {
     }
     return { tone: baseLv.tone, word, basis: 'pre', head,
       basisNote: `${pre.openText} 개장 전 · 예측 기준`,
-      line: bits.join(' · '), meta: mbits.join(' · '), arrive };
+      line: bits.join(' · '), meta: withFee(v, mbits.join(' · ')), arrive };
   }
 
   /* 오늘: 지금 상태(실시간 기준)와 오늘 피크 예측(권고형)을 분리합니다 */
@@ -943,11 +956,11 @@ function computeVerdict(v, date) {
     else if (pkLv.k === 2) line = `오늘 ${hhmm(pk.h * 60)} 피크 예상(${pk.pct}%${t}) · 여유롭게 도착할 수 있어요`;
     else line = `오늘 최고 ${hhmm(pk.h * 60)} ${pk.pct}%${st.live ? '' : ' <span class="estTag">(예측)</span>'} · 하루 종일 여유로워요`;
     return { tone: curLv.tone, word: levelWord(curLv), basis: st.live ? 'now' : 'pred',
-      line, meta: nowParkingMeta(v, st), arrive };
+      line, meta: withFee(v, nowParkingMeta(v, st)), arrive };
   }
 
   /* 다른 날짜: 그날의 피크 예측 기준 */
-  const metaFuture = `최고 ${pk.pct}% (${hhmm(pk.h * 60)}) · 예상`;
+  const metaFuture = withFee(v, `최고 ${pk.pct}% (${hhmm(pk.h * 60)}) · 예상`);
   if (pkLv.k === 4) {
     return { tone: 'bad', word: '만차', basis: 'peak',
       line: `${hhmm(arrive)} 이전 도착 권장 · 이후 만차 예상`, meta: metaFuture, arrive };
@@ -1153,7 +1166,7 @@ function navButtons(name, lat, lng, opts) {
 
 /* ============================================================ v6.6 우회 분산
    - 내비 직전 안내 시트 + 오늘 그만 보기
-   - 돌아왔을 때 원탭 [지금 막히나요? 다른 입출구 · 우회 주차장 바로 찾기]
+   - 돌아왔을 때 원탭 [우회 입구 · 주차장 찾기]
    - 거점·입출구 클릭만 익명 집계(개인 식별 정보 0) + localStorage 폴백
    - 일행에게 공유하기(OS 공유창 · 클립보드+텔레그램 폴백) */
 function safeJsonGet(key, fallback) {
@@ -1571,7 +1584,7 @@ function openNavGuide(a) {
   modalOpen('navGuideModal', `
     <div class="ngTop"><span class="ngTag">내비 열기 전에</span></div>
     <h2 class="ngTitle">도착 전, 이것만 기억해 주세요</h2>
-    <p class="ngBody">도착 전이나 도착해서 입구가 막히면 주차각을 다시 열어 <b>[다른 입출구 · 우회 주차장 바로 찾기]</b>를 눌러 주세요.<br>덜 붐비는 후보 주차장 우선으로 안내해 드려요.</p>
+    <p class="ngBody">도착 전이나 도착해서 입구가 막히면 주차각을 다시 열어 <b>[우회 입구 · 주차장 찾기]</b>를 눌러 주세요.<br>덜 붐비는 후보 주차장 우선으로 안내해 드려요.</p>
     <label class="ngSkip"><input type="checkbox" id="ngSkipToday" /> <span>오늘 그만 보기</span></label>
     <div class="ngAct">
       <button class="cta wide" type="button" data-mact="nav-go" data-nav-provider="${escH(state.pendingNav.label)}">확인 · 내비 열기</button>
@@ -1681,26 +1694,29 @@ function quickNavHTML(v) {
   return `<section class="quickNav${det ? ' switched' : ''}" aria-label="내비 바로 연결 — 지금 안내 중인 진입 입구">
     <div class="qnHead">
       <span class="qnKick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c6 0 5-14 11-14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="5" r="2.6" fill="currentColor"/><circle cx="5" cy="19" r="2.6" fill="currentColor"/></svg>내비 바로 연결</span>
-      <em class="qnTo" title="${escH(nav.pair)}">${det ? '우회 전환 · ' : '목적지 '}${escH(shortTo)}</em>
+      <em class="qnTo" title="${escH(nav.pair)}">${det ? '우회 전환 · ' : ''}${escH(shortTo)}</em>
     </div>
-    <p class="qnWhy"><b>행사장 입구에서 제일 가깝고 덜 막히는</b> <span class="nw">주차장·입출구로 연결</span></p>
+    <p class="qnWhy">혼잡 분산 기준 입구 연결</p>
     ${navButtons(nav.name, nav.lat, nav.lng, { home: true })}
   </section>`;
 }
 
+/* v6.6.32 — 우회 카드 아래 기준 줄: 지금 안내 중인 "입구 · 주차장"을 '동2문 · P2'처럼 짧게 */
+function jamBaseShort(v, plan) {
+  const g = String(plan.gateLabel || '').trim();
+  const l = String(plan.lotLabel || '').replace(v.name, ' ').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (l && (!g || l.includes(g))) return l;   /* '남3문 주차장'처럼 입구 이름이 이미 들어 있으면 한 번만 */
+  return [g, l].filter(Boolean).join(' · ') || String(plan.short || plan.pair || '').trim();
+}
 /* --- 홈·상세의 상시 버튼 (v6.6.19 — 홈에서는 한 단계 낮은 보조 액션) --- */
 function blockedNowHTML(v, inHero) {
   const det = getActiveDetour(v);
   const cur = activeEntryPlan(v);
-  const badge = det ? `👥 ${ANON_APPLIED_TEXT}` : ANON_IDLE_TEXT;
+  const base = jamBaseShort(v, cur);
   return `<section class="jamNowCard${inHero ? ' inHero' : ''}${det ? ' switched' : ''}" aria-label="입구가 막힐 때 우회 찾기">
-    <div class="jamTop">
-      <span class="jamLive"><i></i>막힘 제보 · 익명</span>
-      <span class="jamBadge${det ? ' on' : ''}" data-anon-venue="${v.id}" data-anon-applied="${det ? '1' : '0'}">${escH(badge)}</span>
-    </div>
     <button class="jamBig" type="button" data-act="blockednow">${JAM_BTN_HTML}</button>
     <div class="jamMeta">
-      <span class="jamCur">${det ? '지금 안내' : '기본 추천'} · <b>${escH(cur.pair)}</b></span>
+      <span class="jamCur"><span class="jamBase">${det ? '지금 안내' : '기준'}: <b>${escH(base)}</b></span><span class="jamAnon"> · 익명 분산 집계</span></span>
       ${det ? '<button class="jamReset" type="button" data-act="resetdetour">원래 추천으로</button>' : ''}
     </div>
   </section>`;
@@ -2573,9 +2589,8 @@ function homeHTML(v) {
   ${filterBar(list)}
 
   <section class="pick" style="margin-top:0">
-    <div class="secHead"><h2>어디 가나요?</h2>
-      <span class="secTag">좌우로 넘겨 보세요</span></div>
-    <div class="rail" id="venueRail" role="group" aria-label="거점 선택">${venueChips(list, v)}</div>
+    <div class="secHead"><h2>어디 가나요?</h2></div>
+    <div class="rail" id="venueRail" role="group" aria-label="거점 선택 — 좌우로 넘겨 고르세요">${venueChips(list, v)}</div>
     ${list.length ? '' : `<div class="emptyBox" style="margin:8px 0 4px">이 조합에 해당하는 거점이 없습니다. <b>${v.name}</b> 화면을 그대로 보여드릴게요.<br>
       <button class="more wide" type="button" data-act="resetfilter" style="margin-top:8px">전체 거점 보기</button></div>`}
   </section>
@@ -2595,7 +2610,6 @@ function homeHTML(v) {
     <div class="heroPhoto" style="background:linear-gradient(140deg,#9fb4c6,#dbe6ee)">
       <img src="${a.hero}" alt="${v.name} 사진" onerror="this.remove()" />
       <div class="shade"></div>
-      <span class="lvlBadge"><i style="background:${toneColor(ver.tone)}"></i><b>${verdictHead(ver)}</b></span>
       ${favStarBtn(v.id, 'heroFav', v.name)}
       <div class="heroTitle">
         <h1>${v.name}</h1>
@@ -3016,7 +3030,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.31//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.32//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',

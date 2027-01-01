@@ -246,6 +246,8 @@ button{font-family:var(--font)}
 /* '(예측)' 괄호·단어 중간 줄바꿈 방지 — 한 단어로 유지 */
 .estTag{white-space:nowrap}
 .vMeta strong{color:var(--ink); font-weight:800; letter-spacing:-.01em}
+/* v6.6.32 — 신호등 아래 meta 줄 맨 앞 요금 한 줄(예: 10분 600원) */
+.vMeta .vFee{color:var(--ink); font-weight:800; letter-spacing:-.01em; white-space:nowrap}
 .vFallback{margin-top:7px; padding:5px 7px; border-radius:10px; background:var(--soft); color:var(--ink2);
   font-size:10px; font-weight:700; letter-spacing:-.03em; line-height:1.45; word-break:keep-all}
 .heroCard.noLive .heroPhoto{height:112px}
@@ -1689,16 +1691,18 @@ a.cta.ghost{border:1px solid #E9EFF4}
   display:block; width:100%; min-height:58px; padding:10px 14px; border:0; border-radius:16px;
   background:linear-gradient(135deg,#25DCCB 0%,#0FB5A6 100%); color:#05262B;
   font-family:var(--font); font-size:14px; font-weight:900; letter-spacing:-.035em; line-height:1.36;
-  word-break:keep-all; text-wrap:balance; text-align:center; cursor:pointer;
+  white-space:nowrap; word-break:keep-all; text-wrap:balance; text-align:center; cursor:pointer;
   box-shadow:0 8px 20px rgba(15,181,166,.26);
 }
 .jamBig .nw{white-space:nowrap}
+.jamBig .jnGo{display:inline-block; margin-left:1px; font-size:1.08em; line-height:1; transform:translateY(-.02em)}
 .jamBig:active{transform:scale(.985)}
 .jamBig:focus-visible{outline:2px solid #fff; outline-offset:2px}
-.jamMeta{display:flex; align-items:center; gap:5px; flex-wrap:nowrap; margin-top:8px}
-.jamCur{flex:1 1 auto; min-width:0; font-size:10.5px; font-weight:600; color:#B7CDD9; letter-spacing:-.015em;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.jamMeta{display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:nowrap; margin-top:8px}
+.jamCur{display:inline-flex; align-items:baseline; flex:0 1 auto; min-width:0; font-size:10.5px; font-weight:600; color:#B7CDD9; letter-spacing:-.015em}
 .jamCur b{color:#fff; font-weight:800}
+.jamBase{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.jamAnon{flex:0 0 auto; white-space:nowrap}
 .jamReset,.jamShare{
   flex:0 0 auto; height:30px; padding:0 9px; border-radius:999px;
   border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.11); color:#fff;
