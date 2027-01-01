@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.32';
+const VERSION = 'v6.6.33';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -154,7 +154,7 @@ const CONTACT_LABEL = 'Contact Us';
    '사전예약'을 카드 제목·혜택 맨 앞에 크게, 가격은 연간 패스 기준(연 12,900원→9,000원 예상).
    v6.6.16 — 테스터 초대 페이지(test/)의 옛 '20명 한정' 문구를 뺄 때 함께 올린 버전.
    v6.6.17 — 동행자 공유 카드('우리 몇 시에 만나?') · 출발 D-1 알림(.ics) 접근성 · 익명 클릭 카운트 추가.
-   v6.6.18 — '네, 닫아 주세요'가 앱 안 이전 화면(#/map 등)을 다시 열던 버그 수정(히스토리 칸 번호 i로 문서 전체를 건너뛰어 나가기).
+   v6.6.18 — 종료 확인 버튼이 앱 안 이전 화면(#/map 등)을 다시 열던 버그 수정(히스토리 칸 번호 i로 문서 전체를 건너뛰어 나가기).
    v6.6.19 — 제미나이 재검수 TOP 4(심야·개장 전 상태 문구 정합성 · 홈 CTA 위계 · 사전예약 모달 2줄 압축 · 종료 안내 순화) + 공유 문구 카카오맵 긴 URL 제거.
    v6.6.20 — 공유 딥링크(?v=<venue>&lot=<lot> → 해당 거점·주차장 선택/강조 + 내비 3종) + Play 공개 전환 스위치(PLAY_PUBLIC_RELEASE).
    v6.6.21 — '지금 기능은 계속 무료 · 추가 기능만 PRO' 를 PRO 사전예약 카드·모달 첫머리에 명시 + 홈 '막힘 제보·익명' 카드·버튼을 v6.6.18 진한 네이비 + 민트 그라데이션으로 복원(중복 '일행에게 공유하기'는 뺀 상태 유지).
@@ -2414,12 +2414,16 @@ function parseHash() {
   return { route: ROUTES[route] ? route : 'home', arg };
 }
 function onRoute() {
-  if (leavingApp) return;   /* v6.6.23 — 종료 처리 중(history.go 되돌림)에는 라우트 재렌더·가드 재장전 금지 */
+  if (exitSuppressRoute) {
+    /* v6.6.33 — 종료 창 시작 때 내부 히스토리 칸을 접으며 생긴 hashchange 1회는 화면 그대로 무시 */
+    exitSuppressRoute = false;
+    if (parseHash().route === state.route) return;
+  }
   const prev = state.depth;
   const prevRoute = state.route;
   const { route, arg } = parseHash();
-  /* v6.6.23 — 다른 화면으로 이동하면 종료 해제 표식을 풀어 홈 가드가 정상 동작하게 합니다 */
-  exitReleased = false;
+  /* v6.6.33 — 다른 화면으로 이동하면 종료 창을 닫고 홈 가드가 정상 동작하게 합니다 */
+  cancelExitWindow();
   if (route === 'venue' && arg) {
     const vid = decodeURIComponent(arg);
     if (VENUES.some((x) => x.id === vid)) state.venId = vid;
@@ -3030,7 +3034,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.32//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.33//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3119,15 +3123,22 @@ function notifyJamSwitch(v, cand) {
    그 칸을 조용히 되돌려(popstate 무시) 히스토리가 꼬이지 않게 합니다. */
 const overlayStack = [];   /* [{ key: 'modal'|'sheet'|'drawer', id }] — 열린 순서 */
 let overlaySilentPops = 0; /* UI 닫기로 생긴 history.back() — popstate에서 1회 무시 */
-let leavingApp = false;    /* '네, 닫아 주세요'로 앱을 나가는 중 — 가드 재장전 금지 */
-/* v6.6.23 — '네, 닫아 주세요' 뒤 진입 전 페이지가 없어 이 문서에 남은 경우(새 탭·홈 화면 추가·TWA):
-   홈 가드를 절대 다시 걸지 않고 다음 뒤로가기 1회를 OS에 넘깁니다(무한 루프 제거).
-   exitReleased 는 다른 라우트로 이동하면(onRoute) 스스로 풀려 정상 흐름에서는 다시 가드가 걸립니다. */
-let exitReleased = false;
-let exitAttempt = 0;       /* 종료 시도 토큰 — bfcache 복원 등으로 늦게 깨어난 타이머 무시 */
 let leftDocument = false;  /* pagehide 발생 = 이전 페이지로 실제 이탈 */
+/* v6.6.33 — 홈 뒤로가기: 차단형 종료 확인 모달 대신 비차단 토스트 + 2.5초 종료 창.
+   · 1번째 뒤로가기: 홈 가드를 풀고(exitReleased) 기준 칸(i:0)으로 내려와 토스트를 띄웁니다.
+   · 2.5초 안의 2번째 뒤로가기: 가로채지 않고 OS/브라우저가 앱을 닫거나 이전 페이지로 나갑니다.
+   · 2.5초가 지나면(홈·오버레이 없음·문서 활성 상태일 때만) 홈 가드를 조용히 다시 겁니다. */
+const EXIT_TOAST_MSG = '뒤로가기를 한 번 더 누르면 종료됩니다';
+const EXIT_WINDOW_MS = 2500;
+let exitReleased = false;      /* 종료 창 열림 — 홈 가드 풀림(다음 뒤로가기는 OS로) */
+let exitWindowUntil = 0;       /* 종료 창 마감 시각(ms) */
+let exitWindowT = 0;           /* 재무장 타이머 */
+let exitWindowToken = 0;       /* 늦게 깨어난 타이머 무시용 토큰 */
+let exitNormalizing = false;   /* 종료 창 시작 시 내부 히스토리 칸을 기준 칸(i:0)으로 접는 중 */
+let exitCollapseHash = '';     /* 접기 직전 해시 — 접기 뒤 hashchange 발생 여부 판정 */
+let exitSuppressRoute = false; /* 접기로 생긴 hashchange 1회 무시 */
 /* v6.6.18 — 이 문서 안에서 쌓은 히스토리 칸 번호(0-기준). 모든 항목 state 에 i 로 심습니다.
-   '네, 닫아 주세요' 때 같은 문서의 이전 화면(#/map 등)·가드·오버레이를 모두 건너뛰어
+   종료 확인 때 같은 문서의 이전 화면(#/map 등)·가드·오버레이를 모두 건너뛰어
    '앱 진입 전 페이지'로만 나가도록, 닫을 때 이 문서의 칸 수(i+1)를 한 번에 되돌립니다.
    (같은 문서 안 해시 이동은 popstate 로 조용히 되돌아가므로 앱 화면이 다시 열리지 않습니다.) */
 let docIdx = 0;
@@ -3187,7 +3198,7 @@ function closeOverlayDom(key) {
   else if (key === 'menu') hideMenuDom();
 }
 
-/* 홈 기본 화면 가드 — 뒤로가기 1회는 앱 밖으로 나가지 않고 '앱을 닫을까요?' 확인을 띄웁니다 */
+/* 홈 기본 화면 가드 — 뒤로가기 1회는 앱 밖으로 나가지 않고 비차단 토스트('뒤로가기를 한 번 더…')를 띄웁니다 */
 function pushHomeGuard() {
   histPush({ hg: 'guard' });
 }
@@ -3203,29 +3214,90 @@ function markRouteEntry() {
 }
 function maybeArmHomeGuard() {
   if (state.route !== 'home') return;
+  if (exitReleased) return;   /* v6.6.33 — 종료 창 동안에는 가드를 다시 걸지 않음(2번째 뒤로가기는 OS로) */
   if (history.state && history.state.hg === 'guard') return;
   pushHomeGuard();
+}
+/* v6.6.33 — 홈에서 뒤로가기 1회: 가드 대신 2.5초 종료 창 + 토스트.
+   이 문서 안에 내부 칸(예: 홈→지도→홈)이 남아 있으면 기준 칸(i:0)으로 조용히 접어
+   2번째 뒤로가기가 #/map 같은 내부 화면을 다시 열지 않고 문서 밖으로 나가게 합니다. */
+function beginExitWindow() {
+  exitWindowToken++;
+  exitReleased = true;
+  exitWindowUntil = Date.now() + EXIT_WINDOW_MS;
+  if (exitWindowT) clearTimeout(exitWindowT);
+  const token = exitWindowToken;
+  exitWindowT = setTimeout(() => {
+    exitWindowT = 0;
+    if (token !== exitWindowToken) return;
+    maybeRearmHomeGuard();
+  }, EXIT_WINDOW_MS);
+  toast(EXIT_TOAST_MSG, EXIT_WINDOW_MS + 150);
+  collapseHistoryToBase();
+}
+function collapseHistoryToBase() {
+  const cur = histIdxOf(history.state);
+  const steps = cur == null ? docIdx : cur;
+  if (steps <= 0) return;           /* 이미 기준 칸(i:0) — 다음 뒤로가기가 곧장 문서 밖으로 */
+  exitCollapseHash = location.hash;
+  exitNormalizing = true;
+  try { history.go(-steps); } catch (e) { exitNormalizing = false; exitCollapseHash = ''; }
+}
+/* 종료 창이 끝났을 때만 — 홈·오버레이 없음·문서 활성 상태를 모두 확인하고 홈 가드를 다시 겁니다 */
+function maybeRearmHomeGuard() {
+  if (!exitReleased || exitNormalizing) return;
+  if (Date.now() < exitWindowUntil) return;      /* 아직 창 안 — 마감 타이머가 다시 확인 */
+  if (state.route !== 'home' || overlayStack.length) return;
+  if (leftDocument) return;
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  exitReleased = false;
+  exitWindowUntil = 0;
+  exitWindowToken++;
+  if (exitWindowT) { clearTimeout(exitWindowT); exitWindowT = 0; }
+  if (history.state && history.state.hg === 'guard') return;
+  pushHomeGuard();
+}
+function cancelExitWindow() {
+  exitWindowToken++;
+  if (exitWindowT) { clearTimeout(exitWindowT); exitWindowT = 0; }
+  exitWindowUntil = 0;
+  exitNormalizing = false;
+  exitCollapseHash = '';
+  exitSuppressRoute = false;
+  exitReleased = false;
 }
 function onOverlayPopState() {
   const hi = histIdxOf(history.state);
   if (hi != null) docIdx = hi;   /* v6.6.18 — 되돌아온 칸 번호에 맞춥니다 */
-  if (overlaySilentPops > 0) { overlaySilentPops--; return; }
-  if (leavingApp) return;
-  if (exitReleased) return;   /* v6.6.23 — '네, 닫아 주세요'로 가드가 풀린 뒤에는 확인 모달·가드 재장전 금지(다음 뒤로가기는 OS로) */
-  /* location.hash 변경(라우트 이동)도 popstate 를 함께 발생시킵니다 — 이때 새 항목 state 는 null.
-     우리가 state(hg)를 심어 둔 항목(가드·오버레이·라우트)으로 돌아온 경우만 처리합니다. */
-  if (!history.state || !history.state.hg) return;
+  if (overlaySilentPops > 0) {
+    overlaySilentPops--;
+    maybeRearmHomeGuard();       /* v6.6.33 — 오버레이를 UI로 닫았을 때 창이 이미 지났으면 재무장 */
+    return;
+  }
+  if (exitNormalizing) {         /* v6.6.33 — 종료 창: 내부 칸을 건너뛰어 기준 칸(i:0)에 도착 */
+    exitNormalizing = false;
+    const hashChanged = location.hash !== exitCollapseHash;
+    exitCollapseHash = '';
+    docIdx = 0;
+    try { history.replaceState({ hg: 'route', i: 0 }, '', '#/home'); } catch (e) { /* noop */ }
+    if (hashChanged) exitSuppressRoute = true;
+    return;
+  }
   if (overlayStack.length) {
     /* 가장 위에 열린 오버레이 하나만 닫고 현재 화면·라우트는 그대로 둡니다 */
     const rec = overlayStack.pop();
     closeOverlayDom(rec.key);
+    maybeRearmHomeGuard();       /* v6.6.33 — 오버레이가 닫혔으니 창이 이미 지났으면 재무장 */
     return;
   }
-  /* 홈에서 가드가 소비되면 곧바로 다시 걸고 종료 확인을 띄웁니다.
+  if (exitReleased) return;      /* v6.6.33 — 종료 창 안의 2번째 뒤로가기는 가로채지 않고 OS/브라우저에 맡깁니다 */
+  /* location.hash 변경(라우트 이동)도 popstate 를 함께 발생시킵니다 — 이때 새 항목 state 는 null.
+     우리가 state(hg)를 심어 둔 항목(가드·오버레이·라우트)으로 돌아온 경우만 처리합니다. */
+  if (!history.state || !history.state.hg) return;
+  /* 홈에서 가드가 소비되면 = 홈 화면에서 뒤로가기 1회 → 종료 창 + 토스트.
      (다른 화면에서 가드 항목으로 되돌아온 경우는 history.state.hg==='guard' 이므로 제외) */
-  if (state.route === 'home' && !(history.state && history.state.hg === 'guard')) {
-    pushHomeGuard();
-    openExitConfirm();
+  if (state.route === 'home' && history.state.hg !== 'guard') {
+    beginExitWindow();
   }
 }
 
@@ -3268,75 +3340,19 @@ function modalClose() {
   historyPopOverlay('modal');
 }
 
-/* 홈에서 뒤로가기 — 앱 닫기 확인 */
-function openExitConfirm() {
-  modalOpen('exitModal', `
-    <div class="mdHead"><span class="mdTag">나가기</span><h2>앱을 닫을까요?</h2></div>
-    <p class="mdLead">지금 보시던 주차 안내 화면에서 나가게 됩니다.</p>
-    <div class="ngAct">
-      <button class="cta wide" type="button" data-mact="exit-yes">네, 닫아 주세요</button>
-      <button class="cta ghost wide" type="button" data-mact="exit-no">아니요, 계속 보기</button>
-    </div>
-  `, '앱 닫기 확인');
-}
-/* v6.6.23 — '네, 닫아 주세요' 종료 흐름(안드로이드·모바일 웹 표준).
-   ① leavingApp=true 먼저 설정 + 확인 모달은 removeModalDom(true)로 즉시 제거(.closing 170ms 타이밍 충돌 없음)
-   ② window.close() 시도 → 안 닫히면 이 문서에서 쌓은 칸을 전부 되돌려(history.go(-steps)) 진입 전 페이지로 이탈
-   ③ 진입 전 페이지가 없어 이 문서에 남으면: 홈 가드를 다시 걸지 않고 첫 칸(i:0)으로 돌아가
-      exitReleased 표식만 남겨 — 다음 뒤로가기 1회는 OS가 앱을 닫습니다. 차단형 안내 모달 대신 토스트 1회. */
-const EXIT_RELEASED_MSG = '한 번 더 뒤로가기를 누르면 닫혀요';
-function closeExitAndLeave() {
-  leavingApp = true;
-  const token = ++exitAttempt;
-  removeModalDom(true);          /* 확인 모달 즉시 제거 — 닫힘 슬라이드(.closing 170ms) 대기 없음 */
-  dropOverlayRecord('modal');    /* 오버레이 칸은 history.go 로 함께 되돌리므로 기록만 정리 */
-  setTimeout(() => {
-    if (token !== exitAttempt) return;
-    try { window.close(); } catch (e) { /* noop */ }
-    setTimeout(() => {
-      if (token !== exitAttempt) return;
-      try { if (window.closed) return; } catch (e) { /* noop */ }
-      /* 일반 탭은 window.close()가 막힙니다. 같은 문서 안에서 쌓은 칸(#/map 같은 이전 화면·가드·오버레이)으로는
-         절대 되돌아가지 않고, 이 문서의 칸을 전부 건너뛰어 '앱 진입 전 페이지'로만 나갑니다(i+1 칸).
-         그 페이지가 없으면 history.go 는 아무 일도 하지 않고 이 문서에 그대로 남습니다(Chromium). */
-      const cur = histIdxOf(history.state);
-      const idx = cur == null ? docIdx : cur;
-      const steps = idx + 1;
-      try { history.go(-steps); } catch (e) { /* noop */ }
-      setTimeout(() => {
-        if (token !== exitAttempt || leftDocument) return;
-        /* 아직 이 문서 = 진입 전 페이지가 없는 환경(새 탭·홈 화면 추가·TWA).
-           이 문서의 첫 칸(i:0)까지 되돌아간 뒤, 가드를 풀고 exitReleased 표식만 남깁니다. */
-        const cur2 = histIdxOf(history.state);
-        const toFirst = cur2 == null ? docIdx : cur2;
-        if (toFirst > 0) {
-          try { history.go(-toFirst); } catch (e) { /* noop */ }
-          setTimeout(() => finishExitReleased(token), 140);
-        } else {
-          finishExitReleased(token);
-        }
-      }, 300);
-    }, 120);
-  }, 40);
-}
-function finishExitReleased(token) {
-  if (token !== exitAttempt) return;
-  /* 스택을 늘리지 않는 replaceState — 홈 가드 없음, 다음 뒤로가기는 OS가 처리 */
-  try { history.replaceState({ hg: 'route', i: 0, exitReleased: true }, '', '#/home'); } catch (e) { /* noop */ }
-  docIdx = 0;
-  exitReleased = true;
-  leavingApp = false;
-  toast(EXIT_RELEASED_MSG);      /* 간단·비차단 안내 1회(차단형 모달 없음) */
-}
-
-/* 아주 짧은 안내 — 시스템 팝업이 없는 화면(미니앱)에서도 보이도록 화면 안 토스트로 알립니다 */
-function toast(msg) {
+/* 아주 짧은 안내 — 시스템 팝업이 없는 화면(미니앱)에서도 보이도록 화면 안 토스트로 알립니다.
+   v6.6.33 — 이전 토스트가 겹치지 않게 치우고, 표시 시간(ms)을 지정할 수 있게 합니다. */
+function toast(msg, ms) {
+  $$('.toast').forEach((old) => old.remove());
   const t = document.createElement('div');
   t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.setAttribute('aria-live', 'polite');
   t.textContent = msg;
   document.body.appendChild(t);
+  const hold = ms > 0 ? ms : 2400;
   setTimeout(() => t.classList.add('on'), 20);
-  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 2400);
+  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, hold);
 }
 
 /* ③ 출발지 — 우리 집 등록 카드와 거리 원탭 */
@@ -5490,8 +5506,6 @@ function boot() {
     }
     if (k === 'intro-later') { markIntro(); modalClose(); return; }
     if (k === 'reset-yes') { resetSavedData(); return; }
-    if (k === 'exit-no') { modalClose(); return; }            /* 가드 히스토리는 그대로 유지 */
-    if (k === 'exit-yes') { closeExitAndLeave(); return; }
     if (k === 'date-go') { jumpToDate(($('#dpDate') || {}).value); return; }
     if (k === 'date-jump') { jumpToDate(a.dataset.d); return; }
     if (k === 'date-ics') { makeAlarm(a.dataset.d, a.dataset.i, false); return; }
@@ -5598,7 +5612,11 @@ function boot() {
   window.addEventListener('pagehide', () => { leftDocument = true; });
   window.addEventListener('pageshow', (e) => {
     leftDocument = false;
-    if (e && e.persisted) { exitAttempt++; leavingApp = false; }
+    /* v6.6.33 — bfcache 복원: 종료 창을 닫고, 홈이면 가드를 다시 걸어 다음 뒤로가기에 토스트 */
+    if (e && e.persisted) {
+      cancelExitWindow();
+      if (state.route === 'home' && !overlayStack.length) maybeArmHomeGuard();
+    }
   });
   /* v6.6.22 — 스크롤 상태에 따른 헤더 유리 깊이(.is-scrolled) */
   const viewScrollEl = $('#view');
@@ -5654,6 +5672,7 @@ function boot() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      maybeRearmHomeGuard();   /* v6.6.33 — 숨은 동안 종료 창이 지났으면 홈 가드를 다시 겁니다 */
       syncReviewBanner();   /* 24시간 숨김 만료·기간 종료를 다시 확인 */
       const na = currentNavAway();
       if (na && na.venueId === venue().id && (state.route === 'home' || state.route === 'venue')) {

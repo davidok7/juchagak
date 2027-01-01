@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.32 검증 — 홈 v3 UI 간결화 (2027-01-01)
+"""주차각 v6.6.33 검증 — 홈 v3 UI 간결화 (2027-01-01)
 
 승인 시안 `scratch/juchagak-ui-preview/compare_before_after_v3.png` 반영 확인
   ① 홈 거점 레일 위 「좌우로 넘겨 보세요」 문구 제거 (레일 aria-label 유지)
@@ -8,17 +8,17 @@
   ④ 내비 카드 설명 「혼잡 분산 기준 입구 연결」 · 오른쪽 제목에서 「목적지 」 접두 제거
   ⑤ 우회 카드 — 상단 「막힘 제보 · 익명 / 익명 클릭 수만…」 줄 제거 · 버튼 「우회 입구 · 주차장 찾기 ›」
      · 아래 한 줄 「기준: {입구} · {주차장} · 익명 분산 집계」 · 1줄 유지 · 우회 전환 시 「지금 안내: …」 + 「원래 추천으로」
-  ⑥ 버전·캐시 6.6.32 일괄 (analytics·법적 고지·후기 배너·data/events_live.json 무변경)
+  ⑥ 버전·캐시 6.6.33 일괄 (analytics·법적 고지·후기 배너·data/events_live.json 무변경)
 
 확인 항목
-  · 정적: 버전 6.6.32 일괄 · 문구·구조 · 하드코딩 0 · CSS · node --check
+  · 정적: 버전 6.6.33 일괄 · 문구·구조 · 하드코딩 0 · CSS · node --check
   · 실브라우저(로컬, 외부 요청 스텁 격리):
       - 390×844 · 360×780 (낮) · 390×844 (밤): 겹침 0 · 가로 넘침 0 · 1줄 유지 · 첫 화면(막힘 카드/기준 줄) 들어옴 · 캡처
       - 8개 거점 전환: 요금이 거점별로 다름 · 실시간(올림픽공원)=실측 + 기준 / 예측 거점=(예측) · 기준 줄에 입구·주차장
       - 우회 전환: 「지금 안내: …」 + 「원래 추천으로」 → 되돌리기 → 「기준: …」
       - 내비 열기 전 안내 시트: 새 버튼 이름과 같은 문구
       - 내비 복귀 배너(data-rcc=now): 새 버튼 이름
-  · [--live] 실배포 390·360 캡처 + 같은 확인 (v6.6.32 · 문구 · 겹침 0)
+  · [--live] 실배포 390·360 캡처 + 같은 확인 (v6.6.33 · 문구 · 겹침 0)
 
 실행
   python3 tools/verify_v6632_home_v3.py
@@ -151,13 +151,13 @@ def static_checks():
     read = lambda f: open(os.path.join(ROOT, f), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, f)) else ""
     idx, appjs, sw, man, css = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest"), read("style.css")
     pr, tr, an, legal = read("privacy.html"), read("terms.html"), read("analytics.js"), read("legal.js")
-    ok("정적: 버전·캐시 6.6.32 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.32", "legal.js?v=6.6.32", "analytics.js?v=6.6.32", "app.js?v=6.6.32",
-                              "sw.js?v=6.6.32", "manifest.webmanifest?v=6.6.32"))
-       and "const VERSION = 'juchagak-6.6.32';" in sw and '"version": "6.6.32"' in man
-       and "const VERSION = 'v6.6.32';" in appjs and "PRODID:-//juchagak//v6.6.32//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.32 · 시행일 2026-12-30 그대로",
-       "legal.js?v=6.6.32" in pr and "legal.js?v=6.6.32" in tr
+    ok("정적: 버전·캐시 6.6.33 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.33", "legal.js?v=6.6.33", "analytics.js?v=6.6.33", "app.js?v=6.6.33",
+                              "sw.js?v=6.6.33", "manifest.webmanifest?v=6.6.33"))
+       and "const VERSION = 'juchagak-6.6.33';" in sw and '"version": "6.6.33"' in man
+       and "const VERSION = 'v6.6.33';" in appjs and "PRODID:-//juchagak//v6.6.33//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.33 · 시행일 2026-12-30 그대로",
+       "legal.js?v=6.6.33" in pr and "legal.js?v=6.6.33" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr)
     ok("정적: analytics.js·법적 고지 시행일·후기 배너 가드 무변경 (GA4 G-CG581YNZ52 · announced/updated 2026-12-30 · REVIEW_EVENT_ENABLED=false)",
        "var GA4_MEASUREMENT_ID = 'G-CG581YNZ52';" in an

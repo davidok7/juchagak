@@ -1659,12 +1659,12 @@ a.cta.ghost{border:1px solid #E9EFF4}
   font-family:var(--font); font-size:11px; font-weight:700; color:var(--ink3); cursor:pointer;
 }
 
-/* 짧은 안내 토스트 */
+/* 짧은 안내 토스트 — v6.6.33: 버튼 위에서도 또렷하게 읽히도록 불투명 다크 슬레이트 + 흰 글씨 */
 .toast{
   position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,8px);
-  z-index:130; max-width:86vw; padding:10px 14px; border-radius:13px;
-  background:rgba(13,27,42,.93); color:#fff; font-family:var(--font);
-  font-size:12px; font-weight:700; line-height:1.45; text-align:center; word-break:keep-all;
+  z-index:130; width:max-content; max-width:86vw; padding:11px 16px; border-radius:13px;
+  background:#0d1b2a; color:#fff; font-family:var(--font);
+  font-size:13px; font-weight:700; line-height:1.45; text-align:center; word-break:keep-all;
   opacity:0; transition:opacity .2s, transform .2s; pointer-events:none;
 }
 .toast.on{opacity:1; transform:translate(-50%,0)}
@@ -2561,16 +2561,16 @@ body.hasReturnCue .scroll{padding-bottom:calc(150px + env(safe-area-inset-bottom
 }
 @keyframes riseIn{from{transform:translateY(8px); opacity:0} to{transform:none; opacity:1}}
 
-/* 토스트 — 팝-인/아웃 + 다크 유리 */
+/* 토스트 — 팝-인/아웃 · v6.6.33 불투명 다크 슬레이트(흰 글씨)로 버튼 위에서도 선명하게 */
 .toast{
   bottom:calc(88px + env(safe-area-inset-bottom));
   transform:translate(-50%,10px) scale(.94);
-  background:rgba(13,27,42,.86); border:1px solid rgba(255,255,255,.14);
-  box-shadow:0 12px 30px rgba(13,27,42,.28), inset 0 1px 0 rgba(255,255,255,.16);
+  background:#0d1b2a; border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 14px 34px rgba(6,14,24,.45), inset 0 1px 0 rgba(255,255,255,.14);
   transition:opacity .2s ease, transform .28s cubic-bezier(.22,1,.36,1);
 }
 .toast.on{opacity:1; transform:translate(-50%,0) scale(1)}
-[data-theme="dark"] .toast{background:rgba(22,31,43,.90); border-color:rgba(255,255,255,.10)}
+[data-theme="dark"] .toast{background:#16202e; border-color:rgba(255,255,255,.20)}
 
 /* =========================================================================
    유리 표면(반투명 + backdrop blur + 1px 하이라이트) — 지원 브라우저에서만
