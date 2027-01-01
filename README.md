@@ -1,4 +1,4 @@
-# 주차각 v6.6.32 — 홈 v3 UI 간결화 (중복 문구·배지 제거 · 신호등 요금 노출 · 우회 버튼 1줄)
+# 주차각 v6.6.33 — 홈 뒤로가기 토스트 (차단 모달 → 2.5초 종료 창)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,23 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.33에서 바뀐 것 — 홈 뒤로가기 토스트 · 2.5초 종료 창 (2027-01-01)
+
+배민·네이버지도·티맵·카카오T 식 「뒤로가기를 한 번 더 누르면 종료됩니다」 UX를 홈 화면에 적용했습니다. 홈에서 뒤로가기를 누르면 뜨던 차단형 「앱을 닫을까요?」 모달을 없애고, 비차단 토스트 + 2.5초 종료 창으로 바꿨습니다. `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·후기 배너 가드(`REVIEW_EVENT_ENABLED=false`)·`data/events_live.json`은 한 줄도 건드리지 않았습니다.
+
+| 항목 | 내용 |
+|---|---|
+| ① 홈 뒤로가기 1회 | 차단형 모달(`openExitConfirm` · `앱을 닫을까요?` · `네, 닫아 주세요`/`아니요, 계속 보기`) 제거 → 비차단 토스트 **`뒤로가기를 한 번 더 누르면 종료됩니다`** + 홈 가드 해제(`exitReleased = true`) → 기준 칸(`i: 0`) |
+| ② 2.5초 안 2번째 뒤로가기 | 가로채지 않고 OS/브라우저에 맡김 — TWA·앱은 바로 종료, 이전 페이지에서 들어온 경우 그 페이지로 이탈 |
+| ③ 2.5초 경과 → 자동 재무장 | 홈(`#/home`)·오버레이 없음·문서 활성(`visibilityState === 'visible'`)·이탈 안 함일 때만 홈 가드(`hg: 'guard'`)를 조용히 다시 겁니다(오버레이 닫힘·탭 복귀 시에도 재확인). 실수로 한 번 눌렀다고 나중에 갑자기 앱이 닫히지 않습니다 |
+| ④ 내부 히스토리 접기 | 홈→지도→홈·딥링크(`?v=…` → 기준 칸 `#/map`)처럼 이 문서 안에 내부 칸이 남아 있으면 종료 창 시작 때 기준 칸(`i: 0`)으로 조용히 접습니다 → 2번째 뒤로가기가 `#/map` 같은 내부 화면을 다시 열지 않고 문서 밖으로 나갑니다(기준 칸이 `#/map`이면 URL만 `#/home`으로 맞춤 · `exitSuppressRoute`로 hashchange 1회 무시) |
+| ⑤ 나머지 뒤로가기 그대로 | 모달·바텀시트·드로어·≡ 메뉴는 그것만 닫힘(종료 토스트 없음) · 하위 화면(`#/map`·`#/alts`·`#/calc`·`#/venue/…`)은 홈으로 · 다른 화면 갔다 오면 종료 창 닫고 가드 재장전 |
+| ⑥ 토스트 가독성 | CSS `.toast` — 불투명 다크 슬레이트 `#0d1b2a` + 흰 글씨 13px(다크 `#16202e`) · `width:max-content` 한 줄 고정(390·360px 넘침 0) · 명도 대비 17.4:1 · `role="status"` `aria-live="polite"` · 이전 토스트 겹침 제거 · 표시 시간 인자(`toast(msg, ms)`) |
+| ⑦ dead code 정리 | `openExitConfirm`·`closeExitAndLeave`·`finishExitReleased`·`EXIT_RELEASED_MSG`·`data-mact="exit-yes"/"exit-no"`·`leavingApp`·`exitAttempt` 제거 · `pagehide`/`pageshow`(bfcache 복원) 시 종료 창 정리·가드 재무장 |
+| 버전·캐시 | v6.6.33 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.33`) · `sw.js` `juchagak-6.6.33` · manifest 6.6.33 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.33`. Play AAB 무변경(TWA가 라이브 GitHub Pages URL을 읽음) |
+| 시험 | `tools/verify_v6633_double_back.py` 로컬 **63/63** (정적 9 · 실브라우저 54: 390×844·360×780 뒤로가기 1회→토스트·2.5초 재무장→재등장 · 홈→지도→홈 · 딥링크 기준 칸 · 종료 창 안 오버레이 · 시트/모달/메뉴/드로어 · 외부 페이지 2연타 이탈) · `tools/verify_v6632_home_v3.py` **61/61** · `tools/verify_v6631_patch.py` **19/19** · `tools/verify_v6630_analytics.py` **40/40** · `tools/verify_legal_sync.py` **27/27** · `deploy/test_app_wiring.py` ALL PASS · `qa/check_owner_rules.py projects/juchagak --scope webapp` **BLOCKER 0** (WARN 34) |
+| 실배포 | `tools/verify_v6633_double_back.py --live --url https://davidok7.github.io/juchagak/` **7/7 PASS** — 실브라우저 390×844 캡처 `downloads/juchagak_v6633_double_back/live_390x844_exit_toast.png`(토스트 대비 17.4:1·한 줄) · 로컬 캡처 `downloads/juchagak_v6633_double_back/local_390x844_exit_toast.png`·`local_360x780_exit_toast.png` — 커밋 `903975f` |
 
 ## v6.6.32에서 바뀐 것 — 홈 v3 UI 간결화 (2027-01-01)
 
