@@ -1,4 +1,4 @@
-# 주차각 v6.6.36 — 민트 받침 ㄱ 고속 화면 바깥 진입·주차 브레이크·광택 반짝임 + 1.8초 홀드 + 행사일 카드 '외 N건'·전체 행사 모달
+# 주차각 v6.6.37 — 받침 ㄱ 좌→우 전진 진입(주차 느낌) + 2.2초 홀드(완성 로고 1.1초 감상)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,22 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.37에서 바뀐 것 — 받침 ㄱ 좌→우 전진 진입 + 2.2초 홀드 (2027-01-02)
+
+스플래시에서 민트 받침 ㄱ(`gBot`)이 **화면 바깥 오른쪽에서 왼쪽으로 날아오던 것**을 사용자 디렉팅에 따라 **왼쪽 화면 바깥에서 오른쪽으로 전진 진입**하도록 정확히 반전했습니다. 오른쪽→왼쪽은 총알이 날아와 박히는 느낌이었고, 왼쪽→오른쪽은 차가 앞으로 주차하듯 들어오는 느낌입니다. 브레이크 '찍!' 쏠림·서스펜션 반동·카드 흔들림 방향도 진행 방향(오른쪽)에 맞췄고, 완성된 [각] 로고를 확실히 보여 주고 넘어가도록 표시 시간을 `SPLASH_HOLD_MS = 2200`(1800→2200, 페이드아웃 250ms 포함 총 약 2.45초)으로 늘렸습니다. AAB(60604)는 올리지 않았습니다(TWA가 라이브 웹을 그대로 읽음). `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·`SPLASH_OUT_MS = 250`·`SPLASH_SKIP_MS = 120`·최소 홀드 220 · 행사일 카드 '외 N건'·전체 행사 모달(v6.6.36) · v6.6.34 제스처 가드 무변경.
+
+| 항목 | 내용 |
+|---|---|
+| ① 받침 ㄱ 진입 방향 | `gBotIn .24s cubic-bezier(.25,.4,.4,1) .26s` — `translateX(calc(-62vw * 12)) skewX(-8deg) scaleX(1.14)` (왼쪽 바깥 출발) → `translateX(0) skewX(0) scaleX(1)` 0.50s 제자리. 실측: 0.20s gBot 오른쪽 끝 −20.1px(뷰포트 390 왼쪽 바깥, skewX −8°) → 0.34s 80.5~116.6px(로고 박스 왼쪽 154px 보다 왼쪽·화면 안, skewX −3.2°) → 0.48s 착지(±4px), 가로 넘침 0 |
+| ② 주차 브레이크 '찍' | `gBotBrake .16s cubic-bezier(.3,.6,.35,1) .50s forwards` — 25% `translateX(28%) skewX(6deg) scaleX(.93)` **오른쪽 쏠림**(실측 +115.92 사용자단위·skewX +6°) → 58% `translateX(-8%) skewX(-2.5deg) scaleX(1.04)` 서스펜션 1회 뒤로 반동 → 82% `translateX(3%) skewX(1deg) scaleX(.99)` → 100% 칼같이 정차 |
+| ③ 카드 반동 | `splashMarkKick .34s .50s` — `scale(1.045) translateX(+4px)` **오른쪽 먼저** → `-2.5px` → `+1.2px` → `-.8px` → `+.4px` → 0 (실측 0.54s +4.14px·scale 1.045 + 민트 링 box-shadow) |
+| ④ 광택 스위프 | `gBotSheenShow/Sweep .3s .48s` — 좌→우 `translateX(700→1380)` **그대로 유지**(진행 방향과 일치) · 0.56s opacity 1 + 민트 글로우 |
+| ⑤ 홀드 2.2초 | `SPLASH_HOLD_MS = 2200` (1800→2200) · 완성 1.12s → 2.20s까지 **약 1.1초 정지 감상** · 페이드 0.25s → 총 약 2.45초(실측 outAt−t0 2200ms / goneAt−t0 2480ms) · 탭/클릭 즉시 스킵(0.12s, 실측 탭→제거 185ms) |
+| ⑥ 무변경 | `gTopIn`·`gAhVIn`·`gAhHIn`·텍스트 지연 0.65s/0.77s · reduced-motion 정적 로고 ~2.2초 뒤 즉시 닫힘 · 행사일 카드 '외 N건' → 오늘 행사 전체 모달 · 같은 세션 재방문 숨김 |
+| 버전·캐시 | v6.6.37 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.37`) · `sw.js` `juchagak-6.6.37` · manifest 6.6.37 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.37` |
+| 시험 | `tools/verify_v6635_splash.py` 로컬 **28/28** (정적 12 · 자동 종료 outAt−t0 2200ms / goneAt−t0 2480ms · 탭→제거 185ms · reduced-motion 2230ms · 기하 0.20s 왼쪽 바깥 → 0.34s 로고 왼쪽 바깥 → 0.48s 착지 → 0.54s 오른쪽 쏠림 → 0.56s 반짝임 → 1.05s 완성 · 캡처 4장 · 행사 모달 6건) · `verify_v6631_patch` **19/19**(스플래시 사라짐 2507ms) · `verify_v6632_home_v3` **61/61** · `verify_v6633_double_back` **73/73** · `verify_v6634_gesture_guard` **18/18** · `verify_v6630_analytics` **40/40** · `verify_legal_sync` **27/27** · `deploy/test_app_wiring` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 35) |
+| 실배포 | (아래 실측으로 채움) |
 
 ## v6.6.36에서 바뀐 것 — 민트 받침 ㄱ 고속 진입·주차 브레이크·광택 반짝임 + 1.8초 홀드 + 행사일 카드 '외 N건'·전체 행사 모달 (2027-01-02)
 

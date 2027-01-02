@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.36 검증(구 v6.6.35 스플래시 검증서 갱신) — 민트 받침 ㄱ 고속 화면 바깥 진입·주차 브레이크·반짝임 + 1.8초 홀드 + '외 N건' 행사 전체 모달 (2027-01-02)
+"""주차각 v6.6.37 검증(구 v6.6.35 스플래시 검증서 갱신) — 민트 받침 ㄱ 화면 바깥 왼쪽→오른쪽 고속 진입·주차 브레이크(오른쪽 쏠림)·반짝임 + 2.2초 홀드 + '외 N건' 행사 전체 모달 (2027-01-02)
 
 확인 항목
-  · 정적: 버전·캐시 6.6.36 일괄(index/sw/manifest/app/legal/privacy/terms) · SPLASH_HOLD_MS=1800 · SPLASH_OUT_MS=250 · SPLASH_SKIP_MS=120
+  · 정적: 버전·캐시 6.6.37 일괄(index/sw/manifest/app/legal/privacy/terms) · SPLASH_HOLD_MS=2200 · SPLASH_OUT_MS=250 · SPLASH_SKIP_MS=120
           · index.html 스플래시 SVG — gTop·gAhV·gAhH·gBot + 광택 스위프용 defs(clipPath#splashBotClip · linearGradient#splashSheenGrad · gBotSheen/gBotSheenBar)
-          · style.css — .splash overflow:hidden · .splashMark overflow:visible · gBotIn(0.26s 출발, calc(62vw * 12)·skewX(8deg)·scaleX(1.14)) ·
-            gBotBrake(0.50s, skewX(-6deg) 쏠림 → skewX(2.5deg) 서스펜션 반동 → 정차) · gBotGlow · gBotSheenShow/Sweep · splashMarkKick(민트 링 박스섀도) ·
+          · style.css — .splash overflow:hidden · .splashMark overflow:visible · gBotIn(0.26s 출발, calc(-62vw * 12)·skewX(-8deg)·scaleX(1.14) — 왼쪽 바깥→오른쪽) ·
+            gBotBrake(0.50s, skewX(+6deg) 오른쪽 쏠림 → skewX(-2.5deg) 서스펜션 반동 → 정차) · gBotGlow · gBotSheenShow/Sweep(700→1380 좌→우) · splashMarkKick(민트 링 박스섀도·오른쪽 +4px 먼저) ·
             텍스트 지연 .65s/.77s · prefers-reduced-motion 전역 규칙 유지 · v6.6.34 제스처 가드 잔존
           · 행사일 카드 — '+${extra}' 제거 · '외 ${extra}건' · button.vEvent[data-mact=day-events] · openDayEvents() · '행사 전체 (총 ${evs.length}건)' · .vEvent 버튼 CSS
   · 로컬 브라우저:
-      [S1] 자동 종료 실측 — 첫 페인트 기준 ~1.8초 홀드 → 0.25초 페이드 → ~2.05초 DOM 제거 · 애니메이션 배선(gBotIn·gBotBrake·gBotGlow·gBotSheen*) · 텍스트 지연 0.65s/0.77s
-      [S2] 탭 스킵 즉시 — 탭 뒤 ~0.12초 페이드로 즉시 사라짐 (1.8초 홀드 전)
+      [S1] 자동 종료 실측 — 첫 페인트 기준 ~2.2초 홀드 → 0.25초 페이드 → ~2.45초 DOM 제거 · 애니메이션 배선(gBotIn·gBotBrake·gBotGlow·gBotSheen*) · 텍스트 지연 0.65s/0.77s
+      [S2] 탭 스킵 즉시 — 탭 뒤 ~0.12초 페이드로 즉시 사라짐 (2.2초 홀드 전)
       [S3] 같은 세션 재방문 시 스플래시 없음
-      [S4] prefers-reduced-motion — 애니메이션 없음(정적 완성 로고 · 광택 opacity 0) · ~1.8초 뒤 즉시 닫힘
-      [S5] 고속 진입·브레이크 기하 실측 — 0.20s 화면 바깥(오른쪽) 출발 / 0.34s 화면 안·로고 박스 바깥에서 고속 진입(횡 skew) /
-           0.48s 착지 / 0.54s 브레이크 쏠림(skewX<0)+카드 흔들림(scale>1.02) / 0.56s 광택 스위프·민트 글로우 / 1.05s 완성 · 가로 스크롤 0
-      [S5] 캡처 4장(340ms 진입 · 480ms 착지 · 560ms 반짝임 · 1050ms 완성) → downloads/juchagak_v6636_splash/
+      [S4] prefers-reduced-motion — 애니메이션 없음(정적 완성 로고 · 광택 opacity 0) · ~2.2초 뒤 즉시 닫힘
+      [S5] 고속 진입·브레이크 기하 실측 — 0.20s 화면 바깥(왼쪽) 출발 / 0.34s 화면 안·로고 박스 왼쪽 바깥에서 오른쪽으로 고속 진입(횡 skew<0) /
+           0.48s 착지 / 0.54s 브레이크 쏠림(오른쪽: skewX>0·translateX>0)+카드 흔들림(scale>1.02·translateX>0) / 0.56s 광택 스위프·민트 글로우 / 1.05s 완성 · 가로 스크롤 0
+      [S5] 캡처 4장(340ms 진입 · 480ms 착지 · 560ms 반짝임 · 1050ms 완성) → downloads/juchagak_v6637_splash/
       [D1] 행사일 카드 탭 → '오늘 행사 전체 (총 N건)' 모달 · N행(홀 배지·시간·행사명) · 규모 큰 순 정렬 · 닫기·백드롭·뒤로가기 닫기
-  · [--live] 실배포: app.js?v=6.6.36 · 실측 ~2.05초 · 캡처 4장 + live_day_events_modal.png · 탭 스킵 · 행사 전체 모달
+  · [--live] 실배포: app.js?v=6.6.37 · 실측 ~2.45초 · 캡처 4장 + live_day_events_modal.png · 탭 스킵 · 행사 전체 모달
 
 실행: python3 tools/verify_v6635_splash.py
       python3 tools/verify_v6635_splash.py --live --url https://davidok7.github.io/juchagak/
@@ -33,7 +33,7 @@ import verify_v6631_patch as P  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 WS = P.WS
-DOWN = os.path.join(WS, "downloads", "juchagak_v6636_splash")
+DOWN = os.path.join(WS, "downloads", "juchagak_v6637_splash")
 os.makedirs(DOWN, exist_ok=True)
 LIVE_URL_DEFAULT = "https://davidok7.github.io/juchagak/"
 
@@ -104,15 +104,15 @@ def static_checks():
     read = lambda f: open(os.path.join(ROOT, f), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, f)) else ""
     idx, appjs, sw, man = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest")
     css, pr, tr = read("style.css"), read("privacy.html"), read("terms.html")
-    P.ok("정적: 버전·캐시 6.6.36 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-         all(s in idx for s in ("style.css?v=6.6.36", "legal.js?v=6.6.36", "analytics.js?v=6.6.36", "app.js?v=6.6.36",
-                                "sw.js?v=6.6.36", "manifest.webmanifest?v=6.6.36"))
-         and "const VERSION = 'juchagak-6.6.36';" in sw and '"version": "6.6.36"' in man
-         and "const VERSION = 'v6.6.36';" in appjs and "PRODID:-//juchagak//v6.6.36//KO" in appjs)
-    P.ok("정적: privacy.html·terms.html legal.js?v=6.6.36",
-         "legal.js?v=6.6.36" in pr and "legal.js?v=6.6.36" in tr)
-    P.ok("정적: SPLASH_HOLD_MS = 1800 · SPLASH_OUT_MS = 250 · SPLASH_SKIP_MS = 120 · 최소 홀드 220 유지",
-         "const SPLASH_HOLD_MS = 1800;" in appjs and "const SPLASH_OUT_MS = 250;" in appjs
+    P.ok("정적: 버전·캐시 6.6.37 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+         all(s in idx for s in ("style.css?v=6.6.37", "legal.js?v=6.6.37", "analytics.js?v=6.6.37", "app.js?v=6.6.37",
+                                "sw.js?v=6.6.37", "manifest.webmanifest?v=6.6.37"))
+         and "const VERSION = 'juchagak-6.6.37';" in sw and '"version": "6.6.37"' in man
+         and "const VERSION = 'v6.6.37';" in appjs and "PRODID:-//juchagak//v6.6.37//KO" in appjs)
+    P.ok("정적: privacy.html·terms.html legal.js?v=6.6.37",
+         "legal.js?v=6.6.37" in pr and "legal.js?v=6.6.37" in tr)
+    P.ok("정적: SPLASH_HOLD_MS = 2200 · SPLASH_OUT_MS = 250 · SPLASH_SKIP_MS = 120 · 최소 홀드 220 유지",
+         "const SPLASH_HOLD_MS = 2200;" in appjs and "const SPLASH_OUT_MS = 250;" in appjs
          and "const SPLASH_SKIP_MS = 120;" in appjs and "Math.max(220, SPLASH_HOLD_MS - elapsed)" in appjs)
     P.ok("정적: v6.6.34 제스처 가드·종료 창·첫 실행 안내 타이밍 무손상",
          "function gestureActivationActive()" in appjs and "function armHomeGuardFromGesture" in appjs and "function maybeArmHomeGuard()" in appjs
@@ -136,13 +136,17 @@ def static_checks():
          and "gBotSheenSweep .3s cubic-bezier(.3,.5,.5,1) .48s both" in css
          and "splashMarkKick .34s cubic-bezier(.25,.6,.35,1) .5s" in css
          and "transform-box:fill-box" in css)
-    P.ok("정적: 키프레임 — gBotIn calc(62vw * 12)·skewX(8deg)·scaleX(1.14) / gBotBrake skewX(-6deg)→skewX(2.5deg)→정차 / splashMarkKick 민트 링 box-shadow / sheen translateX 700→1380",
-         "from{transform:translateX(calc(62vw * 12)) skewX(8deg) scaleX(1.14)}" in css
-         and "25%{transform:translateX(-28%) skewX(-6deg) scaleX(.93)}" in css
-         and "58%{transform:translateX(8%) skewX(2.5deg) scaleX(1.04)}" in css
-         and "14%{transform:scale(1.045) translateX(-4px); box-shadow:0 0 0 2px rgba(47,217,200,.9)" in css
+    P.ok("정적: 키프레임(좌→우 반전) — gBotIn calc(-62vw * 12)·skewX(-8deg)·scaleX(1.14) / gBotBrake skewX(+6deg)→skewX(-2.5deg)→정차 / splashMarkKick 민트 링 box-shadow·+4px 먼저 / sheen translateX 700→1380 유지 · 구 방향(오른쪽 출발) 잔존 0",
+         "from{transform:translateX(calc(-62vw * 12)) skewX(-8deg) scaleX(1.14)}" in css
+         and "25%{transform:translateX(28%) skewX(6deg) scaleX(.93)}" in css
+         and "58%{transform:translateX(-8%) skewX(-2.5deg) scaleX(1.04)}" in css
+         and "82%{transform:translateX(3%) skewX(1deg) scaleX(.99)}" in css
+         and "14%{transform:scale(1.045) translateX(4px); box-shadow:0 0 0 2px rgba(47,217,200,.9)" in css
+         and "30%{transform:scale(1.012) translateX(-2.5px)}" in css
          and "@keyframes gBotSheenSweep{from{transform:translateX(700px)} to{transform:translateX(1380px)}}" in css
-         and "@keyframes gBotSheenShow{0%{opacity:0} 4%{opacity:1} 82%{opacity:1} 100%{opacity:0}}" in css)
+         and "@keyframes gBotSheenShow{0%{opacity:0} 4%{opacity:1} 82%{opacity:1} 100%{opacity:0}}" in css
+         and "translateX(calc(62vw * 12))" not in css and "translateX(-28%) skewX(-6deg)" not in css
+         and "translateX(-4px); box-shadow:0 0 0 2px rgba(47,217,200,.9)" not in css)
     P.ok("정적: 텍스트 지연 — 주차각 .65s · 슬로건 .77s · reduced-motion 전역 규칙 유지",
          "animation:splashUp .42s cubic-bezier(.2,.7,.2,1) .65s both" in css
          and "animation:splashUp .35s cubic-bezier(.2,.7,.2,1) .77s both" in css
@@ -195,8 +199,8 @@ def check_browser(browser, base, live, tag="LOCAL"):
     sp = measure(ctx, page, base, live)
     hold = (sp["outAt"] - sp["t0"]) if sp["outAt"] else None
     total = (sp["goneAt"] - sp["t0"]) if sp["goneAt"] else None
-    P.ok(pfx + "[S1] 자동 종료 — 홀드 ~1.8초(outAt−t0 1650~2500ms) · 페이드 0.25초 · 총 ~2.05초(goneAt−t0 1950~3200ms) · 오류 0",
-         hold is not None and total is not None and 1650 <= hold <= 2500 and 1950 <= total <= 3200
+    P.ok(pfx + "[S1] 자동 종료 — 홀드 ~2.2초(outAt−t0 2050~2900ms) · 페이드 0.25초 · 총 ~2.45초(goneAt−t0 2350~3600ms) · 오류 0",
+         hold is not None and total is not None and 2050 <= hold <= 2900 and 2350 <= total <= 3600
          and not logs["console"] and not logs["pageerror"],
          {"outAt-t0": round(hold) if hold else None, "goneAt-t0": round(total) if total else None,
           "out-gone": round(sp["goneAt"] - sp["outAt"]) if sp["outAt"] else None, "anim": sp["anim"]})
@@ -227,7 +231,7 @@ def check_browser(browser, base, live, tag="LOCAL"):
     sp2 = page.evaluate("() => window.__sp")
     skip_ms = sp2["goneAt"] - t_tap
     fade_ms = (sp2["outAt"] - t_tap) if sp2["outAt"] else None
-    P.ok(pfx + "[S2] 탭 스킵 즉시 — 탭 직후 .is-out(0.12s 스킵 페이드) · 탭 뒤 0.3초 안 제거 · 1.8초 홀드 전에 끝남",
+    P.ok(pfx + "[S2] 탭 스킵 즉시 — 탭 직후 .is-out(0.12s 스킵 페이드) · 탭 뒤 0.3초 안 제거 · 2.2초 홀드 전에 끝남",
          skip_ms is not None and skip_ms < 300 and fade_ms is not None and -50 <= fade_ms < 160
          and t_tap - sp2["t0"] < 1600 and not logs["pageerror"],
          {"tap→gone": round(skip_ms), "tap→out": round(fade_ms) if fade_ms is not None else None,
@@ -254,10 +258,10 @@ def check_browser(browser, base, live, tag="LOCAL"):
     page.wait_for_function("() => window.__sp && window.__sp.goneAt", timeout=9000)
     sp4 = page.evaluate("() => window.__sp")
     rm_total = sp4["goneAt"] - sp4["t0"]
-    P.ok(pfx + "[S4] reduced-motion — animation none(정적 완성 로고) · 광택 그룹 opacity 0 · 페이드 없이 ~1.8초 뒤 즉시 닫힘",
+    P.ok(pfx + "[S4] reduced-motion — animation none(정적 완성 로고) · 광택 그룹 opacity 0 · 페이드 없이 ~2.2초 뒤 즉시 닫힘",
          all(rm_geom[k] == "none" for k in ("gBot", "sheen", "bar", "mark", "gTop")) and rm_geom["sheenOp"] == 0
          and rm_geom["gBotM"] in ("none", "matrix(1, 0, 0, 1, 0, 0)")
-         and 1650 <= rm_total <= 2700 and (sp4["goneAt"] - sp4["outAt"]) <= (220 if live else 60),
+         and 2050 <= rm_total <= 3100 and (sp4["goneAt"] - sp4["outAt"]) <= (220 if live else 60),
          {"geom": rm_geom, "goneAt-t0": round(rm_total), "close": round(sp4["goneAt"] - sp4["outAt"])})
     ctx.close()
 
@@ -268,18 +272,18 @@ def check_browser(browser, base, live, tag="LOCAL"):
         frames[ms] = g
         ctx.close()
     g200, g340, g480, g540, g560, g1050 = (frames[k] for k in (200, 340, 480, 540, 560, 1050))
-    P.ok(pfx + "[S5] 0.20s 출발은 화면 바깥(오른쪽) — gBot 왼쪽 끝 ≥ 뷰포트 폭(390) · skewX(8deg)·scaleX(1.14) 스트레치 상태",
-         g200["gBot"]["l"] >= g200["vw"] - 1 and g200["gBotM"]["a"] > 1.05 and g200["gBotM"]["c"] > 0.03,
+    P.ok(pfx + "[S5] 0.20s 출발은 화면 바깥(왼쪽) — gBot 오른쪽 끝 ≤ 0 · skewX(-8deg)·scaleX(1.14) 스트레치 상태",
+         g200["gBot"]["r"] <= 1 and g200["gBotM"]["a"] > 1.05 and g200["gBotM"]["c"] < -0.03,
          {"gBot": g200["gBot"], "vw": g200["vw"], "m": g200["gBotM"]})
-    P.ok(pfx + "[S5] 0.34s — 화면 안 + 로고 박스 바깥에서 고속 진입 중(왼쪽 끝 > 로고 오른쪽 끝 · 화면 밖으로 잘리지 않음 · 기울어짐 유지)",
-         g340["gBot"]["l"] > g340["mark"]["r"] + 4 and 0 < g340["gBot"]["l"] and g340["gBot"]["r"] <= g340["vw"] + 1
-         and g340["gBotM"]["c"] > 0.01 and g340["gBotM"]["a"] > 1.01 and g340["scrollW"] == g340["vw"],
-         {"markR": g340["mark"]["r"], "gBot": g340["gBot"], "vw": g340["vw"], "m": g340["gBotM"], "scrollW": g340["scrollW"]})
+    P.ok(pfx + "[S5] 0.34s — 화면 안 + 로고 박스 왼쪽 바깥에서 오른쪽으로 고속 진입 중(오른쪽 끝 < 로고 왼쪽 끝 · 화면 밖으로 잘리지 않음 · 왼쪽 기울어짐 skewX<0 유지)",
+         g340["gBot"]["r"] < g340["mark"]["l"] - 4 and 0 < g340["gBot"]["r"] and g340["gBot"]["l"] >= -1
+         and g340["gBotM"]["c"] < -0.01 and g340["gBotM"]["a"] > 1.01 and g340["scrollW"] == g340["vw"],
+         {"markL": g340["mark"]["l"], "gBot": g340["gBot"], "vw": g340["vw"], "m": g340["gBotM"], "scrollW": g340["scrollW"]})
     P.ok(pfx + "[S5] 0.48s 착지 — gBot이 제자리(최종 위치 ±4px 안)로 들어옴",
          abs(g480["gBot"]["l"] - g1050["gBot"]["l"]) <= 4 and abs(g480["gBot"]["r"] - g1050["gBot"]["r"]) <= 4,
          {"g480": g480["gBot"], "g1050": g1050["gBot"]})
-    P.ok(pfx + "[S5] 0.54s 브레이크 '찍' — gBot 왼쪽 쏠림(skewX<0·translate<0) + 카드 흔들림(scale>1.02 · translateX≠0) + 민트 링 box-shadow",
-         g540["gBotM"]["c"] < -0.03 and g540["gBotM"]["e"] < -30 and g540["markM"]["a"] > 1.02 and abs(g540["markM"]["e"]) >= 1
+    P.ok(pfx + "[S5] 0.54s 브레이크 '찍' — gBot 오른쪽 쏠림(skewX>0·translate>0, 진행 방향) + 카드도 오른쪽 먼저 흔들림(scale>1.02 · translateX>0) + 민트 링 box-shadow",
+         g540["gBotM"]["c"] > 0.03 and g540["gBotM"]["e"] > 30 and g540["markM"]["a"] > 1.02 and g540["markM"]["e"] >= 1
          and "47, 217, 200" in g540["markShadow"],
          {"gBotM": g540["gBotM"], "markM": g540["markM"], "shadow": g540["markShadow"][:120]})
     P.ok(pfx + "[S5] 0.56s 반짝임 — 광택 스위프 opacity 1 + gBot 민트 글로우(drop-shadow) 켜짐",
@@ -398,7 +402,7 @@ def main():
     if not a.live:
         httpd.shutdown()
     fail = [r for r in P.results if not r["ok"]]
-    print(f"\n=== v6.6.36 SPLASH {'LIVE' if a.live else 'LOCAL'}: {len(P.results) - len(fail)}/{len(P.results)} PASS ===")
+    print(f"\n=== v6.6.37 SPLASH {'LIVE' if a.live else 'LOCAL'}: {len(P.results) - len(fail)}/{len(P.results)} PASS ===")
     json.dump({"results": P.results}, open(os.path.join(DOWN, "report_live.json" if a.live else "report_local.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     sys.exit(1 if fail else 0)
 
