@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.38';
+const VERSION = 'v6.6.39';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -101,6 +101,7 @@ const state = {
   my: null,
   aspect: null,
   mapFresh: true,
+  mapFocus: null,        /* v6.6.39 — 우회 모달 '지도에서 보기'로 들어올 때 중심에 둘 핀 */
   mapCardOpen: false,
   mapTools: true,
   region: 'all',
@@ -1790,23 +1791,88 @@ function doBlockedNow() {
     }
   });
 }
+/* v6.6.39 — 우회 후보 → 주차지도에서 중심에 두고 강조할 핀.
+   지도에 실제로 그려지는 핀(입구·주차장·우회 주차장)만 돌려주고, 지도에 없는 주변 공영 주차장(pub)은 빈 값입니다. */
+function candMapPin(v, cand) {
+  if (!v || !cand) return '';
+  const mv = mven(v);
+  const pins = mv.pins || [];
+  if (cand.kind === 'alt' && cand.altIndex != null && (v.alts || [])[cand.altIndex]) {
+    const a = v.alts[cand.altIndex];
+    /* 지도(map.js)는 우회 주차장과 같은 자리(80m 안)에 공식 주차장 핀이 있으면 그 핀만 그립니다 — 같은 규칙으로 고릅니다 */
+    const m = metersFrom(mv.core, a.lat, a.lng);
+    const near = pins.filter((p) => p.kind === 'lot').find((p) => {
+      const q2 = metersFrom(mv.core, p.lat, p.lng);
+      return Math.hypot(q2.x - m.x, q2.y - m.y) < 80;
+    });
+    return near ? near.id : 'alt' + cand.altIndex;
+  }
+  if (cand.gateId && pins.some((p) => p.id === cand.gateId)) return cand.gateId;
+  if (cand.gateLabel) {
+    const g = pins.find((p) => p.kind === 'gate' && p.label === cand.gateLabel);
+    if (g) return g.id;
+  }
+  if (cand.lotId && pins.some((p) => p.id === cand.lotId)) return cand.lotId;
+  return '';
+}
+
+/* v6.6.39 — 우회 모달의 '다른 입출구 · 주차장' 카드 → 모달을 닫고 주차지도에서 그 입구를 중심으로 강조.
+   기존 핀 선택(state.mapPin → 지도 강조 + 핀 카드)과 같은 상태만 씁니다. */
+function openCandOnMap(pin) {
+  const v = venue();
+  if (!v || !pin) return;
+  const onMap = state.route === 'map';
+  state.mapPin = pin;
+  state.mapCardOpen = true;
+  state.mapFilter = 'all';                 /* 어떤 필터에서도 그 입구·주차장 핀이 보이도록 */
+  modalClose();
+  if (onMap) { focusMapOnPin(v, pin); return; }
+  state.mapFocus = pin;                    /* render 가 이 핀 중심 뷰(mapPinView)로 맞춥니다 */
+  state.mapFresh = true;
+  go('map');
+}
+
+/* 이미 주차지도 위일 때 — 화면 전환 없이 그 핀으로 뷰·카드·강조를 갱신 */
+function focusMapOnPin(v, pin) {
+  const st = $('#mapStage');
+  if (!st) return;
+  if (st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
+  const card = $('#pinCard');
+  if (card) { card.innerHTML = cardHTML(v); card.classList.add('open'); }
+  $$('.mapPage .filter[data-f]').forEach((b) => {
+    const on = b.dataset.f === state.mapFilter;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  syncMapInsets();
+  const dv = mapPinView(mven(v), pin, mapHeight(), state.aspect || stageAspect(), { top: mapTopPx(), bottom: mapPinPx(), Hpx: st.clientHeight }) || defaultViewNow();
+  state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
+  renderMapOnly();
+  KM.focusPin(st, pin);
+}
+
 function openDetourModal(v, prev, cand, total) {
   const badge = `👥 ${ANON_APPLIED_TEXT}`;
   const w = cand.walk && cand.walk.min != null ? `도보 ${cand.walk.min}분` : '';
   const meta = [cand.fee ? String(cand.fee).split('·')[0].trim() : '', cand.cap ? `총 ${Number(cand.cap).toLocaleString()}대` : '', w].filter(Boolean).join(' · ');
+  const mapPin = candMapPin(v, cand);
+  const dtInner = `
+      <span class="dtKind">${escH(cand.typeLabel || '우회')}</span>
+      <b>${escH(cand.pair)}</b>
+      ${cand.note ? `<span class="dtNote">${escH(cand.note)}</span>` : ''}
+      ${meta ? `<em>${escH(meta)}</em>` : ''}
+      ${mapPin ? '<span class="dtGo">지도에서 보기<i aria-hidden="true">›</i></span>' : ''}`;
+  const dtTo = mapPin
+    ? `<button class="dtTo dtToBtn" type="button" data-mact="detour-map" data-pin="${escH(mapPin)}">${dtInner}</button>`
+    : `<div class="dtTo">${dtInner}</div>`;
   modalOpen('detourModal', `
     <div class="dtTop"><span class="dtTag">우회 전환 완료</span></div>
     <h2 class="dtTitle">🔄 방향을 바꿨어요</h2>
     <div class="detourCount on" data-anon-venue="${v.id}" data-anon-applied="1">${escH(badge)}</div>
     <div class="dtFrom"><span>지금 막힌 안내</span><b>${escH(prev.pair)}</b></div>
     <div class="dtArrow" aria-hidden="true">↓</div>
-    <div class="dtTo">
-      <span>${escH(cand.typeLabel || '우회')}</span>
-      <b>${escH(cand.pair)}</b>
-      ${cand.note ? `<p>${escH(cand.note)}</p>` : ''}
-      ${meta ? `<em>${escH(meta)}</em>` : ''}
-    </div>
-    ${navButtons(cand.name, cand.lat, cand.lng, { mini: true, lastBadge: true })}
+    ${dtTo}
+    <div class="dtNav">${navButtons(cand.name, cand.lat, cand.lng, { mini: true, lastBadge: true })}</div>
     <div class="dtAct">
       <button class="cta wide" type="button" data-mact="detour-share">우회 전환 공유하기</button>
       <button class="cta ghost wide" type="button" data-mclose="1">닫기</button>
@@ -2528,10 +2594,17 @@ function render(dir) {
     if (state.mapFresh) {
       state.mapFresh = false;
       const altView = state.mapFilter === 'alt' ? mapAltView(mven(v), mapHeight(), state.aspect) : null;
-      const dv = altView || mapDefaultView(mven(v), mapHeight(), state.aspect);
+      /* v6.6.39 — 우회 모달 '지도에서 보기': 그 입구·주차장을 중심으로 당겨 보여 줍니다 */
+      const focusV = state.mapFocus
+        ? mapPinView(mven(v), state.mapFocus, mapHeight(), state.aspect, { top: mapTopPx(), bottom: mapPinPx(), Hpx: st ? st.clientHeight : 0 })
+        : null;
+      state.mapFocus = null;
+      const dv = focusV || altView || mapDefaultView(mven(v), mapHeight(), state.aspect);
       state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
     }
     renderMapOnly();
+    /* v6.6.39 — 핀을 골라 지도에 들어온 경우: 카카오맵이면 그 핀이 카드에 가리지 않게 올려 둡니다 */
+    if (st && state.mapPin) KM.focusPin(st, state.mapPin);
   }
   updateReturnCue();
   updateAnonBadges(v.id);
@@ -3036,7 +3109,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.38//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.39//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -5584,6 +5657,7 @@ function boot() {
       if (info) launchNav(info);
       return;
     }
+    if (k === 'detour-map') { openCandOnMap(a.dataset.pin || ''); return; }
     if (k === 'detour-share') { doShare('detour'); return; }
     if (k === 'detour-reset') {
       clearActiveDetour(venue()); clearBlocked(venue()); modalClose(); render(null);

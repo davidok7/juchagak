@@ -2913,3 +2913,155 @@ html.splashSeen .splash{display:none!important}
 @keyframes gBotGlow{0%{filter:drop-shadow(0 0 0 rgba(255,229,143,0))} 24%{filter:drop-shadow(0 0 10px rgba(255,229,143,.75)) drop-shadow(0 0 28px rgba(255,212,84,.45))} 100%{filter:drop-shadow(0 0 0 rgba(255,229,143,0))}}
 @keyframes gBotSheenShow{0%{opacity:0} 8%{opacity:.55} 70%{opacity:.42} 100%{opacity:0}}
 @keyframes gBotSheenSweep{from{transform:translateX(700px)} to{transform:translateX(1380px)}}
+
+/* =========================================================================
+   v6.6.39 — 홈 「내비 바로 연결」 3단 입체 위계 (바탕 → 패널 → 버튼)
+   사용자 지적(2027-01-02): 패널·버튼이 모두 같은 어두운 톤에 1px 테두리뿐이라
+   납작하고 '눌러지는 버튼'으로 읽히지 않음. → 절제된 3단 명도 위계로 재정리.
+     1단 바탕(페이지)  → 2단 패널(.quickNav: 한 톤 밝고 서늘한 면 + 은은한 윗면·그림자)
+     → 3단 버튼(.nav3.home .navBtn: 확실히 밝은 고체 면 + 윗면 하이라이트 + 아래 그림자 + 누름 scale(.98))
+   · 밤 테마 명도(상대휘도 Y / L*): 페이지 #0E1621 (L* 7.0) → 카드 #161F2B (11.4)
+     → 패널 #223546~#1C2E3D (21.3~18.1) → 버튼 #34495A (30.0).
+     이전엔 패널 13.2~9.2 · 버튼 11.4 로 전부 한 덩어리였습니다. 버튼 글자 #F2F7FB 대비 8.6:1.
+   · 낮 테마: 카드 #fff → 패널 #E7F1F5~#DFEBF0 (L* 95.4~92.3) → 버튼 #fff(테두리·그림자로 떠오름)
+   · 흑백(그레이스케일)에서도 1→2→3 명도가 9~10 L* 씩 벌어져 구분됩니다.
+   · 우회 버튼(.jamBig)·문구·구조·높이는 손대지 않습니다(패널 테두리 1.5→1px 로 높이 1px 만 줄어듦).
+   ========================================================================= */
+
+/* ---------- 낮 테마 ---------- */
+#app.home .quickNav{
+  background:linear-gradient(180deg,#E7F1F5 0%,#DFEBF0 100%);
+  border:1px solid #CFE1E8;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 6px 16px rgba(13,27,42,.07);
+}
+#app.home .quickNav.switched{
+  background:linear-gradient(180deg,#E3F4F0 0%,#DAEFEA 100%);
+  border-color:#BFE2DB;
+}
+#app.home .quickNav::before{
+  background:radial-gradient(70% 120% at 100% 0%, rgba(15,181,166,.08) 0%, rgba(15,181,166,0) 62%);
+  box-shadow:none;
+}
+#app.home .quickNav .nav3.home .navBtn{
+  background:#fff; color:#0D1B2A; border:1px solid #C9DBE3;
+  box-shadow:inset 0 1px 0 #fff, 0 1px 2px rgba(13,27,42,.10), 0 3px 7px rgba(13,27,42,.07);
+}
+#app.home .quickNav .nav3.home .navBtn.pref{
+  border-color:rgba(15,181,166,.55);
+  box-shadow:inset 0 0 0 1px rgba(15,181,166,.22), 0 1px 2px rgba(13,27,42,.10), 0 3px 7px rgba(13,27,42,.07);
+}
+#app.home .quickNav .nav3.home .navBtn:active{
+  background:#F1F7FA; transform:scale(.98);
+  box-shadow:inset 0 1px 2px rgba(13,27,42,.14), 0 0 0 rgba(13,27,42,0);
+}
+
+/* ---------- 밤 테마 ---------- */
+[data-theme="dark"] #app.home .quickNav{
+  background:linear-gradient(180deg,#223546 0%,#1C2E3D 100%);
+  border:1px solid rgba(95,227,212,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.30);
+}
+[data-theme="dark"] #app.home .quickNav.switched{
+  background:linear-gradient(180deg,#1E3A3F 0%,#193133 100%);
+  border-color:rgba(95,227,212,.26);
+}
+[data-theme="dark"] #app.home .quickNav::before{
+  background:radial-gradient(70% 120% at 100% 0%, rgba(95,227,212,.09) 0%, rgba(95,227,212,0) 62%);
+  box-shadow:none;
+}
+[data-theme="dark"] #app.home .quickNav .nav3.home .navBtn{
+  background:#34495A; color:#F2F7FB; border:1px solid rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.22), 0 2px 5px rgba(0,0,0,.34);
+}
+[data-theme="dark"] #app.home .quickNav .nav3.home .navBtn.pref{
+  border-color:rgba(95,227,212,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(95,227,212,.26), 0 2px 5px rgba(0,0,0,.34);
+}
+[data-theme="dark"] #app.home .quickNav .nav3.home .navBtn:active{
+  background:#2A3C4C; transform:scale(.98);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.38), 0 1px 2px rgba(0,0,0,.24);
+}
+/* 브랜드 배지 — 어두운 버튼 위에서도 한눈에: 티맵 빨강만 밤에 한 단계 밝게, 셋 다 얇은 윤곽 링 */
+[data-theme="dark"] #app.home .quickNav .navBtn .ico{box-shadow:inset 0 0 0 1px rgba(255,255,255,.20)}
+[data-theme="dark"] #app.home .quickNav .navBtn .ico.tmap{background:#F62B42}
+
+/* =========================================================================
+   v6.6.39 (2) — 우회 전환 모달의 「다른 입출구 · 주차장」 카드를 눌러
+   주차지도에서 그 입구·주차장을 중심으로 강조해 봅니다.
+   · 카드(.dtTo): 누를 수 있는 버튼(.dtToBtn) + 오른쪽 아래 '지도에서 보기 ›' 큐
+   · 내비 3버튼: 홈 「내비 바로 연결」과 같은 3단 위계 — 모달 바탕 → .dtNav 패널 → 버튼
+     (밤: 패널 #223546~#1C2E3D · 버튼 #34495A / 낮: 패널 #E7F1F5~#DFEBF0 · 버튼 #fff)
+   · 지도에서 고른 핀(.mp.mpS.on): 카카오맵 .kpn.on 과 같은 결로 진한 민트 칩 + 흰 글씨
+   ========================================================================= */
+#modalWrap .dtTo{
+  background:linear-gradient(180deg,#E3F4F0 0%,#DAEFEA 100%);
+  border:1px solid #BFE2DB;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 6px 16px rgba(13,27,42,.06);
+}
+[data-theme="dark"] #modalWrap .dtTo{
+  background:linear-gradient(180deg,#1E3A3F 0%,#193133 100%);
+  border-color:rgba(95,227,212,.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.28);
+}
+.dtToBtn{
+  display:block; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
+  -webkit-appearance:none; appearance:none;
+  transition:transform .18s cubic-bezier(.22,1,.36,1), background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.dtToBtn:active{transform:scale(.985)}
+.dtToBtn:focus-visible{outline:2px solid var(--brand2); outline-offset:2px}
+.dtTo .dtNote{display:block; margin-top:6px; font-size:12px; font-weight:600; color:var(--ink2); line-height:1.6; word-break:keep-all}
+.dtTo .dtGo{display:flex; align-items:center; justify-content:flex-end; gap:1px; margin-top:8px;
+  font-size:11px; font-weight:800; letter-spacing:-.02em; color:#056B64}
+.dtTo .dtGo i{font-style:normal; font-size:14px; line-height:1; transform:translateY(-.02em)}
+[data-theme="dark"] .dtTo .dtNote{color:#B9C8D6}
+[data-theme="dark"] .dtTo .dtGo{color:#5FE3D4}
+/* 낮 테마 민트 글자는 한 단계 진하게 — 옅은 패널(#DFEBF0~#E3EEF3) 위에서도 AA 4.5:1 이상(#056B64 = 5.3~5.4:1) */
+[data-theme="light"] #app.home .quickNav .qnKick{color:#056B64}
+[data-theme="light"] .dtTo .dtKind,
+[data-theme="light"] .dtTo em{color:#056B64}
+
+/* 모달 안 내비 3버튼 — 홈과 같은 패널(2단) + 버튼(3단) */
+#modalWrap .dtNav{
+  margin:0 0 2px; padding:10px 8px 8px; border-radius:16px;
+  background:linear-gradient(180deg,#E7F1F5 0%,#DFEBF0 100%);
+  border:1px solid #CFE1E8;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85), 0 6px 16px rgba(13,27,42,.07);
+}
+[data-theme="dark"] #modalWrap .dtNav{
+  background:linear-gradient(180deg,#223546 0%,#1C2E3D 100%);
+  border-color:rgba(95,227,212,.18);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.30);
+}
+#modalWrap .dtNav .nav3{margin-top:0}
+#modalWrap .dtNav .navBtn{
+  background:#fff; color:#0D1B2A; border:1px solid #C9DBE3;
+  box-shadow:inset 0 1px 0 #fff, 0 1px 2px rgba(13,27,42,.10), 0 3px 7px rgba(13,27,42,.07);
+}
+#modalWrap .dtNav .navBtn.pref{
+  border-color:rgba(15,181,166,.55);
+  box-shadow:inset 0 0 0 1px rgba(15,181,166,.22), 0 1px 2px rgba(13,27,42,.10), 0 3px 7px rgba(13,27,42,.07);
+}
+#modalWrap .dtNav .navBtn:active{
+  background:#F1F7FA; transform:scale(.98);
+  box-shadow:inset 0 1px 2px rgba(13,27,42,.14), 0 0 0 rgba(13,27,42,0);
+}
+[data-theme="dark"] #modalWrap .dtNav .navBtn{
+  background:#34495A; color:#F2F7FB; border:1px solid rgba(255,255,255,.10);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.22), 0 2px 5px rgba(0,0,0,.34);
+}
+[data-theme="dark"] #modalWrap .dtNav .navBtn.pref{
+  border-color:rgba(95,227,212,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(95,227,212,.26), 0 2px 5px rgba(0,0,0,.34);
+}
+[data-theme="dark"] #modalWrap .dtNav .navBtn:active{
+  background:#2A3C4C; transform:scale(.98);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.38), 0 1px 2px rgba(0,0,0,.24);
+}
+[data-theme="dark"] #modalWrap .dtNav .navBtn .ico{box-shadow:inset 0 0 0 1px rgba(255,255,255,.20)}
+[data-theme="dark"] #modalWrap .dtNav .navBtn .ico.tmap{background:#F62B42}
+
+/* 주차지도 — 고른 입구·주차장 칩 강조(SVG 폴백 지도) */
+.map .mp.mpS.on .bb{fill:#0B8C82; stroke:#0B8C82}
+.map .mp.mpS.on > circle{fill:#FFFFFF}
+.map .mp.mpS.on text{fill:#FFFFFF}

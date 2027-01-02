@@ -311,6 +311,46 @@ function mapAltView(v, H, aspect) {
   };
 }
 
+/* v6.6.39 — 핀 중심 뷰(우회 모달 '지도에서 보기'): 그 입구·주차장을 상단 컨트롤과 하단 핀 카드 사이
+   가운데에 두고, 기본 뷰보다 한 단계 당겨 보여 줍니다. safe={top,bottom,Hpx} 는 화면 px 기준.
+   반환값은 mapDefaultView 와 같은 {z, cx, cy} — state.zoom/mx/my 에 그대로 들어갑니다. */
+function mapPinView(v, pinId, H, aspect, safe) {
+  if (!pinId) return null;
+  const H0 = H || 430;
+  const A0 = aspect || (MAPW / H0);
+  const baseW = Math.max(MAPW, H0 * A0);
+  const baseH = baseW / A0;
+  const pr = projection(v, H0);
+  let lat = null, lng = null;
+  const p = (v.pins || []).find((x) => x.id === pinId);
+  if (p) { lat = p.lat; lng = p.lng; }
+  else if (String(pinId).indexOf('alt') === 0) {
+    const a = (v.alts || [])[Number(String(pinId).slice(3))];
+    if (a) { lat = a.lat; lng = a.lng; }
+  }
+  if (lat == null || lng == null) return null;
+  const q = pr.xy(lat, lng);
+  const dv = mapDefaultView(v, H0, aspect);
+  const s = safe || {};
+  const Hpx = Number(s.Hpx) > 40 ? Number(s.Hpx) : H0;
+  const topF = clampN((Number(s.top) || 0) / Hpx, 0, 0.5);
+  const botF = clampN((Number(s.bottom) || 0) / Hpx, 0, 0.6);
+  const target = clampN(topF + Math.max(0.12, 1 - topF - botF) / 2, 0.16, 0.62);  /* 핀을 둘 화면 높이 비율 */
+  /* 기본 뷰보다 한 단계 당기되, 조금만 더 당기면 핀을 목표 자리(가운데)에 올 수 있으면 그만큼만 더 당깁니다(최대 3배).
+     가장자리 핀은 중심 맞춤 한계(clampCenter)까지 붙여 보여 줍니다. */
+  let z = clampN(dv.z * 1.45, 1.6, 2.8);
+  const vhMax = Math.min(q.y / target, (H0 - q.y) / (1 - target));
+  const vwMax = 2 * Math.min(q.x, MAPW - q.x);
+  const zNeed = Math.max(baseH / Math.max(40, vhMax), baseW / Math.max(40, vwMax));
+  if (zNeed <= 3.0) z = Math.max(z, zNeed);
+  const vw = baseW / z, vh = baseH / z;
+  return {
+    z,
+    cx: clampCenter(q.x, vw, MAPW),
+    cy: clampCenter(q.y + vh * (0.5 - target), vh, H0)
+  };
+}
+
 /* STEP 3 문구를 배지에 넣을 짧은 형태로: '도보 5분 (약 400m)' → '도보 5분' */
 function walkBadgeText(v) {
   const s = (((v.steps || [])[2] || {}).s) || '';

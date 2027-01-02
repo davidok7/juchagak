@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""주차각 v6.6.38 검증(구 v6.6.35 스플래시 검증서 갱신) — 민트 받침 ㄱ 여유 진입(0.30→0.75s·브레이크 0.75→1.03s) + 정차 순간 뿌연 웜 옐로우 아우라(치링—) + 2.2초 홀드 + '외 N건' 행사 전체 모달 (2027-01-02)
+"""주차각 v6.6.39 검증(구 v6.6.35 스플래시 검증서 갱신) — 민트 받침 ㄱ 여유 진입(0.30→0.75s·브레이크 0.75→1.03s) + 정차 순간 뿌연 웜 옐로우 아우라(치링—) + 2.2초 홀드 + '외 N건' 행사 전체 모달 (2027-01-02)
 
 확인 항목
-  · 정적: 버전·캐시 6.6.38 일괄(index/sw/manifest/app/legal/privacy/terms) · SPLASH_HOLD_MS=2200 · SPLASH_OUT_MS=250 · SPLASH_SKIP_MS=120
+  · 정적: 버전·캐시 6.6.39 일괄(index/sw/manifest/app/legal/privacy/terms) · SPLASH_HOLD_MS=2200 · SPLASH_OUT_MS=250 · SPLASH_SKIP_MS=120
           · index.html 스플래시 SVG — gTop·gAhV·gAhH·gBot + 광택 스위프(clipPath#splashBotClip · linearGradient#splashSheenGrad · gBotSheen/gBotSheenBar)
             + 웜 옐로우 아우라(clipPath#splashCardClip · radialGradient#splashAuraGrad #FFE58F/#FFD454 · circle.gBotAura — gBot 뒤(배경)에 깔림)
           · style.css — .splash overflow:hidden · .splashMark overflow:visible · gBotIn(0.30s 출발, 0.45s cubic-bezier(.22,.61,.36,1), calc(-62vw * 12)·skewX(-8deg)·scaleX(1.14) — 왼쪽 바깥→오른쪽) ·
@@ -21,7 +21,7 @@
       [S5] 캡처 6장(380ms 진입 · 480ms 진입 중 · 820ms 브레이크 피크 · 860ms 브레이크+광택+아우라 · 920ms 아우라 피크 · 1550ms 완성) → downloads/juchagak_v6638_splash/
       [S5] 아우라 픽셀 실측 — 캡처 820/860/920ms에서 웜 옐로우 픽셀(≥1500) 확실히 보이고 380/480/1550ms에서는 0
       [D1] 행사일 카드 탭 → '오늘 행사 전체 (총 N건)' 모달 · N행(홀 배지·시간·행사명) · 규모 큰 순 정렬 · 닫기·백드롭·뒤로가기 닫기
-  · [--live] 실배포: app.js?v=6.6.38 · 실측 ~2.45초 · 캡처 6장(live_splash_0480ms.png · live_splash_0860ms.png · live_splash_0920ms.png 포함) + live_day_events_modal.png · 탭 스킵 · 행사 전체 모달
+  · [--live] 실배포: app.js?v=6.6.39 · 실측 ~2.45초 · 캡처 6장(live_splash_0480ms.png · live_splash_0860ms.png · live_splash_0920ms.png 포함) + live_day_events_modal.png · 탭 스킵 · 행사 전체 모달
 
 실행: python3 tools/verify_v6635_splash.py
       python3 tools/verify_v6635_splash.py --live --url https://davidok7.github.io/juchagak/
@@ -112,13 +112,13 @@ def static_checks():
     read = lambda f: open(os.path.join(ROOT, f), encoding="utf-8").read() if os.path.exists(os.path.join(ROOT, f)) else ""
     idx, appjs, sw, man = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest")
     css, pr, tr = read("style.css"), read("privacy.html"), read("terms.html")
-    P.ok("정적: 버전·캐시 6.6.38 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-         all(s in idx for s in ("style.css?v=6.6.38", "legal.js?v=6.6.38", "analytics.js?v=6.6.38", "app.js?v=6.6.38",
-                                "sw.js?v=6.6.38", "manifest.webmanifest?v=6.6.38"))
-         and "const VERSION = 'juchagak-6.6.38';" in sw and '"version": "6.6.38"' in man
-         and "const VERSION = 'v6.6.38';" in appjs and "PRODID:-//juchagak//v6.6.38//KO" in appjs)
-    P.ok("정적: privacy.html·terms.html legal.js?v=6.6.38",
-         "legal.js?v=6.6.38" in pr and "legal.js?v=6.6.38" in tr)
+    P.ok("정적: 버전·캐시 6.6.39 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+         all(s in idx for s in ("style.css?v=6.6.39", "legal.js?v=6.6.39", "analytics.js?v=6.6.39", "app.js?v=6.6.39",
+                                "sw.js?v=6.6.39", "manifest.webmanifest?v=6.6.39"))
+         and "const VERSION = 'juchagak-6.6.39';" in sw and '"version": "6.6.39"' in man
+         and "const VERSION = 'v6.6.39';" in appjs and "PRODID:-//juchagak//v6.6.39//KO" in appjs)
+    P.ok("정적: privacy.html·terms.html legal.js?v=6.6.39",
+         "legal.js?v=6.6.39" in pr and "legal.js?v=6.6.39" in tr)
     P.ok("정적: SPLASH_HOLD_MS = 2200 · SPLASH_OUT_MS = 250 · SPLASH_SKIP_MS = 120 · 최소 홀드 220 유지",
          "const SPLASH_HOLD_MS = 2200;" in appjs and "const SPLASH_OUT_MS = 250;" in appjs
          and "const SPLASH_SKIP_MS = 120;" in appjs and "Math.max(220, SPLASH_HOLD_MS - elapsed)" in appjs)
@@ -439,7 +439,7 @@ def main():
     if not a.live:
         httpd.shutdown()
     fail = [r for r in P.results if not r["ok"]]
-    print(f"\n=== v6.6.38 SPLASH {'LIVE' if a.live else 'LOCAL'}: {len(P.results) - len(fail)}/{len(P.results)} PASS ===")
+    print(f"\n=== v6.6.39 SPLASH {'LIVE' if a.live else 'LOCAL'}: {len(P.results) - len(fail)}/{len(P.results)} PASS ===")
     json.dump({"results": P.results}, open(os.path.join(DOWN, "report_live.json" if a.live else "report_local.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     sys.exit(1 if fail else 0)
 
