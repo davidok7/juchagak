@@ -21,7 +21,7 @@
 | ⑥ 무변경 | `gTopIn`·`gAhVIn`·`gAhHIn`·텍스트 지연 0.65s/0.77s · reduced-motion 정적 로고 ~2.2초 뒤 즉시 닫힘 · 행사일 카드 '외 N건' → 오늘 행사 전체 모달 · 같은 세션 재방문 숨김 |
 | 버전·캐시 | v6.6.37 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.37`) · `sw.js` `juchagak-6.6.37` · manifest 6.6.37 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.37` |
 | 시험 | `tools/verify_v6635_splash.py` 로컬 **28/28** (정적 12 · 자동 종료 outAt−t0 2200ms / goneAt−t0 2480ms · 탭→제거 185ms · reduced-motion 2230ms · 기하 0.20s 왼쪽 바깥 → 0.34s 로고 왼쪽 바깥 → 0.48s 착지 → 0.54s 오른쪽 쏠림 → 0.56s 반짝임 → 1.05s 완성 · 캡처 4장 · 행사 모달 6건) · `verify_v6631_patch` **19/19**(스플래시 사라짐 2507ms) · `verify_v6632_home_v3` **61/61** · `verify_v6633_double_back` **73/73** · `verify_v6634_gesture_guard` **18/18** · `verify_v6630_analytics` **40/40** · `verify_legal_sync` **27/27** · `deploy/test_app_wiring` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 35) |
-| 실배포 | (아래 실측으로 채움) |
+| 실배포 | `verify_v6635_splash.py --live` **16/16 PASS** — v6.6.37 · `app.js?v=6.6.37` · 실측 outAt−t0 2200ms / goneAt−t0 2481ms · 탭→제거 195ms · reduced-motion 2230ms · 기하 0.20s gBot 오른쪽 끝 −20.1px(화면 왼쪽 바깥·skewX −8°) → 0.34s 80.5~116.6px(로고 왼쪽 154px 보다 왼쪽·화면 안) → 0.48s 착지 → 0.54s 오른쪽 쏠림 +115.92(+6°)·카드 +4.14px(scale 1.045) → 0.56s 광택 opacity 1·민트 글로우 → 1.05s 완성 · 모달 「오늘 행사 전체 (총 6건)」 · 코드 커밋 `94cc92f` · 캡처 `downloads/juchagak_v6637_splash/live_splash_0340ms.png`(왼쪽 화면 바깥에서 오른쪽으로 진입) · `_0480ms.png`(착지) · `_0560ms.png`(광택 반짝임+민트 링) · `_1050ms.png`(완성) · `live_day_events_modal.png` |
 
 ## v6.6.36에서 바뀐 것 — 민트 받침 ㄱ 고속 진입·주차 브레이크·광택 반짝임 + 1.8초 홀드 + 행사일 카드 '외 N건'·전체 행사 모달 (2027-01-02)
 
