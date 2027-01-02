@@ -42,10 +42,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-gak-32.png?v=6.6.23" />
 <link rel="icon" type="image/png" sizes="16x16" href="assets/icon-gak-16.png?v=6.6.23" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-gak-180.png?v=6.6.23" />
-<link rel="manifest" href="manifest.webmanifest?v=6.6.37" />
+<link rel="manifest" href="manifest.webmanifest?v=6.6.38" />
 <!-- v6.6.27 Pretendard Variable 웹폰트 — 공식 다이나믹 서브셋(woff2 92조각)을 같은 출처 assets/fonts/ 에 두고 font-display:swap 로 연결 -->
 <link rel="stylesheet" href="assets/fonts/pretendard/pretendard-variable.css?v=6.6.27" />
-<link rel="stylesheet" href="style.css?v=6.6.37" />
+<link rel="stylesheet" href="style.css?v=6.6.38" />
 <!-- AI·에이전트용 공개 피드 (출처: 주차각) -->
 <link rel="alternate" type="application/json" title="Juchagak AI Feed (거점·주차 정보)" href="api/venues.json" />
 <link rel="alternate" type="application/json" title="Juchagak Events Feed (120일 행사 일정)" href="api/events.json" />
@@ -90,23 +90,32 @@
 </head>
 <body>
 <!-- v6.6.28 — 브랜드 스플래시(인트로). 정적 HTML로 먼저 그려 두고(뒤에서 앱 부팅·데이터 요청은 병렬 진행),
-     v6.6.37 — [각] 고속 진입 조립 애니메이션: ㄱ(gTop 0s) → ㅏ(gAhV/gAhH 0.16~0.20s) → 받침 ㄱ(gBot 0.26s 화면 바깥 왼쪽 출발→오른쪽으로 0.50s 도착·오른쪽 브레이크 쏠림→0.66s 서스펜션 1회 반동 후 정차) → 카드 흔들림+민트 링·글로우+대각선 광택 스위프(0.48~1.00s) → 주차각(0.65s) → 슬로건(0.77s)
-     app.js initSplash()가 1.8초 뒤 페이드아웃(0.25s) 후 제거합니다(페이드아웃 포함 총 약 2.05초).
+     v6.6.38 — [각] 여유 진입 조립 애니메이션: ㄱ(gTop 0s) → ㅏ(gAhV/gAhH 0.16~0.20s) → 받침 ㄱ(gBot 0.30s 화면 바깥 왼쪽 출발→0.45s 감속 주차 커브로 오른쪽 전진 진입→0.75s 도착·오른쪽 브레이크 쏠림→1.03s 서스펜션 1회 반동 후 정차) → 정차 순간(0.75~1.45s) 받침 ㄱ 뒤 배경에 뿌연 웜 옐로우 아우라(치링—) + 부드러운 광택 스위프 → 주차각(0.98s) → 슬로건(1.12s) → 약 1.50s 완성
+     app.js initSplash()가 2.2초(SPLASH_HOLD_MS) 뒤 페이드아웃(0.25s) 후 제거합니다(페이드아웃 포함 총 약 2.45초).
      탭/클릭·키 입력 시 즉시 스킵 · 같은 세션 1회(세션 키 juchagak.splash.v1) · prefers-reduced-motion 대응
      · 팔레트: 미니멀 다크 #0B0F14 + 민트 #2FD9C8 (쇼츠 11안 H8 엔드카드와 같은 톤) -->
 <div class="splash" id="splash" aria-hidden="true">
   <div class="splashIn">
     <svg class="splashMark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
-      <!-- v6.6.37 — 민트 받침 ㄱ(gBot)이 화면 바깥에서 날아오므로 svg 는 overflow:visible, 광택 스위프는 gBot 모양으로 클립해 그 위만 쓸고 지나갑니다 -->
+      <!-- v6.6.38 — 민트 받침 ㄱ(gBot)이 화면 바깥에서 날아오므로 svg 는 overflow:visible, 광택 스위프는 gBot 모양으로 클립해 그 위만 쓸고 지나갑니다.
+           정차 순간의 웜 옐로우 아우라(gBotAura)는 받침 ㄱ 뒤 배경에 radialGradient 로 깔리고 카드 라운드 모양(splashCardClip) 안으로만 번집니다 -->
       <defs>
         <clipPath id="splashBotClip"><path d="M264.00 595.00 L264.00 595.00 A10.00 10.00 0 0 1 274.00 585.00 L668.00 585.00 A10.00 10.00 0 0 1 678.00 595.00 L678.00 814.00 A10.00 10.00 0 0 1 668.00 824.00 L584.00 824.00 A10.00 10.00 0 0 1 574.00 814.00 L574.00 699.00 A10.00 10.00 0 0 0 564.00 689.00 L274.00 689.00 A10.00 10.00 0 0 1 264.00 679.00 Z"/></clipPath>
+        <clipPath id="splashCardClip"><rect width="1024" height="1024" rx="224"/></clipPath>
+        <radialGradient id="splashAuraGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#FFE58F" stop-opacity=".95"/>
+          <stop offset=".42" stop-color="#FFD454" stop-opacity=".62"/>
+          <stop offset=".78" stop-color="#FFD454" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#FFD454" stop-opacity="0"/>
+        </radialGradient>
         <linearGradient id="splashSheenGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
-          <stop offset=".5" stop-color="#F2FFFD" stop-opacity=".95"/>
-          <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+          <stop offset="0" stop-color="#FFF6D8" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#FFF3C4" stop-opacity=".55"/>
+          <stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/>
         </linearGradient>
       </defs>
       <rect width="1024" height="1024" rx="224" fill="#0F172A"/>
+      <g clip-path="url(#splashCardClip)"><circle class="gBotAura" cx="471" cy="705" r="430" fill="url(#splashAuraGrad)"/></g>
       <path class="gTop" d="M211.00 232.00 L211.00 232.00 A10.00 10.00 0 0 1 221.00 222.00 L506.00 222.00 A10.00 10.00 0 0 1 516.00 232.00 L516.00 535.00 A10.00 10.00 0 0 1 506.00 545.00 L422.00 545.00 A10.00 10.00 0 0 1 412.00 535.00 L412.00 336.00 A10.00 10.00 0 0 0 402.00 326.00 L221.00 326.00 A10.00 10.00 0 0 1 211.00 316.00 Z" fill="#FFFFFF"/>
       <path class="gAhV" d="M574.00 210.00 L574.00 210.00 A10.00 10.00 0 0 1 584.00 200.00 L668.00 200.00 A10.00 10.00 0 0 1 678.00 210.00 L678.00 542.00 A10.00 10.00 0 0 1 668.00 552.00 L584.00 552.00 A10.00 10.00 0 0 1 574.00 542.00 Z" fill="#FFFFFF"/>
       <path class="gAhH" d="M626.00 343.00 L626.00 343.00 A10.00 10.00 0 0 1 636.00 333.00 L803.00 333.00 A10.00 10.00 0 0 1 813.00 343.00 L813.00 427.00 A10.00 10.00 0 0 1 803.00 437.00 L636.00 437.00 A10.00 10.00 0 0 1 626.00 427.00 Z" fill="#FFFFFF"/>
@@ -241,16 +250,16 @@
 <script src="map.js?v=6.6.23"></script>
 <script src="kakaomap.js?v=6.6.23"></script>
 <script src="fee.js?v=6.6.23"></script>
-<script src="legal.js?v=6.6.37"></script>
+<script src="legal.js?v=6.6.38"></script>
 <!-- v6.6.30 웹 분석 — GA4(gtag.js) + UTM(채널 유입) + 핵심 이벤트. app.js 보다 먼저 로드해 UTM 을 먼저 잡습니다 -->
-<script src="analytics.js?v=6.6.37"></script>
-<script src="app.js?v=6.6.37"></script>
+<script src="analytics.js?v=6.6.38"></script>
+<script src="app.js?v=6.6.38"></script>
 <script>window.__v4 = 'ok';</script>
 <script>
   /* PWA 서비스워커 — https 에서만 등록(미니앱·file:// 에서는 조용히 건너뜀) */
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=6.6.37').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=6.6.38').catch(function () {});
     });
   }
 </script>

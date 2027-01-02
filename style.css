@@ -2847,8 +2847,8 @@ body.hasReviewBar.hasReturnCue .scroll{padding-bottom:calc(150px + 74px + env(sa
    브랜드 스플래시(인트로) — 앱 첫 오픈 때 정중앙 [각] 심볼 + 주차각 + 슬로건.
    · 정적 HTML(#splash)로 먼저 그려 두고, 뒤에서 앱 부팅·데이터 요청은 그대로 병렬 진행(로딩 미차단)
    · 팔레트: 미니멀 다크 #0B0F14 + 민트 #2FD9C8 (쇼츠 11안 H8 엔드카드와 같은 톤)
-   · v6.6.37 [각] 고속 진입 조립 — gTop(ㄱ, 0s) → gAhV·gAhH(ㅏ, 0.16~0.20s) → gBot(받침 ㄱ, 0.26s부터 화면 바깥 왼쪽에서 0.24초 초고속 수평 슬라이드→0.50s 브레이크 쏠림·서스펜션 1회 튕김 후 0.66s 칼같이 정차) → 카드 흔들림·민트 링 글로우·대각선 광택 스위프(0.48~0.84s) → 주차각(0.65s) → 슬로건(0.77s) → 약 1.12s 완성
-   · 소멸: app.js initSplash()가 1.8초 뒤 .is-out(0.25s 페이드) → DOM 제거(페이드아웃 0.25s 포함 총 약 2.05초)
+   · v6.6.38 [각] 여유 진입 조립 — gTop(ㄱ, 0s) → gAhV·gAhH(ㅏ, 0.16~0.20s) → gBot(받침 ㄱ, 0.30s부터 화면 바깥 왼쪽에서 0.45초 감속 주차 커브로 전진 진입→0.75s 제자리) → 0.75~1.03s 브레이크 쏠림(오른쪽 +6°)·서스펜션 1회 반동 후 정차 → 카드 반동(0.75~1.17s)·부드러운 광택 스위프(0.75~1.13s)·뿌연 웜 옐로우 아우라(0.75~1.45s, 치링—) → 주차각(0.98s) → 슬로건(1.12s) → 약 1.50s 완성
+   · 소멸: app.js initSplash()가 2.2초(SPLASH_HOLD_MS) 뒤 .is-out(0.25s 페이드) → DOM 제거(페이드아웃 0.25s 포함 총 약 2.45초)
    · 탭/클릭 즉시 스킵(.is-skip 0.12s) · 같은 세션 1회(html.splashSeen 이면 첫 페인트부터 숨김)
    · prefers-reduced-motion: reduce → 위 전역 규칙이 animation·transition 을 끄므로 정지 화면 후 즉시 닫힘 */
 .splash{
@@ -2870,34 +2870,35 @@ html.splashSeen .splash{display:none!important}
 .splashIn{display:flex; flex-direction:column; align-items:center; text-align:center; transform:translateY(-2vh)}
 .splashMark{width:clamp(76px, 21vw, 88px); height:clamp(76px, 21vw, 88px); display:block; border-radius:22%; overflow:visible;   /* v6.6.36 — 받침 ㄱ이 로고 박스 바깥 화면에서 날아옵니다(SVG 기본 overflow:hidden 해제) */
   box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 18px 46px rgba(0,0,0,.55);
-  animation:splashMarkIn .2s cubic-bezier(.2,.7,.2,1) both, splashMarkKick .34s cubic-bezier(.25,.6,.35,1) .5s}
+  animation:splashMarkIn .2s cubic-bezier(.2,.7,.2,1) both, splashMarkKick .42s cubic-bezier(.25,.6,.35,1) .75s}
 .splashName{margin-top:18px; font-size:clamp(30px, 8.4vw, 36px); font-weight:800; letter-spacing:-.04em; line-height:1.1;
-  animation:splashUp .42s cubic-bezier(.2,.7,.2,1) .65s both}
+  animation:splashUp .42s cubic-bezier(.2,.7,.2,1) .98s both}
 .splashSlogan{margin-top:10px; font-size:13px; font-weight:600; letter-spacing:-.005em; color:rgba(47,217,200,.9);
-  animation:splashUp .35s cubic-bezier(.2,.7,.2,1) .77s both}
+  animation:splashUp .35s cubic-bezier(.2,.7,.2,1) 1.12s both}
 @keyframes splashMarkIn{from{opacity:0; transform:scale(.94)} to{opacity:1; transform:scale(1)}}
 @keyframes splashUp{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)}}
-/* v6.6.37 — [각] 고속 진입 조립(순수 CSS). 받침 ㄱ(gBot)이 화면 바깥 왼쪽에서 오른쪽으로 슈우욱 달려와 '찍!' 브레이크를 밟습니다(자동차가 앞으로 주차하듯).
+/* v6.6.38 — [각] 여유 진입 조립(순수 CSS). 받침 ㄱ(gBot)이 화면 바깥 왼쪽에서 오른쪽으로 0.45초 감속 주차 커브로 들어와 '찍!' 브레이크를 밟습니다(자동차가 앞으로 주차하듯).
    진입 중에는 skewX(-8deg)·scaleX(1.14)로 속도감을 주고, 도착 직후 오른쪽으로 살짝 쏠렸다가(skewX(6deg)) 서스펜션처럼 1회 튕긴 뒤(skewX(-2.5deg)) 칼같이 제자리에 정차합니다.
-   타임라인: ㄱ 0.00s → ㅏ 0.16~0.20s → 받침 0.26s 출발(0.24초 초고속 수평 진입) → 0.50~0.66s 브레이크 쏠림·서스펜션 반동·정차
-             + 카드 반동·민트 링(0.50~0.84s) + 민트 글로우(0.50~1.00s) + 대각선 광택 스위프(0.48~0.78s) → 주차각 0.65s → 슬로건 0.77s → 약 1.12s 완성 → 1.8s 홀드 후 0.25s 페이드아웃(총 약 2.05초).
+   타임라인: ㄱ 0.00s → ㅏ 0.16~0.20s → 받침 0.30s 출발(0.45초 감속 수평 진입) → 0.75~1.03s 브레이크 쏠림·서스펜션 반동·정차
+             + 카드 반동(0.75~1.17s) + 뿌연 웜 옐로우 아우라(0.75~1.45s) + 부드러운 광택 스위프(0.75~1.13s) → 주차각 0.98s → 슬로건 1.12s → 약 1.50s 완성 → 2.2s 홀드 후 0.25s 페이드아웃(총 약 2.45초).
    좌표 주의: SVG 자식 transform 의 px는 화면 px이 아니라 viewBox(1024) 사용자 단위입니다. 그래서 화면 기준 vw 이동은 calc(62vw * 12)로 환산했고(로고 실폭 76~88px → 약 12~13.5 사용자 단위/CSS px), 미세 이동은 fill-box 기준 %로 씁니다.
    prefers-reduced-motion: reduce → 전역 규칙(line 605)이 animation 을 끄므로 transform/filter 없는 최종 완성 로고만 정적으로 보입니다(광택 그룹은 기본 opacity:0). */
 .splashMark path{transform-box:fill-box; transform-origin:center}
 .splashMark .gTop{animation:gTopIn .24s cubic-bezier(.2,.8,.2,1) 0s both}
 .splashMark .gAhV{animation:gAhVIn .2s cubic-bezier(.2,.8,.2,1) .16s both}
 .splashMark .gAhH{animation:gAhHIn .2s cubic-bezier(.2,.8,.2,1) .2s both}
-.splashMark .gBot{animation:gBotIn .24s cubic-bezier(.25,.4,.4,1) .26s both,
-  gBotBrake .16s cubic-bezier(.3,.6,.35,1) .5s forwards,
-  gBotGlow .5s ease-out .5s both}
-.splashMark .gBotSheen{opacity:0; animation:gBotSheenShow .3s linear .48s both}
-.splashMark .gBotSheenBar{animation:gBotSheenSweep .3s cubic-bezier(.3,.5,.5,1) .48s both}
+.splashMark .gBot{animation:gBotIn .45s cubic-bezier(.22,.61,.36,1) .3s both,
+  gBotBrake .28s cubic-bezier(.3,.6,.35,1) .75s forwards,
+  gBotGlow .70s ease-out .75s both}
+.splashMark .gBotSheen{opacity:0; animation:gBotSheenShow .38s linear .75s both}
+.splashMark .gBotSheenBar{animation:gBotSheenSweep .38s cubic-bezier(.3,.5,.5,1) .75s both}
 @keyframes gTopIn{from{opacity:0; transform:translate(-26%,-22%) scale(.72)} to{opacity:1; transform:translate(0,0) scale(1)}}
 @keyframes gAhVIn{from{opacity:0; transform:translateY(-30%)} to{opacity:1; transform:translateY(0)}}
 @keyframes gAhHIn{from{opacity:0; transform:translateX(-30%)} to{opacity:1; transform:translateX(0)}}
+/* v6.6.38 — 카드 반동은 유지하되 민트 box-shadow 링은 거두고 아주 은은한 웜 림(20%)만 */
 @keyframes splashMarkKick{
   0%{transform:scale(1) translateX(0); box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 18px 46px rgba(0,0,0,.55)}
-  14%{transform:scale(1.045) translateX(4px); box-shadow:0 0 0 2px rgba(47,217,200,.9), 0 0 34px 6px rgba(47,217,200,.5), 0 18px 46px rgba(0,0,0,.55)}
+  14%{transform:scale(1.045) translateX(4px); box-shadow:0 0 0 1px rgba(255,240,200,.20), 0 18px 46px rgba(0,0,0,.55)}
   30%{transform:scale(1.012) translateX(-2.5px)}
   46%{transform:scale(1) translateX(1.2px)}
   64%{transform:translateX(-.8px)}
@@ -2906,6 +2907,9 @@ html.splashSeen .splash{display:none!important}
 }
 @keyframes gBotIn{from{transform:translateX(calc(-62vw * 12)) skewX(-8deg) scaleX(1.14)} to{transform:translateX(0) skewX(0deg) scaleX(1)}}
 @keyframes gBotBrake{0%{transform:translateX(0) skewX(0deg) scaleX(1)} 25%{transform:translateX(28%) skewX(6deg) scaleX(.93)} 58%{transform:translateX(-8%) skewX(-2.5deg) scaleX(1.04)} 82%{transform:translateX(3%) skewX(1deg) scaleX(.99)} 100%{transform:translateX(0) skewX(0deg) scaleX(1)}}
-@keyframes gBotGlow{0%{filter:drop-shadow(0 0 0 rgba(47,217,200,0))} 22%{filter:drop-shadow(0 0 12px rgba(47,217,200,.95)) drop-shadow(0 0 30px rgba(47,217,200,.6))} 100%{filter:drop-shadow(0 0 0 rgba(47,217,200,0))}}
-@keyframes gBotSheenShow{0%{opacity:0} 4%{opacity:1} 82%{opacity:1} 100%{opacity:0}}
+/* v6.6.38 — 정차 순간(0.75~1.45s) 받침 ㄱ 뒤 배경에 뿌연 웜 옐로우 아우라가 퍼졌다가 잦아듭니다(치링—). 민트 본체는 drop-shadow 로 살짝 감싸기만 */
+.splashMark .gBotAura{transform-box:fill-box; transform-origin:center; opacity:0; animation:gBotAuraPulse .70s cubic-bezier(.16,.68,.32,1) .75s both}
+@keyframes gBotAuraPulse{0%{opacity:0; transform:scale(.70)} 20%{opacity:.68; transform:scale(.96)} 55%{opacity:.42; transform:scale(1.04)} 100%{opacity:0; transform:scale(1.12)}}
+@keyframes gBotGlow{0%{filter:drop-shadow(0 0 0 rgba(255,229,143,0))} 24%{filter:drop-shadow(0 0 10px rgba(255,229,143,.75)) drop-shadow(0 0 28px rgba(255,212,84,.45))} 100%{filter:drop-shadow(0 0 0 rgba(255,229,143,0))}}
+@keyframes gBotSheenShow{0%{opacity:0} 8%{opacity:.55} 70%{opacity:.42} 100%{opacity:0}}
 @keyframes gBotSheenSweep{from{transform:translateX(700px)} to{transform:translateX(1380px)}}

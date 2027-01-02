@@ -135,13 +135,13 @@ def static_checks():
     idx, appjs, sw, man = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest")
     legal, css = read("legal.js"), read("style.css")
     pr, tr, an = read("privacy.html"), read("terms.html"), read("analytics.js")
-    ok("정적: 버전·캐시 6.6.37 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.37", "legal.js?v=6.6.37", "analytics.js?v=6.6.37", "app.js?v=6.6.37",
-                              "sw.js?v=6.6.37", "manifest.webmanifest?v=6.6.37"))
-       and "const VERSION = 'juchagak-6.6.37';" in sw and '"version": "6.6.37"' in man
-       and "const VERSION = 'v6.6.37';" in appjs and "PRODID:-//juchagak//v6.6.37//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.37 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
-       "legal.js?v=6.6.37" in pr and "legal.js?v=6.6.37" in tr
+    ok("정적: 버전·캐시 6.6.38 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.38", "legal.js?v=6.6.38", "analytics.js?v=6.6.38", "app.js?v=6.6.38",
+                              "sw.js?v=6.6.38", "manifest.webmanifest?v=6.6.38"))
+       and "const VERSION = 'juchagak-6.6.38';" in sw and '"version": "6.6.38"' in man
+       and "const VERSION = 'v6.6.38';" in appjs and "PRODID:-//juchagak//v6.6.38//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.38 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
+       "legal.js?v=6.6.38" in pr and "legal.js?v=6.6.38" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr
        and "overflow-wrap:anywhere" in pr and "word-break:break-word" in pr
        and "overflow-wrap:anywhere" in tr and "word-break:break-word" in tr

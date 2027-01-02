@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.37';
+const VERSION = 'v6.6.38';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -3036,7 +3036,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.37//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.38//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -5419,7 +5419,7 @@ function selectPin(pin) {
    · prefers-reduced-motion: reduce → 움직임 없이 정지 화면 후 바로 닫힘.
    반환값: 지금부터 스플래시가 완전히 사라질 때까지 남은 ms(안 떴으면 0) — 첫 실행 안내 타이밍용. */
 const SPLASH_KEY = 'juchagak.splash.v1';
-const SPLASH_HOLD_MS = 2200;    /* 첫 페인트부터 페이드아웃 시작까지(v6.6.37 — 1800→2200, 완성 1.12s 뒤 약 1.1초 정지 감상, 페이드아웃 250ms 포함 총 약 2.45초) */
+const SPLASH_HOLD_MS = 2200;    /* 첫 페인트부터 페이드아웃 시작까지(v6.6.38 — 완성 ~1.50s 뒤 약 0.7초 정지 감상 + 페이드아웃 250ms = 총 약 2.45초) */
 const SPLASH_OUT_MS = 250;      /* 페이드아웃 길이(style.css .splash transition) */
 const SPLASH_SKIP_MS = 120;     /* 탭/클릭 즉시 스킵 페이드(.is-skip) */
 function initSplash() {

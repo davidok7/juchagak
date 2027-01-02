@@ -1,4 +1,30 @@
-# 주차각 v6.6.37 — 받침 ㄱ 좌→우 전진 진입(주차 느낌) + 2.2초 홀드(완성 로고 1.1초 감상)
+# 주차각 v6.6.38 — 스플래시 여유 타이밍 + 정차 순간 뿌연 웜 옐로우 아우라(치링—)
+
+서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
+입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
+
+- 라이브: https://davidok7.github.io/juchagak/
+- 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
+- `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.38에서 바뀐 것 — 스플래시 여유 타이밍 + 뿌연 웜 옐로우 아우라 (2027-01-02)
+
+스플래시 받침 ㄱ(`gBot`)의 좌 → 우 전진 진입·브레이크·반동·광택·텍스트 타이밍을 눈으로 따라가기 좋게 **여유롭게 재조정**하고, 사용자 시각 디렉팅에 따라 **정차 순간(`0.75s~`)의 반짝임을 민트 링 대신 뿌연 웜 옐로우 아우라(치링—)**로 바꿨습니다. 받침 ㄱ은 `0.30s`에 화면 바깥 왼쪽에서 출발해 `0.45s` 감속 주차 커브로 `0.75s` 제자리에 들어오고, `0.75~1.03s` 오른쪽 브레이크 쏠림(+6°)과 서스펜션 1회 반동 뒤 정차합니다. 그 순간부터 `0.75~1.45s`까지 받침 ㄱ 뒤 배경에 `radialGradient` 웜 옐로우 아우라(`#FFE58F`→`#FFD454`, 피크 opacity 0.68)가 뿌옇게 퍼졌다가 잦아들고, 하드했던 대각선 섬광은 은은한 웜 화이트 광택(opacity 0.55)으로 줄였습니다. 민트 ㄱ 본체는 그대로 또렷하고 주변 배경만 노랗게 물듭니다. 좌→우 방향·`SPLASH_HOLD_MS = 2200`·행사일 카드 '외 N건'·전체 행사 모달(v6.6.36~37)·reduced-motion 정적 로고는 그대로입니다. AAB(60604)는 올리지 않았습니다(TWA가 라이브 웹을 그대로 읽음).
+
+| 항목 | 내용 |
+|---|---|
+| ① 받침 ㄱ 여유 진입 | `gBotIn .45s cubic-bezier(.22,.61,.36,1) .3s both` — `translateX(calc(-62vw * 12)) skewX(-8deg) scaleX(1.14)` (왼쪽 바깥 출발) → 0.75s 제자리. 실측: 0.30s gBot 오른쪽 끝 −20.1px(화면 왼쪽 바깥·skewX −8°·scaleX 1.14) → 0.38s 46.7~83.8px(로고 왼쪽 154px 보다 왼쪽·화면 안·skewX −4.4°) → 0.48s 126.1~160.7px(제자리 왼쪽 49px·진입 중) → 0.52s 143.4~177.5px(제자리 왼쪽 32px) |
+| ② 주차 브레이크 '찍' | `gBotBrake .28s cubic-bezier(.3,.6,.35,1) .75s forwards` — 25%(0.82s) `translateX(28%) skewX(6deg) scaleX(.93)` 오른쪽 쏠림(실측 +115.92 사용자단위·skewX +6°) → 58%(0.91s) `translateX(-8%) skewX(-2.5deg) scaleX(1.04)` 서스펜션 반동 → 100%(1.03s) 정차 |
+| ③ 카드 반동 | `splashMarkKick .42s cubic-bezier(.25,.6,.35,1) .75s` — 0.82s `scale(1.032) translateX(+1.44px)` 오른쪽 먼저 → 반동 → 정지. **민트 box-shadow 링 제거**, 1px 웜 림 `rgba(255,240,200,.20)`만 |
+| ④ 뿌연 웜 옐로우 아우라(치링—) | `<clipPath id="splashCardClip">` 안, 받침 ㄱ **뒤 배경**에 `radialGradient id="splashAuraGrad"`(`#FFE58F` .95 → `#FFD454` .62/.18/0) · `circle.gBotAura`(cx 471 cy 705 r 430) · `gBotAuraPulse .70s cubic-bezier(.16,.68,.32,1) .75s both` — opacity `0 → .68(20%) → .42(55%) → 0`, scale `.70 → 1.12`. 실측 0.82s opacity 0.616 / 0.86s **0.671** / 0.92s **0.569** / 1.55s 0 · 웜 옐로우 픽셀(R−B≥15·R≥40) 820ms 4267 · 860ms 4205 · 920ms 3792 · 380/480/1550ms 0 |
+| ⑤ 부드러운 광택 | `gBotSheenShow/Sweep .38s .75s` — 하드 화이트(.95) → 웜 화이트 `#FFF3C4` stop-opacity `.55`, show opacity `0→.55→.42→0`(실측 0.86s 0.506 · 0.92s 0.473) · 스위프 `translateX(700→1380)` 그대로 |
+| ⑥ 웜 글로우 | `gBotGlow .70s ease-out .75s both` — 민트 drop-shadow → `drop-shadow(0 0 10px rgba(255,229,143,.75)) drop-shadow(0 0 28px rgba(255,212,84,.45))` (실측 0.86s `rgba(255, 229, 143, 0.624)` · 0.92s `0.745`), 1.55s 꺼짐 |
+| ⑦ 텍스트 | `.splashName` 지연 `0.98s` · `.splashSlogan` 지연 `1.12s` → 약 `1.47~1.50s` 완성 → `SPLASH_HOLD_MS = 2200`까지 약 0.70초 정지 감상 + 0.25s 페이드아웃(총 약 2.45초, 실측 outAt−t0 2200ms / goneAt−t0 2480ms) |
+| ⑧ 무변경 | 좌→우 진입 방향 · `SPLASH_HOLD_MS = 2200` · `SPLASH_OUT_MS = 250` · `SPLASH_SKIP_MS = 120` · reduced-motion 정적 로고(아우라·광택 opacity 0) · 행사일 카드 '외 N건' → 오늘 행사 전체 모달 · 같은 세션 재방문 숨김 · v6.6.34 제스처 가드 |
+| 버전·캐시 | v6.6.38 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.38`) · `sw.js` `juchagak-6.6.38` · manifest 6.6.38 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.38` |
+| 시험 | `tools/verify_v6635_splash.py` 로컬 **31/31** (정적 12 · 자동 종료 outAt−t0 2200ms / goneAt−t0 2480ms · 탭→제거 192ms · reduced-motion 2231ms · 기하 0.30s/0.38s/0.48s/0.52s/0.82s/0.86s/0.92s/1.55s · 캡처 6장 · 아우라 픽셀 · 행사 모달 6건) · `verify_v6631_patch` **19/19**(스플래시 사라짐 2509ms) · `verify_v6632_home_v3` **61/61** · `verify_v6633_double_back` **73/73** · `verify_v6634_gesture_guard` **18/18** · `verify_v6630_analytics` **40/40** · `verify_legal_sync` **27/27** · `deploy/test_app_wiring` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 35) |
+| 실배포 | (아래 docs 커밋에서 실측 기록) |
+
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
