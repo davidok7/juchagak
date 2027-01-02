@@ -203,13 +203,13 @@ def static_checks():
     idx, appjs, sw, man, css = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest"), read("style.css")
     pr, tr, an, legal = read("privacy.html"), read("terms.html"), read("analytics.js"), read("legal.js")
 
-    ok("정적: 버전·캐시 6.6.35 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.35", "legal.js?v=6.6.35", "analytics.js?v=6.6.35", "app.js?v=6.6.35",
-                              "sw.js?v=6.6.35", "manifest.webmanifest?v=6.6.35"))
-       and "const VERSION = 'juchagak-6.6.35';" in sw and '"version": "6.6.35"' in man
-       and "const VERSION = 'v6.6.35';" in appjs and "PRODID:-//juchagak//v6.6.35//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.35 · 시행일 2026-12-30 그대로",
-       "legal.js?v=6.6.35" in pr and "legal.js?v=6.6.35" in tr
+    ok("정적: 버전·캐시 6.6.36 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.36", "legal.js?v=6.6.36", "analytics.js?v=6.6.36", "app.js?v=6.6.36",
+                              "sw.js?v=6.6.36", "manifest.webmanifest?v=6.6.36"))
+       and "const VERSION = 'juchagak-6.6.36';" in sw and '"version": "6.6.36"' in man
+       and "const VERSION = 'v6.6.36';" in appjs and "PRODID:-//juchagak//v6.6.36//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.36 · 시행일 2026-12-30 그대로",
+       "legal.js?v=6.6.36" in pr and "legal.js?v=6.6.36" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr)
     ok("정적: analytics.js·법적 고지 시행일·후기 배너 가드 무변경 (GA4 G-CG581YNZ52 · announced/updated 2026-12-30 · REVIEW_EVENT_ENABLED=false)",
        "var GA4_MEASUREMENT_ID = 'G-CG581YNZ52';" in an
@@ -407,9 +407,9 @@ def test_home_back_toast(browser, base, w, h, shot_name, live=False):
     ctx, logs = make_ctx(browser, width=w, height=h, live=live)
     page = boot_page(ctx, base, logs)
     s0 = snap(page)
-    ok(pfx + " [T1] 시작 — 홈 · 부팅 직후 가드 없음(hg≠guard · 제스처 없는 pushState 0) · 토스트/모달 없음 · EXIT_WINDOW_MS 2500 · 버전 v6.6.35",
+    ok(pfx + " [T1] 시작 — 홈 · 부팅 직후 가드 없음(hg≠guard · 제스처 없는 pushState 0) · 토스트/모달 없음 · EXIT_WINDOW_MS 2500 · 버전 v6.6.36",
        s0["route"] == "home" and s0["hg"] != "guard" and s0["modal"] is False and s0["toast"] is None
-       and s0["exitWindowMs"] == 2500 and s0["ver"] == "v6.6.35" and s0["psBad"] == 0 and s0["psN"] == 0,
+       and s0["exitWindowMs"] == 2500 and s0["ver"] == "v6.6.36" and s0["psBad"] == 0 and s0["psN"] == 0,
        {"hg": s0["hg"], "hi": s0["hi"], "ver": s0["ver"], "psBad": s0["psBad"], "psN": s0["psN"], "psLog": s0["psLog"][:4]})
     pt = tap_neutral(page)
     s0b = snap(page)
@@ -748,8 +748,8 @@ def test_live(browser, url):
     ctx, logs = make_ctx(browser, width=390, height=844, live=True)
     page = boot_page(ctx, url, logs)
     s0 = snap(page)
-    ok("[LIVE 390×844] v6.6.35 실배포 · app.js?v=6.6.35 로드 · 홈 · 부팅 직후 가드 없음(제스처 없는 pushState 0)",
-       s0["ver"] == "v6.6.35" and any("app.js?v=6.6.35" in s for s in s0["scripts"])
+    ok("[LIVE 390×844] v6.6.36 실배포 · app.js?v=6.6.36 로드 · 홈 · 부팅 직후 가드 없음(제스처 없는 pushState 0)",
+       s0["ver"] == "v6.6.36" and any("app.js?v=6.6.36" in s for s in s0["scripts"])
        and s0["route"] == "home" and s0["hg"] != "guard" and s0["psBad"] == 0,
        {"ver": s0["ver"], "scripts": [s for s in s0["scripts"] if "app.js" in s], "hg": s0["hg"], "psBad": s0["psBad"]})
     tap_neutral(page)

@@ -8,13 +8,13 @@
           · GA4 고지 시행일 = 수집 개시일 2026-12-30(즉시 시행) · legal.js announced/updated
           · 후기 보상 문구 → 앱 개선 피드백·설문(스토어 리뷰 무관 명시) · REVIEW_EVENT_ENABLED=false 유지
           · index.html aria-label '기존 기능은 계속 무료'(FB-001) · 첫 방문 시트 '알림 권한 1가지'
-          · SPLASH_HOLD_MS=1200 · 지도 진입 시 mapCardOpen=true
+          · SPLASH_HOLD_MS=1800 · 지도 진입 시 mapCardOpen=true
   · 실브라우저(로컬, 외부 요청 스텁 격리):
       - privacy.html·terms.html: 360 · 390 · 412px scrollWidth <= clientWidth (가로 넘침 0)
       - 첫 방문 시트: '알림 권한 1가지만 여쭤볼게요' 노출 · '권한 2가지' 없음 · 캡처
       - 지도 탭 진입: 대표 핀 카드 기본 펼침(#pinCard.open · .pcSlim[aria-expanded=true] · 내비 버튼 보임) · 캡처
       - 핀 전환·핀 닫기·카드 접기/펼치기 무손상
-      - 스플래시: 1.2초 대기 뒤 페이드아웃·제거(약 1.45초) · 탭 스킵 유지
+      - 스플래시: 1.8초 대기 뒤 페이드아웃·제거(약 2.05초) · 탭 스킵 유지
   · [--live] 실배포 390px 캡처 3장 — privacy.html 무넘침 · 지도 핀 기본 펼침 · 첫 방문 권한 문구
 
 실행
@@ -135,13 +135,13 @@ def static_checks():
     idx, appjs, sw, man = read("index.html"), read("app.js"), read("sw.js"), read("manifest.webmanifest")
     legal, css = read("legal.js"), read("style.css")
     pr, tr, an = read("privacy.html"), read("terms.html"), read("analytics.js")
-    ok("정적: 버전·캐시 6.6.35 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
-       all(s in idx for s in ("style.css?v=6.6.35", "legal.js?v=6.6.35", "analytics.js?v=6.6.35", "app.js?v=6.6.35",
-                              "sw.js?v=6.6.35", "manifest.webmanifest?v=6.6.35"))
-       and "const VERSION = 'juchagak-6.6.35';" in sw and '"version": "6.6.35"' in man
-       and "const VERSION = 'v6.6.35';" in appjs and "PRODID:-//juchagak//v6.6.35//KO" in appjs)
-    ok("정적: privacy.html·terms.html legal.js?v=6.6.35 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
-       "legal.js?v=6.6.35" in pr and "legal.js?v=6.6.35" in tr
+    ok("정적: 버전·캐시 6.6.36 일괄 — index(style·legal·analytics·app·sw·manifest.webmanifest) · sw VERSION · manifest.version · app VERSION/PRODID",
+       all(s in idx for s in ("style.css?v=6.6.36", "legal.js?v=6.6.36", "analytics.js?v=6.6.36", "app.js?v=6.6.36",
+                              "sw.js?v=6.6.36", "manifest.webmanifest?v=6.6.36"))
+       and "const VERSION = 'juchagak-6.6.36';" in sw and '"version": "6.6.36"' in man
+       and "const VERSION = 'v6.6.36';" in appjs and "PRODID:-//juchagak//v6.6.36//KO" in appjs)
+    ok("정적: privacy.html·terms.html legal.js?v=6.6.36 · 시행일 2026-12-30 · overflow-wrap:anywhere · word-break:break-word",
+       "legal.js?v=6.6.36" in pr and "legal.js?v=6.6.36" in tr
        and "개정 공고 2026-12-30 · 시행일 2026-12-30" in pr and "개정 공고 2026-12-30 · 시행일 2026-12-30" in tr
        and "overflow-wrap:anywhere" in pr and "word-break:break-word" in pr
        and "overflow-wrap:anywhere" in tr and "word-break:break-word" in tr
@@ -161,8 +161,8 @@ def static_checks():
        and "const REVIEW_EVENT_ENABLED = false;" in appjs)
     ok("정적: FB-001 — index.html aria-label 에 '기존 기능은 계속 무료' 포함 · 첫 방문 시트 '알림 권한 1가지'(권한 2가지 0건)",
        "기존 기능은 계속 무료" in idx and "권한 2가지" not in appjs and "알림 권한 1가지" in appjs)
-    ok("정적: SPLASH_HOLD_MS = 1200 · 지도 진입 시 mapCardOpen = true (onRoute)",
-       "const SPLASH_HOLD_MS = 1200;" in appjs and "state.mapCardOpen = true;   /* v6.6.31" in appjs)
+    ok("정적: SPLASH_HOLD_MS = 1800 · 지도 진입 시 mapCardOpen = true (onRoute)",
+       "const SPLASH_HOLD_MS = 1800;" in appjs and "state.mapCardOpen = true;   /* v6.6.31" in appjs)
     node = os.environ.get("NODE") or shutil_which("node")
     if node:
         for f in ("app.js", "legal.js", "sw.js", "analytics.js"):
@@ -292,8 +292,8 @@ def check_splash(browser, base, live):
     page.wait_for_selector("#splash", timeout=5000)
     page.wait_for_function("() => !document.getElementById('splash')", timeout=4000)
     gone = page.evaluate("() => performance.now() - window.__t0")
-    ok("스플래시 — 1.2초 대기 + 250ms 페이드 뒤 약 1.45초에 사라짐(450→1200 확대)",
-       1200 <= gone < 2200 and not logs["console"] and not logs["pageerror"], {"gone_ms": round(gone), "ms": round(gone)})
+    ok("스플래시 — 1.8초 대기 + 250ms 페이드 뒤 약 2.05초에 사라짐(1200→1800 확대)",
+       1800 <= gone < 2900 and not logs["console"] and not logs["pageerror"], {"gone_ms": round(gone), "ms": round(gone)})
     ctx.close()
 
 

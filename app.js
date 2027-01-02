@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.35';
+const VERSION = 'v6.6.36';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -984,10 +984,12 @@ function eventStrip(v, date, ver) {
   const extra = evs.length - 1;
   const arrive = ver.arrive;
   const tone = (ver.tone === 'bad' || ver.tone === 'blocked' || ver.tone === 'warn') ? ' warn' : '';
-  return `<div class="vEvent${tone}">
-    <div class="vE1"><span class="evK">${main.hall}</span><span class="evT">${main.title}${extra > 0 ? ` <em>+${extra}</em>` : ''}</span></div>
-    <div class="vE2"><b>${main.start}~${main.end}</b><span>${arrive ? hhmm(arrive) + '까지 도착 추천' : '우회 주차 권장'}</span></div>
-  </div>`;
+  /* v6.6.36 — 행사일 카드를 누르면 그날 이 거점의 모든 행사를 모달로 봅니다(+5 → 외 5건 표기 통일) */
+  const more = extra > 0 ? ` <em>외 ${extra}건</em>` : '';
+  return `<button type="button" class="vEvent${tone}" data-mact="day-events" aria-label="${escH(main.title)}${extra > 0 ? ` 외 ${extra}건` : ''} — 이 날 행사 전체 보기 (총 ${evs.length}건)">
+    <span class="vE1"><span class="evK">${escH(main.hall)}</span><span class="evT">${escH(main.title)}${more}</span><span class="evAr" aria-hidden="true">›</span></span>
+    <span class="vE2"><b>${main.start}~${main.end}</b><span>${arrive ? hhmm(arrive) + '까지 도착 추천' : '우회 주차 권장'}</span></span>
+  </button>`;
 }
 
 /* ------------------------------------------------------------ 기본빵 4요소 */
@@ -3034,7 +3036,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.35//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.36//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -3556,6 +3558,31 @@ function jumpToDate(d) {
   const chip = document.querySelector(`#dateRail .date[data-d="${d}"]`);
   if (chip) chip.scrollIntoView({ block: 'nearest', inline: 'center' });
   toast(`${md(d)} ${dayOf(d)}요일로 이동 — ${eventsOn(venue(), d).length ? '행사 ' + eventsOn(venue(), d).length + '건' : '행사 없음'}`);
+}
+
+/* v6.6.36 — 행사일 카드(.vEvent) 탭: 그날 그 거점의 모든 행사를 모달로 보여 줍니다.
+   순서는 규모(예상 관람 차량) 큰 순 → 시작 시각 순. 헷갈리던 '+5'는 '외 5건'으로 바꾸고, 누르면 전체 목록이 열립니다. */
+function openDayEvents() {
+  const v = venue();
+  const date = state.date;
+  const evs = eventsOn(v, date).slice().sort((a, b) => (Number(b.cars) || 0) - (Number(a.cars) || 0) || String(a.start || '').localeCompare(String(b.start || '')));
+  if (!evs.length) { toast('이 날짜엔 잡힌 행사가 없어요'); return; }
+  const today = isoDate();
+  const when = date === today ? '오늘' : `${md(date)} ${dayOf(date)}요일`;
+  const hasEst = evs.some((e) => e.timeEstimated);
+  const kNote = evs.some((e) => e.src === 'KOPIS') ? '공연 일정 출처: 공연예술통합전산망(KOPIS) 제공 API 활용.' : '';
+  const rows = evs.map((e) => `<div class="ev evDay">
+      <span class="t">${e.start}${e.end ? '~' + e.end : ''}</span>
+      <span class="n" title="${escH(e.title)}">${escH(e.title)}</span>
+      <span class="h"><em class="evHall">${escH(e.hall || '공연장')}</em>${e.timeEstimated ? '운영시간 추정' : ''}</span>
+    </div>`).join('');
+  const inner = `
+    <div class="mdHead"><span class="mdTag">행사 전체</span><h2>${when} 행사 전체 (총 ${evs.length}건)</h2></div>
+    <p class="mdLead"><b>${escH(v.name)}</b> · ${md(date)} ${dayOf(date)}요일 · 행사 <b>${evs.length}건</b> — 규모가 큰 행사부터 보여 드려요. 행사가 많은 날일수록 주차장이 더 빨리 막힙니다.</p>
+    <div class="evDayList">${rows}</div>
+    <p class="mdFine">${kNote ? kNote + ' ' : ''}${hasEst ? '운영시간 추정 표시는 공연장이 시간을 따로 공지하지 않아 시작·종료 시각으로 추정한 행사입니다. ' : ''}규모는 행사별 예상 관람 차량으로 추정했습니다.</p>
+    <button class="more wide" type="button" data-mclose="1">닫기</button>`;
+  modalOpen('sheetish', inner, `${when} 행사 전체 보기`);
 }
 
 /* ② 알림 만들기 — 목록에서 고른 그 행사로 .ics 를 만듭니다 */
@@ -5388,11 +5415,11 @@ function selectPin(pin) {
    · 로딩을 막지 않는 오버레이 — 뒤에서 앱 첫 렌더·데이터 요청은 그대로 병렬로 진행됩니다.
    · 같은 세션 1회: sessionStorage(juchagak.splash.v1). 앱을 새로 열면(새 세션) 한 번,
      새로고침·뒤로가기 반복에는 안 뜹니다(첫 페인트 전 html.splashSeen 로 숨김 — 깜빡임 0).
-   · 표시 약 1.2초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거(총 약 1.45초). 탭·클릭·키 입력 시 즉시 스킵.
+   · 표시 1.8초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거(총 약 2.05초). 탭·클릭·키 입력 시 즉시 스킵.
    · prefers-reduced-motion: reduce → 움직임 없이 정지 화면 후 바로 닫힘.
    반환값: 지금부터 스플래시가 완전히 사라질 때까지 남은 ms(안 떴으면 0) — 첫 실행 안내 타이밍용. */
 const SPLASH_KEY = 'juchagak.splash.v1';
-const SPLASH_HOLD_MS = 1200;    /* 첫 페인트부터 페이드아웃 시작까지(v6.6.35 — 450→1200, 페이드아웃 250ms 포함 총 약 1.45초) */
+const SPLASH_HOLD_MS = 1800;    /* 첫 페인트부터 페이드아웃 시작까지(v6.6.36 — 1200→1800, 페이드아웃 250ms 포함 총 약 2.05초) */
 const SPLASH_OUT_MS = 250;      /* 페이드아웃 길이(style.css .splash transition) */
 const SPLASH_SKIP_MS = 120;     /* 탭/클릭 즉시 스킵 페이드(.is-skip) */
 function initSplash() {
@@ -5405,7 +5432,7 @@ function initSplash() {
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const t0 = Number(window.__splashT0) || 0;
   const elapsed = t0 ? Math.max(0, performance.now() - t0) : 0;
-  /* 늦게 떴으면 최소 0.22초는 보여 주고(깜빡임 방지), 빠르면 1.2초를 채웁니다 */
+  /* 늦게 떴으면 최소 0.22초는 보여 주고(깜빡임 방지), 빠르면 1.8초를 채웁니다 */
   const hold = Math.max(220, SPLASH_HOLD_MS - elapsed);
   const out = reduced ? 0 : SPLASH_OUT_MS;
   let done = false;
@@ -5533,6 +5560,7 @@ function boot() {
     const a = e.target.closest('[data-mact]');
     if (!a) return;
     const k = a.dataset.mact;
+    if (k === 'day-events') { openDayEvents(); return; }
     if (k === 'home-set') { setHomeFromPreset(a.dataset.p); return; }
     if (k === 'home-geo') { setHomeFromGeo(a); return; }
     if (k === 'home-clear') { clearHome(); modalClose(); render(null); toast('출발지를 지웠어요'); return; }
