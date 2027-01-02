@@ -1848,7 +1848,7 @@ function focusMapOnPin(v, pin) {
   const dv = mapPinView(mven(v), pin, mapHeight(), state.aspect || stageAspect(), { top: mapTopPx(), bottom: mapPinPx(), Hpx: st.clientHeight }) || defaultViewNow();
   state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
   renderMapOnly();
-  KM.focusPin(st, pin);
+  KM.centerPin(st, pin);
 }
 
 function openDetourModal(v, prev, cand, total) {
@@ -2591,20 +2591,21 @@ function render(dir) {
     /* 실제 화면 비율을 재고, 새로 들어왔으면 추천 동선 기본 뷰로 맞춥니다 */
     const st = $('#mapStage');
     if (st && st.clientHeight > 40) state.aspect = st.clientWidth / st.clientHeight;
+    const focusPin0 = state.mapFocus;   /* v6.6.39 — 우회 모달 '지도에서 보기'로 들어온 핀 */
     if (state.mapFresh) {
       state.mapFresh = false;
       const altView = state.mapFilter === 'alt' ? mapAltView(mven(v), mapHeight(), state.aspect) : null;
       /* v6.6.39 — 우회 모달 '지도에서 보기': 그 입구·주차장을 중심으로 당겨 보여 줍니다 */
-      const focusV = state.mapFocus
-        ? mapPinView(mven(v), state.mapFocus, mapHeight(), state.aspect, { top: mapTopPx(), bottom: mapPinPx(), Hpx: st ? st.clientHeight : 0 })
+      const focusV = focusPin0
+        ? mapPinView(mven(v), focusPin0, mapHeight(), state.aspect, { top: mapTopPx(), bottom: mapPinPx(), Hpx: st ? st.clientHeight : 0 })
         : null;
       state.mapFocus = null;
       const dv = focusV || altView || mapDefaultView(mven(v), mapHeight(), state.aspect);
       state.z0 = dv.z; state.zoom = dv.z; state.mx = dv.cx; state.my = dv.cy;
     }
     renderMapOnly();
-    /* v6.6.39 — 핀을 골라 지도에 들어온 경우: 카카오맵이면 그 핀이 카드에 가리지 않게 올려 둡니다 */
-    if (st && state.mapPin) KM.focusPin(st, state.mapPin);
+    /* v6.6.39 — 우회 모달 '지도에서 보기': 카카오맵이면 그 핀을 화면 가운데로 옮겨 강조합니다 */
+    if (st && focusPin0 && state.mapPin) KM.centerPin(st, state.mapPin);
   }
   updateReturnCue();
   updateAnonBadges(v.id);

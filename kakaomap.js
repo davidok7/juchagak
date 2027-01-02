@@ -589,6 +589,35 @@ var KM = (function () {
     } catch (e) { /* noop */ }
   }
 
+  /* v6.6.39 — 우회 모달 '지도에서 보기': 그 핀을 상단 컨트롤·하단 카드 사이 가운데로 옮깁니다.
+     SVG 폴백의 mapPinView 와 같은 역할(카카오맵은 setCenter/panBy 로 움직입니다).
+     opt.level 이 있으면 그 배율로, 없으면 기본 뷰보다 한 단계 당깁니다(최소 2). */
+  function centerPin(el, pinId, opt) {
+    var inst = current(el);
+    if (!inst || !pinId) return false;
+    var ll = null;
+    (inst.v.pins || []).forEach(function (p) { if (p.id === pinId) ll = [p.lat, p.lng]; });
+    if (!ll && String(pinId).indexOf('alt') === 0) {
+      var a = (inst.v.alts || [])[Number(String(pinId).slice(3))];
+      if (a) ll = [a.lat, a.lng];
+    }
+    if (!ll) return false;
+    try {
+      var o2 = opt || {};
+      var H = inst.el.clientHeight || 844, W = inst.el.clientWidth || 390;
+      var top = num(inst.o.safeTop, 0), bottom = num(inst.o.safeBottom, 0);
+      var lv = inst.map.getLevel();
+      if (o2.level != null) inst.map.setLevel(o2.level);
+      else inst.map.setLevel(Math.max(2, (inst.level0 || lv) - 1));
+      inst.map.setCenter(new kakao.maps.LatLng(ll[0], ll[1]));
+      /* 핀이 컨테이너 가운데(H/2)에 왔으니 목표 높이(top~H-bottom 사이 가운데)까지 수직으로 옮깁니다 */
+      var targetY = top + Math.max(60, H - top - bottom) / 2;
+      var dy = Math.round(H / 2 - targetY);
+      if (Math.abs(dy) > 2) inst.map.panBy(0, dy);
+      return true;
+    } catch (e) { return false; }
+  }
+
   /* --------------------------------------------- 겹침 정리(라벨 접기) */
   function collapse(inst) {
     if (inst.o.mini) return;
@@ -668,10 +697,16 @@ var KM = (function () {
       fit(inst);
       layout(inst);
     } else {
-      /* 선택 핀만 바뀐 경우 — 클래스만 갈아 끼웁니다 */
+      /* 선택 핀만 바뀐 경우 — 클래스만 갈아 끼웁니다.
+         v6.6.39: 카카오 SDK 가 화면 밖 오버레이 DOM 을 잠시 떼어 두기도 해서, inst.chips·inst.pills
+         노드 참조에도 같은 클래스를 걸어 둡니다(다시 붙을 때도 'on' 유지). */
       var act = o.active || null;
       inst.el.querySelectorAll('[data-pin]').forEach(function (n) {
         n.classList.toggle('on', !!act && n.dataset.pin === act);
+      });
+      (inst.chips || []).concat(inst.pills || []).forEach(function (c) {
+        var n = c && c.node;
+        if (n && n.dataset && n.dataset.pin) n.classList.toggle('on', !!act && n.dataset.pin === act);
       });
     }
     collapse(inst);
@@ -705,6 +740,7 @@ var KM = (function () {
     update: update,
     zoom: zoom,
     focusPin: focusPin,
+    centerPin: centerPin,
     live: live,
     available: available,
     collapse: collapse

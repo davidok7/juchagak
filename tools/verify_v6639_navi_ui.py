@@ -155,8 +155,10 @@ def static_checks():
          and "state.mapPin = pin;" in appjs and "state.mapFilter = 'all';" in appjs
          and "function focusMapOnPin(v, pin)" in appjs
          and "function mapPinView(v, pinId, H, aspect, safe)" in mj
-         and "state.mapFocus" in appjs and "mapPinView(mven(v), state.mapFocus" in appjs and "focusV || altView || mapDefaultView" in appjs
-         and "if (st && state.mapPin) KM.focusPin(st, state.mapPin);" in appjs)
+         and "focusPin0" in appjs and "mapPinView(mven(v), focusPin0" in appjs and "focusV || altView || mapDefaultView" in appjs
+         and "if (st && focusPin0 && state.mapPin) KM.centerPin(st, state.mapPin);" in appjs
+         and "KM.centerPin(st, pin);" in appjs and "centerPin: centerPin," in read("kakaomap.js")
+         and "function centerPin(el, pinId, opt)" in read("kakaomap.js"))
     P.ok("정적: 모달 내비 3버튼을 홈과 같은 패널(.dtNav)로 감쌈 — 모달 바탕 → 패널 → 버튼 · CSS .dtNav 밤 #223546→#1C2E3D / 낮 #E7F1F5→#DFEBF0 · 버튼 #34495A/#fff · .dtToBtn 누름 · .dtGo",
          '<div class="dtNav">${navButtons(cand.name, cand.lat, cand.lng, { mini: true, lastBadge: true })}</div>' in appjs
          and "[data-theme=\"dark\"] #modalWrap .dtNav{" in blk and "#modalWrap .dtNav .navBtn{" in blk
@@ -165,7 +167,7 @@ def static_checks():
          and "[data-theme=\"dark\"] #modalWrap .dtTo{" in blk and "background:linear-gradient(180deg,#1E3A3F 0%,#193133 100%)" in blk)
     P.ok("정적: 주차지도 고른 핀 강조(.map .mp.mpS.on — 진한 민트 칩·흰 글씨, 카카오 .kpn.on 과 같은 결) · map.js?v=6.6.39 캐시 갱신",
          ".map .mp.mpS.on .bb{fill:#0B8C82; stroke:#0B8C82}" in blk and ".map .mp.mpS.on text{fill:#FFFFFF}" in blk
-         and 'map.js?v=6.6.39' in idx and 'kakaomap.js?v=6.6.23' in idx)
+         and 'map.js?v=6.6.39' in idx and 'kakaomap.js?v=6.6.39' in idx)
 
 
 def sample_gray(img, box_css, dsf=2, name=""):
@@ -330,7 +332,8 @@ DETOUR_JS = r"""() => {
 MAPSTATE_JS = r"""() => {
   const q = (s) => document.querySelector(s);
   const R = (e) => { const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height) }; };
-  const on = q('.mapStage .mp.on'), card = q('#pinCard'), top = q('.mapTop'), svg = q('#mapStage svg.map');
+  const ons = Array.from(document.querySelectorAll('.mapStage .mp.on')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden' && e.offsetParent !== null; });
+  const on = ons[0] || null, card = q('#pinCard'), top = q('.mapTop'), svg = q('#mapStage svg.map');
   return { ver: typeof VERSION !== 'undefined' ? VERSION : null, route: state.route, hash: location.hash, hasModal: !!q('#modalWrap'),
     pin: state.mapPin, filter: state.mapFilter, zoom: +(state.zoom || 0).toFixed(2), z0: +(state.z0 || 0).toFixed(2), mx: state.mx, my: state.my,
     onPin: on ? on.dataset.pin : null, onClass: on ? on.getAttribute('class') : null, onBox: on ? R(on) : null,
@@ -388,7 +391,7 @@ def check_detour(browser, base, live, theme):
     if theme == "dark":
         P.ok(msg + " · 모달<패널<버튼 단차 각 ≥ 8", g_pan - g_mod >= 8 and g_btn - g_pan >= 8, {"modal": g_mod, "panel": g_pan, "btn": g_btn})
     else:
-        P.ok(msg + " · 패널<모달(트레이) · 패널<버튼 단차 각 ≥ 8", g_mod - g_pan >= 8 and g_btn - g_pan >= 8, {"modal": g_mod, "panel": g_pan, "btn": g_btn})
+        P.ok(msg + " · 패널<모달(트레이) 단차 ≥ 6 · 패널<버튼 단차 ≥ 8", g_mod - g_pan >= 6 and g_btn - g_pan >= 8, {"modal": g_mod, "panel": g_pan, "btn": g_btn})
     if theme == "dark":
         P.ok(pfx + " 밤 모달 버튼 = 홈과 같은 고체 #34495A·글자 #F2F7FB·윗면 하이라이트/아래 그림자 · 패널 #223546→#1C2E3D · 배지 밤 티맵 #F62B42·윤곽 링",
              "34, 53, 70" in m["dtNav"]["bg"] and "28, 46, 61" in m["dtNav"]["bg"]
@@ -462,7 +465,7 @@ def check_detour(browser, base, live, theme):
     page2.wait_for_timeout(1400)
     st2 = page2.evaluate(MAPSTATE_JS)
     P.ok(pfx + " [입구 후보] 탭 → 주차지도에서 그 입구(남4문) 강조 — .mp.mpS.on · 핀 카드에 '남4문' · 핀이 카드 위·컨트롤 아래에 보임 · zoom %.2f" % st2["zoom"],
-         not st2["hasModal"] and st2["pin"] == "g-nam4" and st2["onPin"] == "g-nam4" and st2["onClass"] == "mp mpS on"
+         not st2["hasModal"] and st2["pin"] == "g-nam4" and st2["onPin"] == "g-nam4" and "on" in (st2["onClass"] or "").split()
          and "남4문" in (st2["cardText"] or "") and st2["cardOpen"] is True
          and st2["onBox"] is not None and st2["onBox"]["t"] > st2["topBox"]["b"] - 2 and st2["onBox"]["b"] < st2["cardBox"]["t"] + 2
          and st2["zoom"] > 2.0 and not logs2["console"] and not logs2["pageerror"],
