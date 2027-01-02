@@ -1,4 +1,4 @@
-# 주차각 v6.6.34 — 홈 가드는 '진짜 사용자 제스처'에서만 (Chromium History Manipulation Intervention 대응)
+# 주차각 v6.6.35 — 스플래시 1.2초 홀드 + [각] 조립 애니메이션 (ㄱ → ㅏ → 받침 '푹' 안착)
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,22 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.35에서 바뀐 것 — 스플래시 1.2초 홀드 + [각] 조립 애니메이션 (2027-01-02)
+
+브랜드 스플래시(「각」 심볼 + 주차각 + 슬로건) 표시 시간을 `0.45초 → 1.2초`(`SPLASH_HOLD_MS = 1200`, 페이드아웃 `250ms` 포함 총 약 `1.45초`)로 늘리고, 스플래시 SVG 의 4개 path 를 순수 CSS 로 차례로 조립하는 애니메이션을 넣었습니다. AAB(60604)는 올리지 않았습니다(TWA가 라이브 웹을 그대로 읽음). `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·`SPLASH_OUT_MS = 250`·`SPLASH_SKIP_MS = 120`·최소 홀드 220 · v6.6.34 제스처 가드 · `maybeIntro` `Math.max(700, splashMs + 300)` 무변경.
+
+| 항목 | 내용 |
+|---|---|
+| ① 홀드 1.2초 | `SPLASH_HOLD_MS = 1200` (450→1200) · 페이드아웃 0.25초 → 총 약 1.45초 · 탭/클릭/키 즉시 스킵(0.12초 페이드) 그대로 |
+| ② ㄱ (`gTop`, 흰색) | `gTopIn .24s cubic-bezier(.2,.8,.2,1) 0s` — 왼쪽 위에서 `translate(-26%,-22%) scale(.72)` → 제자리 |
+| ③ ㅏ (`gAhV`·`gAhH`) | 세로획 `gAhVIn .2s .16s`(위에서) · 가로획 `gAhHIn .2s .2s`(왼쪽에서) |
+| ④ 받침 ㄱ (`gBot`, 민트 `#0FB5A6`) | `gBotIn .24s cubic-bezier(.5,0,.28,1.5) .34s` — 위에서 살짝 크게(`translateY(-44%) scale(1.34)`) 가속해 떨어져 0.44~0.48초에 **오버슈트하며 '푹' 꽂힘** · `gBotGlow .42s .44s` 민트 `drop-shadow` 1회 반짝 · `.splashMark` `splashMarkKick .3s .44s` 카드 `scale(1.035)` 미세 반동 |
+| ⑤ 텍스트 | `.splashName` 지연 `0.50s`(받침 꽂힌 직후) · `.splashSlogan` 지연 `0.62s` → 약 `0.98s` 완성 → `1.20s` 까지 또렷이 보인 뒤 `0.25s` 페이드아웃 |
+| ⑥ reduced-motion | 전역 규칙(`animation:none`)으로 애니메이션 끔 → transform/filter 없는 최종 완성 로고 정적 노출 · ~1.2초 뒤 즉시 닫힘 |
+| 버전·캐시 | v6.6.35 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.35`) · `sw.js` `juchagak-6.6.35` · manifest 6.6.35 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.35` |
+| 시험 | `tools/verify_v6635_splash.py` 로컬 **13/13** (정적 7 · 자동 종료 실측 outAt−t0 1200ms / goneAt−t0 1480ms · 조립 4 path 애니메이션 · 텍스트 지연 0.5s/0.62s · 탭 스킵 탭→제거 190ms · 세션 재방문 숨김 · reduced-motion 정적·30ms 닫힘 · 프레임 4장 캡처) · `verify_v6634_gesture_guard` **18/18** · `verify_v6633_double_back` **73/73** · `verify_v6632_home_v3` **61/61** · `verify_v6631_patch` **19/19** (스플래시 사라짐 실측 1502ms) · `verify_v6630_analytics` **40/40** · `verify_legal_sync` **27/27** · `deploy/test_app_wiring` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 34) |
+| 실배포 | `verify_v6635_splash.py --live` **6/6 PASS** — v6.6.35 · `app.js?v=6.6.35` · 실측 outAt−t0 1200ms / goneAt−t0 1480ms · 탭→제거 188ms · reduced-motion 1230ms · `verify_v6633_double_back --live` **9/9** · `verify_v6632_home_v3 --live` **22/22** · `verify_v6631_patch --live` **10/10** · `verify_v6630_analytics --live` **6/6** — 코드 커밋 `b472a43` · 조립 프레임 `downloads/juchagak_v6635_splash/local_splash_0180ms.png` · `_0400ms.png` · `_0470ms.png` · `_0950ms.png` |
 
 ## v6.6.34에서 바뀐 것 — 홈 가드 '제스처 장전' (Chromium History Manipulation Intervention 대응, 2027-01-01)
 

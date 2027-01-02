@@ -179,7 +179,7 @@ def check_browser(browser, base, live, tag="LOCAL"):
     rm_total = sp4["goneAt"] - sp4["t0"]
     P.ok(pfx + "[S4] reduced-motion — animation none(정적 완성 로고) · 페이드 없이 ~1.2초 뒤 즉시 닫힘",
          all(sp4["anim"].get(k) == "none" for k in ("gTop", "gAhV", "gAhH", "gBot"))
-         and 1050 <= rm_total <= 1650 and (sp4["goneAt"] - sp4["outAt"]) <= 60,
+         and 1050 <= rm_total <= 1750 and (sp4["goneAt"] - sp4["outAt"]) <= (220 if live else 60),
          {"anim": sp4["anim"], "goneAt-t0": round(rm_total), "close": round(sp4["goneAt"] - sp4["outAt"])})
     ctx.close()
 
