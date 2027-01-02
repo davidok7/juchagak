@@ -8,7 +8,7 @@
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const VERSION = 'v6.6.34';
+const VERSION = 'v6.6.35';
 /* 출원 표기 — '출원'이 정확합니다. 등록 전이므로 '등록'·® 표기를 쓰지 않습니다. */
 const IP_LINE = '특허 출원 10-2026-0265567 · 상표 출원 40-2026-0278799';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -3034,7 +3034,7 @@ function icsText(v, date, ev, plan) {
     : `1시간 뒤 입차 목표 ${hhmm(plan.arriveBy)} — ${v.name} · ${plan.gate}`;
   const alarmNow = `지금 출발할 시간이에요 — ${v.name} ${ev.title}`;
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.34//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//juchagak//v6.6.35//KO', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'X-WR-CALNAME:주차각 출발 알림',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000',
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE',
@@ -5388,11 +5388,11 @@ function selectPin(pin) {
    · 로딩을 막지 않는 오버레이 — 뒤에서 앱 첫 렌더·데이터 요청은 그대로 병렬로 진행됩니다.
    · 같은 세션 1회: sessionStorage(juchagak.splash.v1). 앱을 새로 열면(새 세션) 한 번,
      새로고침·뒤로가기 반복에는 안 뜹니다(첫 페인트 전 html.splashSeen 로 숨김 — 깜빡임 0).
-   · 표시 약 0.45초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거. 탭·클릭·키 입력 시 즉시 스킵.
+   · 표시 약 1.2초(첫 페인트 기준) → 페이드아웃 0.25초 → DOM 제거(총 약 1.45초). 탭·클릭·키 입력 시 즉시 스킵.
    · prefers-reduced-motion: reduce → 움직임 없이 정지 화면 후 바로 닫힘.
    반환값: 지금부터 스플래시가 완전히 사라질 때까지 남은 ms(안 떴으면 0) — 첫 실행 안내 타이밍용. */
 const SPLASH_KEY = 'juchagak.splash.v1';
-const SPLASH_HOLD_MS = 450;     /* 첫 페인트부터 페이드아웃 시작까지(v6.6.31 — 950→450) */
+const SPLASH_HOLD_MS = 1200;    /* 첫 페인트부터 페이드아웃 시작까지(v6.6.35 — 450→1200, 페이드아웃 250ms 포함 총 약 1.45초) */
 const SPLASH_OUT_MS = 250;      /* 페이드아웃 길이(style.css .splash transition) */
 const SPLASH_SKIP_MS = 120;     /* 탭/클릭 즉시 스킵 페이드(.is-skip) */
 function initSplash() {
@@ -5405,7 +5405,7 @@ function initSplash() {
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const t0 = Number(window.__splashT0) || 0;
   const elapsed = t0 ? Math.max(0, performance.now() - t0) : 0;
-  /* 늦게 떴으면 최소 0.22초는 보여 주고(깜빡임 방지), 빠르면 0.45초를 채웁니다 */
+  /* 늦게 떴으면 최소 0.22초는 보여 주고(깜빡임 방지), 빠르면 1.2초를 채웁니다 */
   const hold = Math.max(220, SPLASH_HOLD_MS - elapsed);
   const out = reduced ? 0 : SPLASH_OUT_MS;
   let done = false;
