@@ -1,4 +1,4 @@
-# 주차각 v6.6.35 — 스플래시 1.2초 홀드 + [각] 조립 애니메이션 (ㄱ → ㅏ → 받침 '푹' 안착)
+# 주차각 v6.6.36 — 민트 받침 ㄱ 고속 화면 바깥 진입·주차 브레이크·광택 반짝임 + 1.8초 홀드 + 행사일 카드 '외 N건'·전체 행사 모달
 
 서울·경기·부산 **8개 거점**의 주차 혼잡을 신호등 하나로 알려주고, **실제 도로·공원 위 지도**에서
 입구 → 주차장 → 행사장 동선을 확인한 뒤 **원탭 길안내**로 이어지는 모바일 앱 화면.
@@ -6,6 +6,25 @@
 - 라이브: https://davidok7.github.io/juchagak/
 - 미니앱 ID: `e78720c8-de0b-449b-88a3-68e4546c240d`
 - `davidok7/olpark-go`(검은망고 입점 진행 중)는 읽기만 했고 한 줄도 수정하지 않았습니다.
+
+## v6.6.36에서 바뀐 것 — 민트 받침 ㄱ 고속 진입·주차 브레이크·광택 반짝임 + 1.8초 홀드 + 행사일 카드 '외 N건'·전체 행사 모달 (2027-01-02)
+
+브랜드 스플래시의 민트 받침 ㄱ(`gBot`)이 로고 박스 안에서 떨어지던 것을 **화면 바깥 오른쪽에서 0.24초 만에 쫙 날아와 '찍!' 브레이크를 밟고 차가 주차하듯 정차**하도록 바꿨습니다. 도착 직후 왼쪽으로 살짝 쏠렸다가 서스펜션처럼 1회 튕긴 뒤 제자리에 칼같이 서고, 그 충격에 카드가 흔들리며 민트 링·글로우가 번쩍이고 민트 받침 위로 대각선 광택이 한 번 쓸고 지나갑니다. 표시 시간은 `SPLASH_HOLD_MS = 1800`(페이드아웃 250ms 포함 총 약 2.05초)으로 늘려 여유 있게 감상하고, 급하면 탭 한 번(0.12초 스킵)으로 넘어갑니다. 함께, 실기기에서 헷갈리던 행사일 카드의 `+5` 를 **`외 5건`** 으로 고치고 **카드를 누르면 그날 그 거점의 모든 행사를 모달로** 보여 줍니다. AAB(60604)는 올리지 않았습니다(TWA가 라이브 웹을 그대로 읽음). `analytics.js`(GA4 `G-CG581YNZ52`)·법적 고지 시행일(2026-12-30)·`SPLASH_OUT_MS = 250`·`SPLASH_SKIP_MS = 120`·최소 홀드 220 · v6.6.34 제스처 가드 · `maybeIntro` `Math.max(700, splashMs + 300)` 무변경.
+
+| 항목 | 내용 |
+|---|---|
+| ① 홀드 1.8초 | `SPLASH_HOLD_MS = 1800` (1200→1800) · 페이드아웃 0.25초 → 총 약 2.05초 · 탭/클릭/키 즉시 스킵(0.12초 페이드) 그대로 |
+| ② 흰 ㄱ·ㅏ | `gTopIn .24s 0s` · `gAhVIn .2s .16s` · `gAhHIn .2s .2s` — v6.6.35 그대로 |
+| ③ 받침 ㄱ 화면 바깥 진입 | `.splashMark{overflow:visible}` + `.splash{overflow:hidden}` · `gBotIn .24s cubic-bezier(.25,.4,.4,1) .26s` — `translateX(calc(62vw * 12)) skewX(8deg) scaleX(1.14)` → 0.50s에 제자리. 실측: 0.20s gBot 왼쪽 403.5px(뷰포트 390 바깥) → 0.34s 266.9~302.9px(로고 박스 오른쪽 235.9px 보다 바깥·화면 안), 가로 넘침 0 |
+| ④ 주차 브레이크 '찍' | `gBotBrake .16s cubic-bezier(.3,.6,.35,1) .50s forwards` — 25% `translateX(-28%) skewX(-6deg) scaleX(.93)` 왼쪽 쏠림(실측 −115.92 사용자단위 ≈ −9.3px) → 58% `translateX(8%) skewX(2.5deg) scaleX(1.04)` 서스펜션 1회 튕김 → 100% 정차 |
+| ⑤ 반동·반짝임 | `splashMarkKick .34s .50s` — `scale(1.045) translateX(-4px)` 흔들림 + 민트 링 `box-shadow` · `gBotGlow .5s .50s` 민트 `drop-shadow` · 대각선 광택 스위프 `gBotSheenShow/Sweep .3s .48s`(clipPath `#splashBotClip` 으로 gBot 모양 안만 훑고 지나감, `translateX 700→1380`) |
+| ⑥ 텍스트 | `.splashName` 지연 `0.65s` · `.splashSlogan` 지연 `0.77s` → 약 `1.12s` 완성 → `1.80s`까지 여유 감상 뒤 `0.25s` 페이드아웃 |
+| ⑦ 행사일 카드 '외 N건' | `+${extra}` → `외 ${extra}건` (예: `KSPO DOME 성시경 연말 콘서트: 성시경 외 5건`) — 다른 목록의 `외 N건` 표기와 통일 |
+| ⑧ 눌러서 오늘 행사 전체 | `.vEvent` 가 `<button type="button" data-mact="day-events">` + 오른쪽 `›`(`evAr`)로 바뀌고, 탭하면 `openDayEvents()` — 기존 `modalOpen('sheetish')` 모달 **「오늘 행사 전체 (총 6건)」** · 거점·날짜 부제 · 각 행 **홀 배지(`.evHall`) · 시작~종료 · 행사명** · 규모(예상 관량 차량) 큰 순 → 시작 시각 순 · 닫기 버튼·백드롭·뒤로가기 닫기 그대로 |
+| reduced-motion | 전역 규칙(`animation:none`)으로 정적 완성 로고(광택 그룹 기본 opacity 0) · ~1.8초 뒤 즉시 닫힘 |
+| 버전·캐시 | v6.6.36 일괄: `index.html`(`style.css`·`legal.js`·`analytics.js`·`app.js`·`sw.js`·`manifest.webmanifest?v=6.6.36`) · `sw.js` `juchagak-6.6.36` · manifest 6.6.36 · `app.js` VERSION/PRODID · `privacy.html`·`terms.html` `legal.js?v=6.6.36` |
+| 시험 | `tools/verify_v6635_splash.py`(v6.6.36 검증서로 갱신) 로컬 **28/28** (정적 12 · 자동 종료 실측 outAt−t0 1800ms / goneAt−t0 2080ms · 탭 스킵 탭→제거 209ms · reduced-motion 1830ms · 기하 실측 0.20s/0.34s/0.48s/0.54s/0.56s/1.05s · 캡처 4장 · 행사 카드→모달 6건 · 닫기 3경로) · `verify_v6634_gesture_guard` **18/18** · `verify_v6633_double_back` **73/73** · `verify_v6632_home_v3` **61/61** · `verify_v6631_patch` **19/19** (스플래시 사라짐 실측 2116ms) · `verify_v6630_analytics` **40/40** · `verify_legal_sync` **27/27** · `deploy/test_app_wiring` ALL PASS · `qa/check_owner_rules.py --scope webapp` BLOCKER 0 (WARN 35) |
+| 실배포 | `verify_v6635_splash.py --live` **16/16 PASS** — v6.6.36 · `app.js?v=6.6.36` · 실측 outAt−t0 1800ms / goneAt−t0 2080ms · 탭→제거 191ms · reduced-motion 1830ms · 모달 「오늘 행사 전체 (총 6건)」 성시경 포함 6건 · `verify_v6633_double_back --live` **9/9** · `verify_v6632_home_v3 --live` **22/22** · `verify_v6631_patch --live` **10/10** · `verify_v6630_analytics --live` **6/6** — 코드 커밋 `660472e` · 캡처 `downloads/juchagak_v6636_splash/live_splash_0340ms.png`(화면 바깥 고속 진입) · `_0480ms.png`(착지) · `_0560ms.png`(광택 반짝임+민트 링) · `_1050ms.png`(완성) · `live_day_events_modal.png` |
 
 ## v6.6.35에서 바뀐 것 — 스플래시 1.2초 홀드 + [각] 조립 애니메이션 (2027-01-02)
 
